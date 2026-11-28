@@ -821,11 +821,11 @@
             >
               <defs>
                 <linearGradient id="gradGreen" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#81c784" stop-opacity="0.24"/>
+                  <stop offset="0%" stop-color="#81c784" stop-opacity="0.26"/>
                   <stop offset="100%" stop-color="#81c784" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradRed" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#ef5350" stop-opacity="0.24"/>
+                  <stop offset="0%" stop-color="#ef5350" stop-opacity="0.26"/>
                   <stop offset="100%" stop-color="#ef5350" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradFlat" x1="0" y1="0" x2="0" y2="1">
@@ -845,9 +845,9 @@
               <text v-if="chartData.midDate" x="193" y="168" fill="#666" font-size="9" text-anchor="middle">{{ chartData.midDate }}</text>
               <text x="348" y="168" fill="#666" font-size="9" text-anchor="end">{{ chartData.lastDate }}</text>
 
-              <polygon v-for="(seg, idx) in chartData.segments" :key="'a' + idx" :points="seg.area" :fill="seg.grad" />
-              <line v-for="(seg, idx) in chartData.segments" :key="'l' + idx" :x1="seg.x1" :y1="seg.y1" :x2="seg.x2" :y2="seg.y2" :stroke="seg.color" stroke-width="2" stroke-linecap="round" />
-              <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="pt.color" />
+              <polygon v-if="chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
+              <polyline v-if="chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+              <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="chartTheme.color" />
 
               <line
                 v-if="selectedChartPoint"
@@ -864,7 +864,7 @@
                 :cx="selectedChartPoint.x"
                 :cy="selectedChartPoint.y"
                 r="4.5"
-                :fill="selectedChartPoint.color"
+                :fill="chartTheme.color"
                 stroke="#fff"
                 stroke-width="1.5"
               />
@@ -1712,22 +1712,40 @@
             });
           };
 
-          const clearTableAmountAndJump = (item) => {
-            item.amount = '';
-            const tEl = document.getElementById('t_time_' + item.doseNumber);
-            if (tEl) tEl.focus();
+          const stepDeleteTableAmount = (item) => {
+            const val = String(item.amount || '').trim();
+            if (!val) {
+              const tEl = document.getElementById('t_time_' + item.doseNumber);
+              if (tEl) tEl.focus();
+              return;
+            }
+            const dotIdx = val.indexOf('.');
+            if (dotIdx !== -1 && val.length > dotIdx + 1) {
+              item.amount = val.substring(0, dotIdx);
+            } else {
+              item.amount = '';
+            }
           };
 
-          const clearTableTimeAndJump = (item, currentEl) => {
-            item.time = '';
-            if (item.doseNumber > 1) {
-              const prevAmtEl = document.getElementById('t_amount_' + (item.doseNumber - 1));
-              if (prevAmtEl) {
-                prevAmtEl.focus();
-                return;
+          const stepDeleteTableTime = (item, currentEl) => {
+            const val = String(item.time || '').trim();
+            if (!val) {
+              if (item.doseNumber > 1) {
+                const prevAmtEl = document.getElementById('t_amount_' + (item.doseNumber - 1));
+                if (prevAmtEl) {
+                  prevAmtEl.focus();
+                  return;
+                }
               }
+              if (currentEl) currentEl.blur();
+              return;
             }
-            if (currentEl) currentEl.blur();
+            const colonIdx = val.indexOf(':');
+            if (colonIdx !== -1 && val.length > colonIdx + 1) {
+              item.time = val.substring(0, colonIdx);
+            } else {
+              item.time = '';
+            }
           };
 
           const onTableTimeInput = (e, item) => {
@@ -1743,7 +1761,7 @@
           const handleTableTimeBeforeInput = (e, item) => {
             if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
               e.preventDefault();
-              clearTableTimeAndJump(item, e.target);
+              stepDeleteTableTime(item, e.target);
             }
           };
 
@@ -1755,7 +1773,7 @@
             }
             if (e.key === 'Backspace' || e.key === 'Delete') {
               e.preventDefault();
-              clearTableTimeAndJump(item, e.target);
+              stepDeleteTableTime(item, e.target);
             }
           };
 
@@ -1781,7 +1799,7 @@
           const handleTableAmountBeforeInput = (e, item) => {
             if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
               e.preventDefault();
-              clearTableAmountAndJump(item);
+              stepDeleteTableAmount(item);
             }
           };
 
@@ -1801,7 +1819,7 @@
             }
             if (e.key === 'Backspace' || e.key === 'Delete') {
               e.preventDefault();
-              clearTableAmountAndJump(item);
+              stepDeleteTableAmount(item);
             }
           };
 
@@ -2208,7 +2226,7 @@
             const days = chartRangeDays.value;
             const validDays = days.filter(d => d.hasData);
             if (!validDays.length) {
-              return { hasAnyData: false, coords: [], dots: [], segments: [] };
+              return { hasAnyData: false, coords: [], dots: [], polyPoints: '', areaPoints: '' };
             }
 
             const isRate = activeStatsMetric.value === 'rate';
@@ -2239,45 +2257,22 @@
               numX: getX(i),
               date: d.date.substring(5),
               val: d.val,
-              hasData: d.hasData,
-              color: '#aaa'
+              hasData: d.hasData
             }));
 
             const validCoords = coords.filter(c => c.hasData);
+            const polyArr = validCoords.map(c => `${c.x},${c.y}`);
             const baseY = (padT + plotH).toFixed(1);
-            const segments = [];
-            for (let i = 0; i < validCoords.length - 1; i++) {
-              const c1 = validCoords[i];
-              const c2 = validCoords[i + 1];
-              const diff = c2.val - c1.val;
-              let color = '#aaa';
-              let grad = 'url(#gradFlat)';
-              if (diff < -0.005) {
-                color = '#81c784';
-                grad = 'url(#gradGreen)';
-              } else if (diff > 0.005) {
-                color = '#ef5350';
-                grad = 'url(#gradRed)';
-              }
-              c2.color = color;
-              if (i === 0) c1.color = color;
-              segments.push({
-                x1: c1.x,
-                y1: c1.y,
-                x2: c2.x,
-                y2: c2.y,
-                color,
-                grad,
-                area: `${c1.x},${c1.y} ${c2.x},${c2.y} ${c2.x},${baseY} ${c1.x},${baseY}`
-              });
-            }
-
+            const areaArr = validCoords.length > 1
+              ? [...polyArr, `${validCoords[validCoords.length - 1].x},${baseY}`, `${validCoords[0].x},${baseY}`]
+              : [];
             const dec = isRate ? 2 : 1;
 
             return {
               hasAnyData: true,
               coords,
-              segments,
+              polyPoints: validCoords.length > 1 ? polyArr.join(' ') : '',
+              areaPoints: areaArr.join(' '),
               dots: days.length <= 31 ? validCoords : [],
               yMaxLabel: yMax.toFixed(dec),
               yMidLabel: ((yMin + yMax) / 2).toFixed(dec),
@@ -2299,7 +2294,6 @@
               y: pt.y,
               date: pt.date,
               hasData: pt.hasData,
-              color: pt.color || '#aaa',
               label: pt.hasData ? `${pt.val.toFixed(2)} ${unit}` : '-'
             };
           });
@@ -2324,10 +2318,10 @@
           };
 
           const formatDiffObj = (diff, unit) => {
-            if (diff === null || isNaN(diff)) return { text: '-', color: '#666' };
+            if (diff === null || isNaN(diff)) return { text: '-', color: '#666', raw: null };
             const sign = diff > 0 ? '+' : '';
             const color = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
-            return { text: `${sign}${diff.toFixed(2)} ${unit}`, color };
+            return { text: `${sign}${diff.toFixed(2)} ${unit}`, color, raw: diff };
           };
 
           const calcDaily = () => {
@@ -2410,6 +2404,28 @@
             month: calcPeriod(30)
           }));
 
+          const chartTheme = computed(() => {
+            const dailyObj = activeStatsMetric.value === 'rate'
+              ? comparisons.value.daily.rate
+              : comparisons.value.daily.dose;
+            let diff = dailyObj ? dailyObj.raw : null;
+
+            if (diff === null) {
+              const validDays = chartRangeDays.value.filter(d => d.hasData);
+              if (validDays.length >= 2) {
+                diff = validDays[validDays.length - 1].val - validDays[validDays.length - 2].val;
+              }
+            }
+
+            if (diff !== null && diff > 0.005) {
+              return { color: '#ef5350', grad: 'url(#gradRed)' };
+            }
+            if (diff !== null && diff < -0.005) {
+              return { color: '#81c784', grad: 'url(#gradGreen)' };
+            }
+            return { color: '#aaaaaa', grad: 'url(#gradFlat)' };
+          });
+
           const cleanDisplay = (str) => {
             if (!str) return '-';
             return String(str).replace(/,/g, '.').replace(/g\/óra|g\/ó|g\/h/g, '').trim();
@@ -2444,7 +2460,7 @@
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
-            chartStats, chartData, comparisons,
+            chartStats, chartData, chartTheme, comparisons,
             formatAmountStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
