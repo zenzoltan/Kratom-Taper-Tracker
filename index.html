@@ -1761,8 +1761,13 @@
           };
 
           const onTableAmountInput = (e, item) => {
+            const digits = String(e.target.value || '').replace(/[^0-9]/g, '');
             item.amount = formatAmountStr(e.target.value);
             e.target.value = item.amount;
+            if (digits.length >= 3 && item.doseNumber < 8) {
+              const nextTimeEl = document.getElementById('t_time_' + (item.doseNumber + 1));
+              if (nextTimeEl) setTimeout(() => { nextTimeEl.focus(); nextTimeEl.select(); }, 30);
+            }
           };
 
           const handleTableAmountBeforeInput = (e, item) => {
