@@ -2371,29 +2371,29 @@
           const calcPeriod = (windowDays) => {
             const pts = normalizedHistoryPoints.value;
             const todayStr = getTodayDateStr();
-            const curEndOffset = pts.some(p => p.date === todayStr && p.count >= 6) ? 0 : 1;
-            const curStart = getDateStrOffset(curEndOffset + windowDays - 1);
-            const curEnd = getDateStrOffset(curEndOffset);
-            const prevStart = getDateStrOffset(curEndOffset + windowDays * 2 - 1);
-            const prevEnd = getDateStrOffset(curEndOffset + windowDays);
-
-            const curPts = pts.filter(p => p.date >= curStart && p.date <= curEnd);
-            const prevPts = pts.filter(p => p.date >= prevStart && p.date <= prevEnd);
-
-            let doseDiff = null;
-            if (curPts.length && prevPts.length) {
-              const curAvg = curPts.reduce((s, p) => s + p.total, 0) / curPts.length;
-              const prevAvg = prevPts.reduce((s, p) => s + p.total, 0) / prevPts.length;
-              doseDiff = curAvg - prevAvg;
+            const tStats = (doseDate.value === todayStr && stats.value && stats.value.found)
+              ? stats.value
+              : todayDayStats.value;
+            const todaySnap = tStats ? getFullDaySnapshot(tStats, todayStr) : null;
+            if (!todaySnap || todaySnap.total <= 0) {
+              return { dose: formatDiffObj(null, 'g'), rate: formatDiffObj(null, 'g/h') };
             }
 
-            const curR = curPts.filter(p => p.rate !== null);
-            const prevR = prevPts.filter(p => p.rate !== null);
+            const startStr = getDateStrOffset(windowDays);
+            const endStr = getDateStrOffset(1);
+            const basePts = pts.filter(p => p.date >= startStr && p.date <= endStr);
+
+            let doseDiff = null;
+            if (basePts.length > 0) {
+              const avgTotal = basePts.reduce((s, p) => s + p.total, 0) / basePts.length;
+              doseDiff = todaySnap.total - avgTotal;
+            }
+
+            const baseR = basePts.filter(p => p.rate !== null && p.rate > 0);
             let rateDiff = null;
-            if (curR.length && prevR.length) {
-              const curRAvg = curR.reduce((s, p) => s + p.rate, 0) / curR.length;
-              const prevRAvg = prevR.reduce((s, p) => s + p.rate, 0) / prevR.length;
-              rateDiff = curRAvg - prevRAvg;
+            if (baseR.length > 0 && todaySnap.rate !== null) {
+              const avgRate = baseR.reduce((s, p) => s + p.rate, 0) / baseR.length;
+              rateDiff = todaySnap.rate - avgRate;
             }
             return { dose: formatDiffObj(doseDiff, 'g'), rate: formatDiffObj(rateDiff, 'g/h') };
           };
