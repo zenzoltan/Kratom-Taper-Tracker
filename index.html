@@ -25,7 +25,7 @@
       }
       body {
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        padding: clamp(8px, 1.6dvh, 16px) 14px max(clamp(8px, 1.6dvh, 16px), env(safe-area-inset-bottom));
+        padding: calc(env(safe-area-inset-top, 0px) + clamp(8px, 1.6dvh, 16px)) 14px max(clamp(8px, 1.6dvh, 16px), env(safe-area-inset-bottom, 0px));
         background: #121212;
         color: #e0e0e0;
         margin: 0;
@@ -35,7 +35,7 @@
         line-height: 1.38;
       }
       #app {
-        min-height: calc(100dvh - clamp(16px, 3.2dvh, 32px));
+        min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - clamp(16px, 3.2dvh, 32px));
         display: flex;
         flex-direction: column;
         gap: clamp(6px, 1.3dvh, 12px);
@@ -563,7 +563,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">×</button>
+            <button type="button" class="error-btn" @click="dismissError">&times;</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -724,8 +724,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
+            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
           </div>
 
           <div class="modal-section">
@@ -783,7 +783,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
           </div>
 
           <div class="range-tabs">
@@ -820,9 +820,17 @@
               @mouseleave="selectedChartIdx = null"
             >
               <defs>
-                <linearGradient id="lineAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#64b5f6" stop-opacity="0.28"/>
-                  <stop offset="100%" stop-color="#64b5f6" stop-opacity="0.0"/>
+                <linearGradient id="gradGreen" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#81c784" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#81c784" stop-opacity="0.0"/>
+                </linearGradient>
+                <linearGradient id="gradRed" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ef5350" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#ef5350" stop-opacity="0.0"/>
+                </linearGradient>
+                <linearGradient id="gradFlat" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#aaaaaa" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#aaaaaa" stop-opacity="0.0"/>
                 </linearGradient>
               </defs>
               <line x1="38" y1="14" x2="348" y2="14" stroke="#222" stroke-width="1" />
@@ -837,9 +845,9 @@
               <text v-if="chartData.midDate" x="193" y="168" fill="#666" font-size="9" text-anchor="middle">{{ chartData.midDate }}</text>
               <text x="348" y="168" fill="#666" font-size="9" text-anchor="end">{{ chartData.lastDate }}</text>
 
-              <polygon v-if="chartData.areaPoints" :points="chartData.areaPoints" fill="url(#lineAreaGrad)" />
-              <polyline v-if="chartData.polyPoints" :points="chartData.polyPoints" fill="none" stroke="#64b5f6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-              <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" fill="#64b5f6" />
+              <polygon v-for="(seg, idx) in chartData.segments" :key="'a' + idx" :points="seg.area" :fill="seg.grad" />
+              <line v-for="(seg, idx) in chartData.segments" :key="'l' + idx" :x1="seg.x1" :y1="seg.y1" :x2="seg.x2" :y2="seg.y2" :stroke="seg.color" stroke-width="2" stroke-linecap="round" />
+              <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="pt.color" />
 
               <line
                 v-if="selectedChartPoint"
@@ -856,7 +864,7 @@
                 :cx="selectedChartPoint.x"
                 :cy="selectedChartPoint.y"
                 r="4.5"
-                fill="#64b5f6"
+                :fill="selectedChartPoint.color"
                 stroke="#fff"
                 stroke-width="1.5"
               />
@@ -2200,7 +2208,7 @@
             const days = chartRangeDays.value;
             const validDays = days.filter(d => d.hasData);
             if (!validDays.length) {
-              return { hasAnyData: false, coords: [], dots: [], polyPoints: '', areaPoints: '' };
+              return { hasAnyData: false, coords: [], dots: [], segments: [] };
             }
 
             const isRate = activeStatsMetric.value === 'rate';
@@ -2231,22 +2239,45 @@
               numX: getX(i),
               date: d.date.substring(5),
               val: d.val,
-              hasData: d.hasData
+              hasData: d.hasData,
+              color: '#aaa'
             }));
 
             const validCoords = coords.filter(c => c.hasData);
-            const polyArr = validCoords.map(c => `${c.x},${c.y}`);
             const baseY = (padT + plotH).toFixed(1);
-            const areaArr = validCoords.length > 1
-              ? [...polyArr, `${validCoords[validCoords.length - 1].x},${baseY}`, `${validCoords[0].x},${baseY}`]
-              : [];
+            const segments = [];
+            for (let i = 0; i < validCoords.length - 1; i++) {
+              const c1 = validCoords[i];
+              const c2 = validCoords[i + 1];
+              const diff = c2.val - c1.val;
+              let color = '#aaa';
+              let grad = 'url(#gradFlat)';
+              if (diff < -0.005) {
+                color = '#81c784';
+                grad = 'url(#gradGreen)';
+              } else if (diff > 0.005) {
+                color = '#ef5350';
+                grad = 'url(#gradRed)';
+              }
+              c2.color = color;
+              if (i === 0) c1.color = color;
+              segments.push({
+                x1: c1.x,
+                y1: c1.y,
+                x2: c2.x,
+                y2: c2.y,
+                color,
+                grad,
+                area: `${c1.x},${c1.y} ${c2.x},${c2.y} ${c2.x},${baseY} ${c1.x},${baseY}`
+              });
+            }
+
             const dec = isRate ? 2 : 1;
 
             return {
               hasAnyData: true,
               coords,
-              polyPoints: validCoords.length > 1 ? polyArr.join(' ') : '',
-              areaPoints: areaArr.join(' '),
+              segments,
               dots: days.length <= 31 ? validCoords : [],
               yMaxLabel: yMax.toFixed(dec),
               yMidLabel: ((yMin + yMax) / 2).toFixed(dec),
@@ -2268,6 +2299,7 @@
               y: pt.y,
               date: pt.date,
               hasData: pt.hasData,
+              color: pt.color || '#aaa',
               label: pt.hasData ? `${pt.val.toFixed(2)} ${unit}` : '-'
             };
           });
