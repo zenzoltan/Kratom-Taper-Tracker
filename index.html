@@ -532,18 +532,22 @@
       .stats-compare-box {
         background: #121212;
         border-radius: 10px;
-        padding: 8px 12px;
+        padding: 6px 12px;
+      }
+      .compare-item {
+        border-bottom: 1px solid #1e1e1e;
+      }
+      .compare-item:last-child {
+        border-bottom: none;
       }
       .compare-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 5px 0;
-        border-bottom: 1px solid #1e1e1e;
+        padding: 6px 0;
         font-size: 12px;
-      }
-      .compare-row:last-child {
-        border-bottom: none;
+        cursor: pointer;
+        user-select: none;
       }
       .compare-label {
         color: #888;
@@ -551,6 +555,18 @@
       .compare-vals {
         display: flex;
         gap: 10px;
+        font-weight: 600;
+      }
+      .compare-detail {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 2px 0 8px 0;
+        font-size: 11px;
+        color: #777;
+      }
+      .compare-detail strong {
+        color: #ccc;
         font-weight: 600;
       }
     </style>
@@ -872,29 +888,67 @@
           </div>
 
           <div class="stats-compare-box">
-            <div class="compare-row">
-              <span class="compare-label">{{ comparisons.daily.label }}</span>
-              <span class="compare-vals">
-                <span v-if="dailyCompareLoading && (activeStatsMetric === 'total' ? comparisons.daily.dose.text === '-' : comparisons.daily.rate.text === '-')" style="color:#666;">...</span>
-                <template v-else>
-                  <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.daily.dose.color }">{{ comparisons.daily.dose.text }}</span>
-                  <span v-else :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</span>
+            <div class="compare-item">
+              <div class="compare-row" @click="toggleCompare('daily')">
+                <span class="compare-label">{{ comparisons.daily.label }}</span>
+                <span class="compare-vals">
+                  <span v-if="dailyCompareLoading && (activeStatsMetric === 'total' ? comparisons.daily.dose.text === '-' : comparisons.daily.rate.text === '-')" style="color:#666;">...</span>
+                  <template v-else>
+                    <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.daily.dose.color }">{{ comparisons.daily.dose.text }}</span>
+                    <span v-else :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</span>
+                  </template>
+                </span>
+              </div>
+              <div v-if="expandedCompare === 'daily'" class="compare-detail">
+                <template v-if="activeStatsMetric === 'total'">
+                  <span>Today: <strong>{{ comparisons.daily.todayDose }}</strong></span>
+                  <span>Prev ({{ comparisons.daily.awakeStr }}): <strong>{{ comparisons.daily.prevDose }}</strong></span>
                 </template>
-              </span>
+                <template v-else>
+                  <span>Today: <strong>{{ comparisons.daily.todayRate }}</strong></span>
+                  <span>Prev day: <strong>{{ comparisons.daily.prevRate }}</strong></span>
+                </template>
+              </div>
             </div>
-            <div class="compare-row">
-              <span class="compare-label">Weekly</span>
-              <span class="compare-vals">
-                <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</span>
-                <span v-else :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</span>
-              </span>
+
+            <div class="compare-item">
+              <div class="compare-row" @click="toggleCompare('week')">
+                <span class="compare-label">Weekly</span>
+                <span class="compare-vals">
+                  <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</span>
+                  <span v-else :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</span>
+                </span>
+              </div>
+              <div v-if="expandedCompare === 'week'" class="compare-detail">
+                <template v-if="activeStatsMetric === 'total'">
+                  <span>Today: <strong>{{ comparisons.week.todayDose }}</strong></span>
+                  <span>7d avg: <strong>{{ comparisons.week.avgDose }}</strong></span>
+                </template>
+                <template v-else>
+                  <span>Today: <strong>{{ comparisons.week.todayRate }}</strong></span>
+                  <span>7d avg: <strong>{{ comparisons.week.avgRate }}</strong></span>
+                </template>
+              </div>
             </div>
-            <div class="compare-row">
-              <span class="compare-label">Monthly</span>
-              <span class="compare-vals">
-                <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</span>
-                <span v-else :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</span>
-              </span>
+
+            <div class="compare-item">
+              <div class="compare-row" @click="toggleCompare('month')">
+                <span class="compare-label">Monthly</span>
+                <span class="compare-vals">
+                  <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</span>
+                  <span v-else :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</span>
+                </span>
+              </div>
+              <div v-if="expandedCompare === 'month'" class="compare-detail">
+                <template v-if="activeStatsMetric === 'total'">
+                  <span>Today: <strong>{{ comparisons.month.todayDose }}</strong></span>
+                  <span>30d avg: <strong>{{ comparisons.month.avgDose }}</strong></span>
+                </template>
+                <template v-else>
+                  <span>Today: <strong>{{ comparisons.month.todayRate }}</strong></span>
+                  <span>30d avg: <strong>{{ comparisons.month.avgRate }}</strong></span>
+                </template>
+              </div>
             </div>
           </div>
         </div>
@@ -1217,6 +1271,11 @@
           const prevDayStats = ref(null);
           const dailyCompareLoading = ref(false);
           const selectedChartIdx = ref(null);
+          const expandedCompare = ref(null);
+
+          const toggleCompare = (key) => {
+            expandedCompare.value = expandedCompare.value === key ? null : key;
+          };
 
           const isPastDate = computed(() => {
             nowTick.value;
@@ -2087,6 +2146,7 @@
             showSettingsModal.value = false;
             showStatsModal.value = true;
             selectedChartIdx.value = null;
+            expandedCompare.value = null;
             fullHistoryPoints.value = getLocalCachedHistory();
             historyLoading.value = true;
             dailyCompareLoading.value = true;
@@ -2331,7 +2391,16 @@
               ? stats.value
               : todayDayStats.value;
             if (!tStats || !Array.isArray(tStats.allDoses) || !prevDayStats.value) {
-              return { label: 'Daily', dose: formatDiffObj(null, 'g'), rate: formatDiffObj(null, 'g/h') };
+              return {
+                label: 'Daily',
+                dose: formatDiffObj(null, 'g'),
+                rate: formatDiffObj(null, 'g/h'),
+                awakeStr: '-',
+                todayDose: '-',
+                prevDose: '-',
+                todayRate: '-',
+                prevRate: '-'
+              };
             }
 
             const todayWake = (doseDate.value === todayStr && wakeTime.value && parseTimeToMinutes(wakeTime.value) !== null)
@@ -2340,15 +2409,25 @@
             const wakeM = parseTimeToMinutes(todayWake);
 
             let doseDiff = null;
+            let awakeStr = '-';
+            let todayDoseStr = '-';
+            let prevDoseStr = '-';
+
             if (wakeM !== null) {
               const now = new Date();
               let awakeMinNow = (now.getHours() * 60 + now.getMinutes()) - wakeM;
               if (awakeMinNow < 0) awakeMinNow += 1440;
+              awakeStr = `${String(Math.floor(awakeMinNow / 60)).padStart(2, '0')}:${String(awakeMinNow % 60).padStart(2, '0')}`;
 
               const todayValid = tStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0);
               const todayTotal = todayValid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+              todayDoseStr = `${todayTotal.toFixed(2)} g`;
+
               const prevSnap = getSnapshotAtAwakeMinutes(prevDayStats.value, awakeMinNow, prevDayStats.value.dateStr || '');
-              doseDiff = prevSnap ? (todayTotal - prevSnap.total) : null;
+              if (prevSnap) {
+                prevDoseStr = `${prevSnap.total.toFixed(2)} g`;
+                doseDiff = todayTotal - prevSnap.total;
+              }
             }
 
             const todayFull = getFullDaySnapshot(tStats, todayStr);
@@ -2360,7 +2439,12 @@
             return {
               label: 'Daily',
               dose: formatDiffObj(doseDiff, 'g'),
-              rate: formatDiffObj(rateDiff, 'g/h')
+              rate: formatDiffObj(rateDiff, 'g/h'),
+              awakeStr,
+              todayDose: todayDoseStr,
+              prevDose: prevDoseStr,
+              todayRate: (todayFull && todayFull.rate !== null) ? `${todayFull.rate.toFixed(2)} g/h` : '-',
+              prevRate: (prevFull && prevFull.rate !== null) ? `${prevFull.rate.toFixed(2)} g/h` : '-'
             };
           };
 
@@ -2372,7 +2456,14 @@
               : todayDayStats.value;
             const todaySnap = tStats ? getFullDaySnapshot(tStats, todayStr) : null;
             if (!todaySnap || todaySnap.total <= 0) {
-              return { dose: formatDiffObj(null, 'g'), rate: formatDiffObj(null, 'g/h') };
+              return {
+                dose: formatDiffObj(null, 'g'),
+                rate: formatDiffObj(null, 'g/h'),
+                todayDose: '-',
+                avgDose: '-',
+                todayRate: '-',
+                avgRate: '-'
+              };
             }
 
             const startStr = getDateStrOffset(windowDays);
@@ -2380,18 +2471,29 @@
             const basePts = pts.filter(p => p.date >= startStr && p.date <= endStr);
 
             let doseDiff = null;
+            let avgDoseStr = '-';
             if (basePts.length > 0) {
               const avgTotal = basePts.reduce((s, p) => s + p.total, 0) / basePts.length;
+              avgDoseStr = `${avgTotal.toFixed(2)} g`;
               doseDiff = todaySnap.total - avgTotal;
             }
 
             const baseR = basePts.filter(p => p.rate !== null && p.rate > 0);
             let rateDiff = null;
+            let avgRateStr = '-';
             if (baseR.length > 0 && todaySnap.rate !== null) {
               const avgRate = baseR.reduce((s, p) => s + p.rate, 0) / baseR.length;
+              avgRateStr = `${avgRate.toFixed(2)} g/h`;
               rateDiff = todaySnap.rate - avgRate;
             }
-            return { dose: formatDiffObj(doseDiff, 'g'), rate: formatDiffObj(rateDiff, 'g/h') };
+            return {
+              dose: formatDiffObj(doseDiff, 'g'),
+              rate: formatDiffObj(rateDiff, 'g/h'),
+              todayDose: `${todaySnap.total.toFixed(2)} g`,
+              avgDose: avgDoseStr,
+              todayRate: todaySnap.rate !== null ? `${todaySnap.rate.toFixed(2)} g/h` : '-',
+              avgRate: avgRateStr
+            };
           };
 
           const comparisons = computed(() => ({
@@ -2456,6 +2558,7 @@
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
+            expandedCompare, toggleCompare,
             chartStats, chartData, chartTheme, comparisons,
             formatAmountStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
