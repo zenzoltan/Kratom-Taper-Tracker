@@ -563,7 +563,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">&times;</button>
+            <button type="button" class="error-btn" @click="dismissError">×</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -724,8 +724,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
+            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
           <div class="modal-section">
@@ -783,7 +783,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
           <div class="range-tabs">
@@ -2338,27 +2338,23 @@
               ? wakeTime.value
               : getBaseWakeForStats(tStats);
             const wakeM = parseTimeToMinutes(todayWake);
-            if (wakeM === null) {
-              return { label: 'Daily', dose: formatDiffObj(null, 'g'), rate: formatDiffObj(null, 'g/h') };
+
+            let doseDiff = null;
+            if (wakeM !== null) {
+              const now = new Date();
+              let awakeMinNow = (now.getHours() * 60 + now.getMinutes()) - wakeM;
+              if (awakeMinNow < 0) awakeMinNow += 1440;
+
+              const todayValid = tStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0);
+              const todayTotal = todayValid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+              const prevSnap = getSnapshotAtAwakeMinutes(prevDayStats.value, awakeMinNow, prevDayStats.value.dateStr || '');
+              doseDiff = prevSnap ? (todayTotal - prevSnap.total) : null;
             }
 
-            const now = new Date();
-            let awakeMinNow = (now.getHours() * 60 + now.getMinutes()) - wakeM;
-            if (awakeMinNow < 0) awakeMinNow += 1440;
-
-            const todayValid = tStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0);
-            const todayTotal = todayValid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
-            const todayDayType = sheetName.value === 'Zoli'
-              ? resolveZoliDayType(todayStr, tStats.dayType)
-              : tStats.dayType;
-            const todayBufH = getBufferHoursForDay(sheetName.value, todayDayType);
-            const todayEffH = (awakeMinNow / 60) + todayBufH;
-            const todayRate = (todayEffH > 0) ? (todayTotal / todayEffH) : null;
-
-            const prevSnap = getSnapshotAtAwakeMinutes(prevDayStats.value, awakeMinNow, prevDayStats.value.dateStr || '');
-            const doseDiff = prevSnap ? (todayTotal - prevSnap.total) : null;
-            const rateDiff = (prevSnap && todayRate !== null && prevSnap.rate !== null)
-              ? (todayRate - prevSnap.rate)
+            const todayFull = getFullDaySnapshot(tStats, todayStr);
+            const prevFull = getFullDaySnapshot(prevDayStats.value, prevDayStats.value.dateStr || '');
+            const rateDiff = (todayFull && prevFull && todayFull.rate !== null && prevFull.rate !== null)
+              ? (todayFull.rate - prevFull.rate)
               : null;
 
             return {
