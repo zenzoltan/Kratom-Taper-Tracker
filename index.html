@@ -1072,7 +1072,7 @@
         return VIRTUAL_BUFFER_HOURS;
       }
 
-      function getEffectiveHours(baseTimeStr, targetTimeStr, bufferHours = VIRTUAL_BUFFER_HOURS) {
+      function getEffectiveHours(baseTimeStr, targetTimeStr, bufferHours = VIRTUAL_BUFFER_HOURS, extraSeconds = 0) {
         const baseM = parseTimeToMinutes(baseTimeStr);
         const targetM = parseTimeToMinutes(targetTimeStr);
         if (baseM === null || targetM === null) return null;
@@ -1080,7 +1080,7 @@
         if (diffMin < 0) {
           diffMin = Math.abs(diffMin) <= 3 ? 0 : diffMin + 1440;
         }
-        return (diffMin / 60) + bufferHours;
+        return ((diffMin + (extraSeconds / 60)) / 60) + bufferHours;
       }
 
       function buildSmartTimeDigits(rawVal) {
@@ -1500,7 +1500,8 @@
 
             const baseWake = getBaseWakeTime(stats.value);
             const bufH = currentBufferHours.value;
-            const effH = baseWake ? getEffectiveHours(baseWake, time.value.trim(), bufH) : bufH;
+            const liveSec = (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const effH = baseWake ? getEffectiveHours(baseWake, time.value.trim(), bufH, liveSec) : bufH;
             const recRate = currentRecRate.value;
 
             if (!effH || effH <= 0) {
@@ -1541,7 +1542,8 @@
               return;
             }
 
-            const effH = getEffectiveHours(baseWake, time.value.trim(), currentBufferHours.value);
+            const liveSec = (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const effH = getEffectiveHours(baseWake, time.value.trim(), currentBufferHours.value, liveSec);
             if (effH === null) return;
 
             const consumedTotal = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
@@ -2530,8 +2532,8 @@
                 const nowTime = new Date().toTimeString().substring(0, 5);
                 if (time.value !== nowTime) {
                   time.value = nowTime;
-                  if (!isUserModified.value && stats.value) applyDoseRecommendation(stats.value);
                 }
+                if (!isUserModified.value && stats.value) applyDoseRecommendation(stats.value);
               }
             }, 1000);
             setInterval(() => { nowTick.value = Date.now(); }, 5000);
