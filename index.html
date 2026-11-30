@@ -222,6 +222,8 @@
         text-align: center;
         cursor: pointer;
         user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
         transition: background 0.15s;
       }
       .dose-container:active {
@@ -235,6 +237,11 @@
         background: #0f0f0f;
         border-radius: 8px;
         overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        cursor: ew-resize;
       }
       .dose-progress-fill {
         position: absolute;
@@ -243,6 +250,9 @@
         bottom: 0;
         pointer-events: none;
         transition: width 0.2s ease, background-color 0.2s ease;
+      }
+      .dose-progress-fill.dragging {
+        transition: none;
       }
       .dose-input {
         position: relative;
@@ -260,7 +270,10 @@
         outline: none;
         margin: 0 auto;
         display: block;
-        cursor: text;
+        pointer-events: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
         transition: box-shadow 0.2s;
       }
       .preview-box {
@@ -672,8 +685,15 @@
 
       <!-- Main Dose Input -->
       <form @submit.prevent="autoSubmit" class="dose-container" @click="handleDoseContainerClick">
-        <div class="dose-input-wrap">
-          <div class="dose-progress-fill" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
+        <div
+          class="dose-input-wrap"
+          @click.stop="onDoseWrapClick"
+          @pointerdown="onDosePointerDown"
+          @pointermove="onDosePointerMove"
+          @pointerup="onDosePointerUp"
+          @pointercancel="onDosePointerUp"
+        >
+          <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
           <input
             type="text"
             id="amount"
@@ -683,7 +703,6 @@
             enterkeyhint="done"
             :value="amount"
             :style="{ color: isAmountNegative ? '#ef5350' : '#ffffff' }"
-            @click.stop
             @input="onAmountInput"
             @keydown.enter.prevent="autoSubmit"
             @blur="handleAmountBlur"
@@ -1275,6 +1294,10 @@
           const isSaving = ref(false);
           const isUserModified = ref(false);
           const isManualTimeSet = ref(false);
+          const isDraggingDose = ref(false);
+          let doseDragStartX = 0;
+          let doseDidDrag = false;
+          let suppressDoseClick = false;
           const nowTick = ref(Date.now());
           const settingsVersion = ref(0);
           const historyCacheVersion = ref(0);
@@ -1455,6 +1478,17 @@
               return { percent: 0, color: 'rgba(129, 199, 132, 0.22)' };
             }
 
+            if (isDraggingDose.value) {
+              const typedVal = Math.abs(getParsedAmount(amount.value));
+              const percent = Math.min(100, Math.max(0, (typedVal / cap) * 100));
+              const rawNet = (stats.value && stats.value.found) ? getCurrentRawNetNeeded(stats.value) : null;
+              const isOver = rawNet !== null && typedVal > rawNet + 0.005;
+              return {
+                percent,
+                color: isOver ? 'rgba(239, 83, 80, 0.26)' : 'rgba(129, 199, 132, 0.22)'
+              };
+            }
+
             if (isUserModified.value && stats.value && stats.value.found) {
               const rawNet = getCurrentRawNetNeeded(stats.value);
               if (rawNet !== null) {
@@ -1479,6 +1513,54 @@
 
           const doseFillPercent = computed(() => doseFillState.value.percent);
           const doseFillColor = computed(() => doseFillState.value.color);
+
+          const updateDoseFromPointer = (e, el) => {
+            const rect = el.getBoundingClientRect();
+            if (!rect.width) return;
+            const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+            const val = Math.round(ratio * currentCap.value * 100) / 100;
+            isUserModified.value = true;
+            amount.value = val.toFixed(2);
+          };
+
+          const onDosePointerDown = (e) => {
+            if (isPastDate.value || isSaving.value) return;
+            isDraggingDose.value = true;
+            doseDragStartX = e.clientX;
+            doseDidDrag = false;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+          };
+
+          const onDosePointerMove = (e) => {
+            if (!isDraggingDose.value) return;
+            if (!doseDidDrag && Math.abs(e.clientX - doseDragStartX) > 6) {
+              doseDidDrag = true;
+              const inp = document.getElementById('amount');
+              if (inp && document.activeElement === inp) inp.blur();
+            }
+            if (doseDidDrag) {
+              updateDoseFromPointer(e, e.currentTarget);
+            }
+          };
+
+          const onDosePointerUp = (e) => {
+            if (!isDraggingDose.value) return;
+            isDraggingDose.value = false;
+            try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+            if (doseDidDrag) {
+              suppressDoseClick = true;
+              setTimeout(() => { suppressDoseClick = false; }, 100);
+            }
+          };
+
+          const onDoseWrapClick = () => {
+            if (suppressDoseClick || isPastDate.value) return;
+            const inp = document.getElementById('amount');
+            if (inp) {
+              inp.focus();
+              inp.select();
+            }
+          };
 
           const actualDayRate = computed(() => {
             if (!stats.value || !stats.value.found) return '-';
@@ -1756,7 +1838,7 @@
 
           const handleAmountBlur = () => {
             setTimeout(() => {
-              if (isPastDate.value) return;
+              if (isPastDate.value || isDraggingDose.value) return;
               const val = getParsedAmount(amount.value);
               if (val > 0 && !isSaving.value && isUserModified.value) {
                 autoSubmit();
@@ -2620,7 +2702,7 @@
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, loading,
-            currentCap, actualDayRate, isAmountNegative, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
+            currentCap, actualDayRate, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
@@ -2630,6 +2712,7 @@
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleDoseContainerClick, handleAmountBlur, autoSubmit,
+            onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown,
             openSettingsModal, saveSettingsModal, openStatsModal
