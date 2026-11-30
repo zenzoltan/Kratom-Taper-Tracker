@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
   <head>
@@ -686,6 +687,7 @@
       <!-- Main Dose Input -->
       <form @submit.prevent="autoSubmit" class="dose-container" @click="handleDoseContainerClick">
         <div
+          id="doseInputWrap"
           class="dose-input-wrap"
           @click.stop="onDoseWrapClick"
           @pointerdown="onDosePointerDown"
@@ -1298,6 +1300,7 @@
           let doseDragStartX = 0;
           let doseDidDrag = false;
           let suppressDoseClick = false;
+          let doseResetTimer = null;
           const nowTick = ref(Date.now());
           const settingsVersion = ref(0);
           const historyCacheVersion = ref(0);
@@ -1471,6 +1474,31 @@
             return (effH * currentRecRate.value) - consumedTotal;
           };
 
+          const clearDoseResetTimer = () => {
+            if (doseResetTimer) {
+              clearTimeout(doseResetTimer);
+              doseResetTimer = null;
+            }
+          };
+
+          const resetDoseToRecommended = () => {
+            clearDoseResetTimer();
+            if (isPastDate.value) return;
+            isUserModified.value = false;
+            if (stats.value) applyDoseRecommendation(stats.value);
+          };
+
+          const scheduleDoseAutoReset = () => {
+            clearDoseResetTimer();
+            doseResetTimer = setTimeout(() => {
+              if (isUserModified.value && !isDraggingDose.value && !isSaving.value) {
+                const inp = document.getElementById('amount');
+                if (inp && document.activeElement === inp) return;
+                resetDoseToRecommended();
+              }
+            }, 10000);
+          };
+
           const doseFillState = computed(() => {
             nowTick.value;
             const cap = currentCap.value;
@@ -1525,6 +1553,7 @@
 
           const onDosePointerDown = (e) => {
             if (isPastDate.value || isSaving.value) return;
+            clearDoseResetTimer();
             isDraggingDose.value = true;
             doseDragStartX = e.clientX;
             doseDidDrag = false;
@@ -1548,6 +1577,7 @@
             isDraggingDose.value = false;
             try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
             if (doseDidDrag) {
+              scheduleDoseAutoReset();
               suppressDoseClick = true;
               setTimeout(() => { suppressDoseClick = false; }, 100);
             }
@@ -1555,6 +1585,7 @@
 
           const onDoseWrapClick = () => {
             if (suppressDoseClick || isPastDate.value) return;
+            clearDoseResetTimer();
             const inp = document.getElementById('amount');
             if (inp) {
               inp.focus();
@@ -1760,6 +1791,7 @@
           };
 
           const onDateChange = () => {
+            clearDoseResetTimer();
             isUserModified.value = false;
             isManualTimeSet.value = false;
             amount.value = isPastDate.value ? '0.00' : '';
@@ -1767,6 +1799,7 @@
           };
 
           const onProfileChange = () => {
+            clearDoseResetTimer();
             safeStorageSet('taper_active_profile', sheetName.value);
             activeDayType.value = sheetName.value === 'Zoli' ? resolveZoliDayType(doseDate.value, null) : 'Szabadnap';
             stats.value = null;
@@ -1826,13 +1859,22 @@
           };
 
           const onAmountInput = (e) => {
+            clearDoseResetTimer();
             isUserModified.value = true;
             amount.value = formatAmountStr(e.target.value);
             e.target.value = amount.value;
           };
 
-          const handleDoseContainerClick = () => {
+          const handleDoseContainerClick = (e) => {
             if (isPastDate.value) return;
+            const wrapEl = document.getElementById('doseInputWrap');
+            if (wrapEl && e && typeof e.clientX === 'number') {
+              const rect = wrapEl.getBoundingClientRect();
+              if (e.clientX < rect.left) {
+                resetDoseToRecommended();
+                return;
+              }
+            }
             if (getParsedAmount(amount.value) > 0 && !isSaving.value) autoSubmit();
           };
 
@@ -1843,21 +1885,20 @@
               if (val > 0 && !isSaving.value && isUserModified.value) {
                 autoSubmit();
               } else if (val <= 0 && isUserModified.value) {
-                isUserModified.value = false;
-                if (stats.value) applyDoseRecommendation(stats.value);
+                resetDoseToRecommended();
               }
             }, 150);
           };
 
           const autoSubmit = () => {
             if (isSaving.value || isPastDate.value) return;
+            clearDoseResetTimer();
             const rawVal = String(amount.value || '').replace(',', '.').trim();
             if (rawVal.startsWith('-')) return;
             const amountVal = getParsedAmount(rawVal);
             if (amountVal <= 0) {
               if (isUserModified.value) {
-                isUserModified.value = false;
-                if (stats.value) applyDoseRecommendation(stats.value);
+                resetDoseToRecommended();
               }
               const el = document.getElementById('amount');
               if (el) el.blur();
