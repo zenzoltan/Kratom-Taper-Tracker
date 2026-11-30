@@ -242,7 +242,7 @@
         left: 0;
         bottom: 0;
         pointer-events: none;
-        transition: width 0.5s linear, background-color 0.2s ease;
+        transition: width 0.2s ease, background-color 0.2s ease;
       }
       .dose-input {
         position: relative;
@@ -597,7 +597,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">&times;</button>
+            <button type="button" class="error-btn" @click="dismissError">×</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -761,8 +761,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
+            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
           <div class="modal-section">
@@ -820,7 +820,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
           <div class="range-tabs">
@@ -1423,20 +1423,6 @@
           const currentBufferHours = computed(() => getBufferHoursForDay(sheetName.value, activeDayType.value));
           const isAmountNegative = computed(() => !isPastDate.value && String(amount.value || '').trim().startsWith('-'));
 
-          const doseFillPercent = computed(() => {
-            if (isPastDate.value) return 0;
-            const amtVal = Math.abs(getParsedAmount(amount.value));
-            const cap = currentCap.value;
-            if (amtVal <= 0 || cap <= 0) return 0;
-            return Math.min(100, Math.max(0, (amtVal / cap) * 100));
-          });
-
-          const doseFillColor = computed(() => {
-            return isAmountNegative.value
-              ? 'rgba(239, 83, 80, 0.26)'
-              : 'rgba(129, 199, 132, 0.22)';
-          });
-
           const getBaseWakeTime = (data) => {
             const w = (wakeTime.value || (data && data.wakeTime) || '').trim();
             if (parseTimeToMinutes(w) !== null) return w;
@@ -1446,6 +1432,53 @@
             }
             return null;
           };
+
+          const getCurrentRawNetNeeded = (data) => {
+            if (!data || !data.found) return null;
+            const validDoses = (data.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            const cap = currentCap.value;
+            const baseWake = getBaseWakeTime(data);
+            if (!baseWake) {
+              return validDoses.length === 0 ? cap : null;
+            }
+            const liveSec = (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const effH = getEffectiveHours(baseWake, time.value.trim(), currentBufferHours.value, liveSec);
+            if (effH === null) return null;
+            const consumedTotal = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            return (effH * currentRecRate.value) - consumedTotal;
+          };
+
+          const doseFillState = computed(() => {
+            nowTick.value;
+            const cap = currentCap.value;
+            if (isPastDate.value || cap <= 0) {
+              return { percent: 0, color: 'rgba(129, 199, 132, 0.22)' };
+            }
+
+            if (isUserModified.value && stats.value && stats.value.found) {
+              const rawNet = getCurrentRawNetNeeded(stats.value);
+              if (rawNet !== null) {
+                const typedVal = getParsedAmount(amount.value);
+                const projected = rawNet - (typedVal > 0 ? typedVal : 0);
+                const isNeg = projected < -0.005;
+                const percent = Math.min(100, Math.max(0, (Math.abs(projected) / cap) * 100));
+                return {
+                  percent,
+                  color: isNeg ? 'rgba(239, 83, 80, 0.26)' : 'rgba(129, 199, 132, 0.22)'
+                };
+              }
+            }
+
+            const amtVal = Math.abs(getParsedAmount(amount.value));
+            const percent = amtVal > 0 ? Math.min(100, Math.max(0, (amtVal / cap) * 100)) : 0;
+            return {
+              percent,
+              color: isAmountNegative.value ? 'rgba(239, 83, 80, 0.26)' : 'rgba(129, 199, 132, 0.22)'
+            };
+          });
+
+          const doseFillPercent = computed(() => doseFillState.value.percent);
+          const doseFillColor = computed(() => doseFillState.value.color);
 
           const actualDayRate = computed(() => {
             if (!stats.value || !stats.value.found) return '-';
@@ -1571,19 +1604,8 @@
 
             if (validDoses.length + 1 > 8) return;
 
-            const baseWake = getBaseWakeTime(data);
-            if (!baseWake) {
-              if (validDoses.length === 0) amount.value = cap.toFixed(2);
-              return;
-            }
-
-            const liveSec = (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = getEffectiveHours(baseWake, time.value.trim(), currentBufferHours.value, liveSec);
-            if (effH === null) return;
-
-            const consumedTotal = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
-            const allowedTotal = effH * currentRecRate.value;
-            let netNeeded = allowedTotal - consumedTotal;
+            let netNeeded = getCurrentRawNetNeeded(data);
+            if (netNeeded === null) return;
 
             if (netNeeded > cap) netNeeded = cap;
 
