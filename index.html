@@ -241,9 +241,8 @@
         top: 0;
         left: 0;
         bottom: 0;
-        background: rgba(129, 199, 132, 0.22);
         pointer-events: none;
-        transition: width 0.5s linear;
+        transition: width 0.5s linear, background-color 0.2s ease;
       }
       .dose-input {
         position: relative;
@@ -674,7 +673,7 @@
       <!-- Main Dose Input -->
       <form @submit.prevent="autoSubmit" class="dose-container" @click="handleDoseContainerClick">
         <div class="dose-input-wrap">
-          <div class="dose-progress-fill" :style="{ width: doseFillPercent + '%' }"></div>
+          <div class="dose-progress-fill" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
           <input
             type="text"
             id="amount"
@@ -1425,11 +1424,17 @@
           const isAmountNegative = computed(() => !isPastDate.value && String(amount.value || '').trim().startsWith('-'));
 
           const doseFillPercent = computed(() => {
-            if (isPastDate.value || isAmountNegative.value) return 0;
-            const amtVal = getParsedAmount(amount.value);
+            if (isPastDate.value) return 0;
+            const amtVal = Math.abs(getParsedAmount(amount.value));
             const cap = currentCap.value;
             if (amtVal <= 0 || cap <= 0) return 0;
             return Math.min(100, Math.max(0, (amtVal / cap) * 100));
+          });
+
+          const doseFillColor = computed(() => {
+            return isAmountNegative.value
+              ? 'rgba(239, 83, 80, 0.26)'
+              : 'rgba(129, 199, 132, 0.22)';
           });
 
           const getBaseWakeTime = (data) => {
@@ -2579,7 +2584,7 @@
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, loading,
-            currentCap, actualDayRate, isAmountNegative, doseFillPercent, liveAwake, liveElapsed, preview,
+            currentCap, actualDayRate, isAmountNegative, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
