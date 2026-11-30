@@ -1757,7 +1757,13 @@
           const handleAmountBlur = () => {
             setTimeout(() => {
               if (isPastDate.value) return;
-              if (getParsedAmount(amount.value) > 0 && !isSaving.value && isUserModified.value) autoSubmit();
+              const val = getParsedAmount(amount.value);
+              if (val > 0 && !isSaving.value && isUserModified.value) {
+                autoSubmit();
+              } else if (val <= 0 && isUserModified.value) {
+                isUserModified.value = false;
+                if (stats.value) applyDoseRecommendation(stats.value);
+              }
             }, 150);
           };
 
@@ -1766,7 +1772,15 @@
             const rawVal = String(amount.value || '').replace(',', '.').trim();
             if (rawVal.startsWith('-')) return;
             const amountVal = getParsedAmount(rawVal);
-            if (amountVal <= 0) return;
+            if (amountVal <= 0) {
+              if (isUserModified.value) {
+                isUserModified.value = false;
+                if (stats.value) applyDoseRecommendation(stats.value);
+              }
+              const el = document.getElementById('amount');
+              if (el) el.blur();
+              return;
+            }
 
             isSaving.value = true;
             isUserModified.value = false;
