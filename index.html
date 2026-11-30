@@ -579,7 +579,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">×</button>
+            <button type="button" class="error-btn" @click="dismissError">&times;</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -740,8 +740,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
+            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
           </div>
 
           <div class="modal-section">
@@ -799,7 +799,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
           </div>
 
           <div class="range-tabs">
@@ -2506,14 +2506,7 @@
             const dailyObj = activeStatsMetric.value === 'rate'
               ? comparisons.value.daily.rate
               : comparisons.value.daily.dose;
-            let diff = dailyObj ? dailyObj.raw : null;
-
-            if (diff === null) {
-              const validDays = chartRangeDays.value.filter(d => d.hasData);
-              if (validDays.length >= 2) {
-                diff = validDays[validDays.length - 1].val - validDays[validDays.length - 2].val;
-              }
-            }
+            const diff = dailyObj ? dailyObj.raw : null;
 
             if (diff !== null && diff > 0.005) {
               return { color: '#ef5350', grad: 'url(#gradRed)' };
