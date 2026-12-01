@@ -256,14 +256,9 @@
         border-radius: 12px;
         padding: clamp(10px, 1.9dvh, 16px) 12px;
         text-align: center;
-        cursor: pointer;
         user-select: none;
         -webkit-user-select: none;
         -webkit-touch-callout: none;
-        transition: background 0.15s;
-      }
-      .dose-container:active {
-        background: #202020;
       }
       .dose-slider-layout {
         display: flex;
@@ -374,6 +369,9 @@
         font-size: 11px;
         font-weight: 700;
         color: #ffffff;
+      }
+      .timeline-selected-readout.over {
+        color: #ef5350;
       }
       .timeline-bar {
         position: relative;
@@ -882,7 +880,7 @@
       </div>
 
       <!-- Main Dose Input (Enhanced Slider) -->
-      <div class="dose-container" @click="handleDoseContainerClick">
+      <div class="dose-container">
         <div class="dose-slider-layout">
           <button type="button" class="dose-btn-left" @click.stop="resetDoseToRecommended" title="Recommended">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -931,19 +929,22 @@
       <!-- Timeline Card -->
       <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
-          <span v-if="selectedTimelineDot" class="timeline-selected-readout">
-            {{ selectedTimelineDot.time }} · {{ selectedTimelineDot.amount }} g
+          <span v-if="selectedTimelineDot" class="timeline-selected-readout" :class="{ over: selectedTimelineDot.isOver }">
+            {{ selectedTimelineDot.time }} · {{ selectedTimelineDot.amount }} g<template v-if="selectedTimelineDot.isOver"> - +{{ selectedTimelineDot.overAmount.toFixed(2) }} g</template>
           </span>
         </div>
         <div
           class="timeline-bar"
           id="timelineBar"
-          @pointerdown="onTimelinePointer"
-          @pointermove="onTimelinePointer"
-          @pointerup="onTimelinePointer"
+          @pointerdown="onTimelinePointerDown"
+          @pointermove="onTimelinePointerMove"
+          @pointerup="onTimelinePointerUp"
+          @pointercancel="onTimelinePointerUp"
+          @mouseleave="onTimelinePointerUp"
         >
           <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
           <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
+          <div v-if="timelineScrubPercent !== null" class="timeline-wake-line" :style="{ left: timelineScrubPercent + '%' }"></div>
           <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
           <div
             v-for="(dot, idx) in timelineDots"
@@ -1254,7 +1255,7 @@
     </div>
 
     <script>
-      const { createApp, ref, reactive, computed, onMounted } = Vue;
+      const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
       const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyhTAG6CGVUvCOrsaDbzbZe1riSTx08nv6NBxL1KZPu6MFCIVsTEY19YJndCIfLlic/exec";
       const API_TIMEOUT_MS = 12000;
       const VIRTUAL_BUFFER_HOURS = 3;
@@ -1609,6 +1610,9 @@
           const expandedCompare = ref(null);
 
           const selectedTimelineDot = ref(null);
+          const timelineScrubPercent = ref(null);
+          let isScrubbingTimeline = false;
+
           const selectTimelineDot = (dot) => {
             selectedTimelineDot.value = dot;
           };
@@ -2158,13 +2162,15 @@
             });
           });
 
-          const onTimelinePointer = (e) => {
-            const dots = timelineDots.value;
-            if (!dots.length) return;
+          const updateTimelineFromPointer = (e) => {
             const bar = e.currentTarget;
             const rect = bar.getBoundingClientRect();
             if (!rect.width) return;
             const pct = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+            timelineScrubPercent.value = pct;
+
+            const dots = timelineDots.value;
+            if (!dots.length) return;
             let bestDot = null;
             let bestDist = Infinity;
             for (const dot of dots) {
@@ -2177,6 +2183,24 @@
             if (bestDot && bestDist <= 6) {
               selectedTimelineDot.value = bestDot;
             }
+          };
+
+          const onTimelinePointerDown = (e) => {
+            isScrubbingTimeline = true;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+            updateTimelineFromPointer(e);
+          };
+
+          const onTimelinePointerMove = (e) => {
+            if (!isScrubbingTimeline) return;
+            updateTimelineFromPointer(e);
+          };
+
+          const onTimelinePointerUp = (e) => {
+            if (!isScrubbingTimeline) return;
+            isScrubbingTimeline = false;
+            timelineScrubPercent.value = null;
+            try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
           };
 
           const timelineHourLabels = computed(() => ['00', '06', '12', '18', '24']);
@@ -2393,26 +2417,11 @@
             e.target.value = amount.value;
           };
 
-          const handleDoseContainerClick = (e) => {
-            if (isPastDate.value) return;
-            const wrapEl = document.getElementById('doseInputWrap');
-            if (wrapEl && e && typeof e.clientX === 'number') {
-              const rect = wrapEl.getBoundingClientRect();
-              if (e.clientX < rect.left) {
-                resetDoseToRecommended();
-                return;
-              }
-            }
-            if (getParsedAmount(amount.value) > 0 && !isSaving.value) autoSubmit();
-          };
-
           const handleAmountBlur = () => {
             setTimeout(() => {
               if (isPastDate.value || isDraggingDose.value) return;
               const val = getParsedAmount(amount.value);
-              if (val > 0 && !isSaving.value && isUserModified.value) {
-                autoSubmit();
-              } else if (val <= 0 && isUserModified.value) {
+              if (val <= 0 && isUserModified.value) {
                 resetDoseToRecommended();
               }
             }, 150);
@@ -2629,11 +2638,16 @@
           const onTableAmountInput = (e, item) => {
             item.amount = formatAmountStr(e.target.value);
             e.target.value = item.amount;
-            if (/\.\d{2}$/.test(item.amount) && item.doseNumber < 8) {
-              const nextTimeEl = document.getElementById('t_time_' + (item.doseNumber + 1));
+            if (/^\d+\.\d{2}$/.test(item.amount) && item.doseNumber < 8) {
+              const nextId = 't_time_' + (item.doseNumber + 1);
+              const nextTimeEl = document.getElementById(nextId);
               if (nextTimeEl) {
                 nextTimeEl.focus();
-                nextTimeEl.select();
+              } else {
+                nextTick(() => {
+                  const el = document.getElementById(nextId);
+                  if (el) el.focus();
+                });
               }
             }
           };
@@ -3390,7 +3404,7 @@
             stats, tableDoses, activeTableDoses, loading, isSaving, isPastDate,
             currentCap, currentRecRate, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
             timelineAwakeWindow, timelineWakePosition, timelineNowPosition, timelineDots, timelineHourLabels,
-            selectedTimelineDot, selectTimelineDot, onTimelinePointer,
+            selectedTimelineDot, selectTimelineDot, timelineScrubPercent, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
@@ -3401,7 +3415,7 @@
             formatAmountStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
-            onAmountInput, handleDoseContainerClick, handleAmountBlur, autoSubmit,
+            onAmountInput, handleAmountBlur, autoSubmit,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown,
