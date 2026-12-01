@@ -2669,13 +2669,14 @@
             item.amount = formatted;
             e.target.value = formatted;
 
-            if (/^\d+\.\d{2}$/.test(formatted) && item.doseNumber < 8) {
-              const nextId = 't_time_' + (item.doseNumber + 1);
+            const currentNum = Number(item.doseNumber);
+            if (/^\d+\.\d{2}$/.test(formatted) && currentNum < 8) {
+              const nextId = 't_time_' + (currentNum + 1);
               const focusNext = () => {
                 const el = document.getElementById(nextId);
                 if (el) {
                   el.focus();
-                  el.select();
+                  if (el.value) el.select();
                 }
               };
               if (document.getElementById(nextId)) {
@@ -3449,7 +3450,7 @@
             formatAmountStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
-            onAmountInput, handleAmountBlur, autoSubmit,
+            onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown,
