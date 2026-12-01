@@ -2214,7 +2214,7 @@
           const activeTableDoses = computed(() => {
             if (!tableDoses.value || tableDoses.value.length === 0) return [];
             const active = tableDoses.value.filter(d => d.hasData || getParsedAmount(d.amount) > 0);
-            if (active.length < 8 && !isPastDate.value) {
+            if (active.length < 8) {
               const nextNum = tableDoses.value.find(d => !d.hasData && getParsedAmount(d.amount) <= 0);
               if (nextNum) active.push(nextNum);
             }
@@ -2654,12 +2654,16 @@
           };
 
           const onTableAmountInput = (e, item) => {
-            const digits = String(e.target.value || '').replace(/[^0-9]/g, '');
             item.amount = formatAmountStr(e.target.value);
             e.target.value = item.amount;
-            if (digits.length >= 3 && item.doseNumber < 8) {
-              const nextTimeEl = document.getElementById('t_time_' + (item.doseNumber + 1));
-              if (nextTimeEl) setTimeout(() => { nextTimeEl.focus(); nextTimeEl.select(); }, 30);
+            if (/\.\d{2}$/.test(item.amount) && item.doseNumber < 8) {
+              setTimeout(() => {
+                const nextTimeEl = document.getElementById('t_time_' + (item.doseNumber + 1));
+                if (nextTimeEl) {
+                  nextTimeEl.focus();
+                  nextTimeEl.select();
+                }
+              }, 30);
             }
           };
 
