@@ -101,20 +101,6 @@
         display: flex;
         align-items: center;
       }
-      .sync-dot {
-        position: absolute;
-        right: 20px;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        pointer-events: none;
-        transition: background-color 0.3s;
-      }
-      .sync-dot.synced { background: #4caf50; }
-      .sync-dot.syncing { background: #ffeb3b; }
-      .sync-dot.offline { background: #f44336; }
       .fg-date {
         flex: 1.8 1 0;
       }
@@ -811,7 +797,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">&times;</button>
+            <button type="button" class="error-btn" @click="dismissError">×</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -826,18 +812,17 @@
               <option value="Kori">Kori</option>
               <option value="Zoli">Zoli</option>
             </select>
-            <div class="sync-dot" :class="syncStatus" :title="syncStatusText"></div>
           </div>
         </div>
         <div class="form-group fg-date">
           <label for="doseDate">Date</label>
           <div class="date-picker-container">
-            <button type="button" class="date-nav-btn" @click="shiftDate(-1)">&lt;</button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
             <div class="date-display-wrap">
               <span class="date-display-text">{{ doseDate }}</span>
               <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @change="onDateChange" required>
             </div>
-            <button type="button" class="date-nav-btn" @click="shiftDate(1)">&gt;</button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
         </div>
         <div class="form-group fg-wake">
@@ -1033,8 +1018,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
+            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
           <div class="modal-section">
@@ -1092,7 +1077,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
           <div class="range-tabs">
@@ -1523,28 +1508,36 @@
       }
 
       function processWriteQueue(onSuccess = null, onError = null) {
-        if (isProcessingQueue || localWriteQueue.value.length === 0) return;
+        if (isProcessingQueue) return;
+        if (localWriteQueue.value.length === 0) {
+          isProcessingQueue = false;
+          return;
+        }
         isProcessingQueue = true;
         const job = localWriteQueue.value[0];
 
         callApi(
           job.params,
           (res) => {
-            isProcessingQueue = false;
             localWriteQueue.value.shift();
             safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
+            isProcessingQueue = false;
             if (onSuccess) onSuccess(res);
-            processWriteQueue();
+            if (localWriteQueue.value.length > 0) {
+              processWriteQueue();
+            }
           },
           (err) => {
-            isProcessingQueue = false;
-            job.retryCount++;
-            if (job.retryCount > 3) {
+            job.retryCount = (job.retryCount || 0) + 1;
+            if (job.retryCount > 2) {
               localWriteQueue.value.shift();
               safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
             }
+            isProcessingQueue = false;
             if (onError) onError(err);
-            setTimeout(() => { processWriteQueue(); }, 4000);
+            if (localWriteQueue.value.length > 0) {
+              setTimeout(() => { processWriteQueue(); }, 4000);
+            }
           }
         );
       }
@@ -1620,18 +1613,6 @@
             if (activeDayType.value === 'Szabadnap') return 'Off';
             if (activeDayType.value === 'Munkanap') return 'Work';
             return activeDayType.value;
-          });
-
-          const syncStatus = computed(() => {
-            if (isSaving.value || isProcessingQueue) return 'syncing';
-            if (localWriteQueue.value.length > 0) return 'offline';
-            return 'synced';
-          });
-
-          const syncStatusText = computed(() => {
-            if (syncStatus.value === 'syncing') return 'Mentés / szinkronizálás...';
-            if (syncStatus.value === 'offline') return `Offline (${localWriteQueue.value.length} kérés várólistán)`;
-            return 'Minden adat elmentve a felhőbe';
           });
 
           const getSettingsKey = (profile = sheetName.value, dayType = activeDayType.value) => {
@@ -3297,6 +3278,10 @@
           };
 
           onMounted(() => {
+            localWriteQueue.value = [];
+            safeStorageSet(WRITE_QUEUE_KEY, []);
+            isProcessingQueue = false;
+
             loadCloudSettings();
             loadStats();
 
@@ -3337,7 +3322,6 @@
             expandedCompare, toggleCompare,
             chartStats, chartData, chartTheme, comparisons,
             showUndoToast, undoTimer, undoToastAmount, executeUndo,
-            syncStatus, syncStatusText,
             formatAmountStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
