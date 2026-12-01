@@ -153,6 +153,11 @@
         text-align-last: center;
         padding: 0 4px;
       }
+      .top-row input,
+      .top-row select,
+      .top-row .date-display-text {
+        font-size: clamp(10.5px, 3.1vw, 13px);
+      }
       .date-picker-container {
         display: flex;
         align-items: center;
@@ -166,7 +171,7 @@
         background: transparent;
         color: #666;
         border: none;
-        width: 20px;
+        width: clamp(16px, 4.8vw, 22px);
         height: 100%;
         flex-shrink: 0;
         padding: 0;
@@ -174,7 +179,7 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        font-size: 13px;
+        font-size: clamp(11px, 3.1vw, 13px);
         user-select: none;
       }
       .date-nav-btn:active {
@@ -192,7 +197,6 @@
       }
       .date-display-text {
         color: #fff;
-        font-size: 11px;
         font-weight: 500;
         letter-spacing: -0.2px;
         pointer-events: none;
@@ -220,8 +224,16 @@
         outline: none;
       }
       .time-input {
-        font-size: 13px;
         text-align: center;
+      }
+      @media (max-width: 390px) {
+        .top-row {
+          gap: 4px;
+        }
+        .top-row input,
+        .top-row select {
+          padding: 0 3px;
+        }
       }
       .day-type-container {
         display: flex;
@@ -1788,7 +1800,20 @@
             clearDoseResetTimer();
             if (isPastDate.value) return;
             isUserModified.value = false;
-            if (stats.value) applyDoseRecommendation(stats.value);
+            isManualTimeSet.value = false;
+            if (doseDate.value === getTodayDateStr()) {
+              time.value = new Date().toTimeString().substring(0, 5);
+            }
+            if (stats.value && stats.value.found) {
+              applyDoseRecommendation(stats.value);
+            } else {
+              amount.value = currentCap.value.toFixed(2);
+            }
+            const inp = document.getElementById('amount');
+            if (inp) {
+              inp.value = amount.value;
+              if (document.activeElement === inp) inp.blur();
+            }
           };
 
           const scheduleDoseAutoReset = () => {
@@ -2207,10 +2232,14 @@
 
           const activeTableDoses = computed(() => {
             if (!tableDoses.value || tableDoses.value.length === 0) return [];
-            const active = tableDoses.value.filter(d => d.hasData || getParsedAmount(d.amount) > 0 || (d.time && d.time.trim() !== ''));
+            const active = tableDoses.value.filter(
+              d => d.hasData || getParsedAmount(d.amount) > 0 || (d.time && d.time.trim() !== '')
+            );
             if (active.length < 8) {
-              const nextNum = tableDoses.value.find(d => !d.hasData && getParsedAmount(d.amount) <= 0 && (!d.time || d.time.trim() === ''));
-              if (nextNum) active.push(nextNum);
+              const nextEmpty = tableDoses.value.find(
+                d => !d.hasData && getParsedAmount(d.amount) <= 0 && (!d.time || d.time.trim() === '')
+              );
+              if (nextEmpty) active.push(nextEmpty);
             }
             return active;
           });
@@ -2636,18 +2665,23 @@
           };
 
           const onTableAmountInput = (e, item) => {
-            item.amount = formatAmountStr(e.target.value);
-            e.target.value = item.amount;
-            if (/^\d+\.\d{2}$/.test(item.amount) && item.doseNumber < 8) {
+            const formatted = formatAmountStr(e.target.value);
+            item.amount = formatted;
+            e.target.value = formatted;
+
+            if (/^\d+\.\d{2}$/.test(formatted) && item.doseNumber < 8) {
               const nextId = 't_time_' + (item.doseNumber + 1);
-              const nextTimeEl = document.getElementById(nextId);
-              if (nextTimeEl) {
-                nextTimeEl.focus();
+              const focusNext = () => {
+                const el = document.getElementById(nextId);
+                if (el) {
+                  el.focus();
+                  el.select();
+                }
+              };
+              if (document.getElementById(nextId)) {
+                focusNext();
               } else {
-                nextTick(() => {
-                  const el = document.getElementById(nextId);
-                  if (el) el.focus();
-                });
+                nextTick(focusNext);
               }
             }
           };
