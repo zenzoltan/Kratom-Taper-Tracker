@@ -92,7 +92,7 @@
         min-width: 0;
       }
       .fg-profile {
-        flex: 0.85 1 0;
+        flex: 0.78 1 0;
         position: relative;
       }
       .profile-wrapper {
@@ -101,11 +101,11 @@
         align-items: center;
       }
       .fg-date {
-        flex: 1.8 1 0;
+        flex: 2.1 1 0;
       }
       .fg-wake,
       .fg-time {
-        flex: 1 1 0;
+        flex: 0.9 1 0;
       }
       .settings-btn {
         background: #1c1c1c;
@@ -159,19 +159,22 @@
         background: #1c1c1c;
         border-radius: 8px;
         height: clamp(32px, 4.4dvh, 36px);
-        padding: 0 2px;
+        padding: 0;
+        overflow: hidden;
       }
       .date-nav-btn {
         background: transparent;
         color: #666;
         border: none;
-        width: 24px;
+        width: 20px;
         height: 100%;
+        flex-shrink: 0;
+        padding: 0;
         display: flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        font-size: 14px;
+        font-size: 13px;
         user-select: none;
       }
       .date-nav-btn:active {
@@ -180,15 +183,18 @@
       .date-display-wrap {
         position: relative;
         flex: 1;
+        min-width: 0;
         height: 100%;
         display: flex;
         align-items: center;
         justify-content: center;
+        overflow: hidden;
       }
       .date-display-text {
         color: #fff;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 500;
+        letter-spacing: -0.2px;
         pointer-events: none;
         white-space: nowrap;
       }
@@ -361,26 +367,13 @@
         justify-content: flex-end;
         align-items: center;
         margin-bottom: 6px;
-        min-height: 15px;
+        height: 16px;
+        line-height: 16px;
       }
       .timeline-selected-readout {
         font-size: 11px;
         font-weight: 700;
         color: #ffffff;
-      }
-      .timeline-indicator {
-        font-size: 11px;
-        font-weight: 600;
-        color: #81c784;
-      }
-      .timeline-indicator.alert {
-        color: #ef5350;
-      }
-      .timeline-indicator.warn {
-        color: #ffca28;
-      }
-      .timeline-indicator.done {
-        color: #90a4ae;
       }
       .timeline-bar {
         position: relative;
@@ -432,6 +425,12 @@
       }
       .timeline-dot.future {
         background: rgba(129, 199, 132, 0.4);
+      }
+      .timeline-dot.over {
+        background: #ef5350;
+      }
+      .timeline-dot.over.future {
+        background: rgba(239, 83, 80, 0.45);
       }
       .timeline-dot.selected {
         transform: translate(-50%, -50%) scale(1.22);
@@ -931,11 +930,10 @@
 
       <!-- Timeline Card -->
       <div class="timeline-card" @click="selectedTimelineDot = null">
-        <div v-if="selectedTimelineDot || timelineIndicatorText" class="timeline-header">
+        <div class="timeline-header">
           <span v-if="selectedTimelineDot" class="timeline-selected-readout">
             {{ selectedTimelineDot.time }} · {{ selectedTimelineDot.amount }} g
           </span>
-          <span v-else class="timeline-indicator" :class="timelineIndicatorClass">{{ timelineIndicatorText }}</span>
         </div>
         <div
           class="timeline-bar"
@@ -951,7 +949,7 @@
             v-for="(dot, idx) in timelineDots"
             :key="idx"
             class="timeline-dot"
-            :class="{ future: dot.isFuture, selected: selectedTimelineDot && selectedTimelineDot.index === idx }"
+            :class="{ future: dot.isFuture, over: dot.isOver, selected: selectedTimelineDot && selectedTimelineDot.index === idx }"
             :style="{ left: dot.percent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
             @click.stop="selectTimelineDot(dot)"
             @pointerenter="selectTimelineDot(dot)"
@@ -1926,9 +1924,7 @@
             const rVal = parseFloat(rawRateStr);
             if (isNaN(rVal)) return '#888';
             const target = currentRecRate.value;
-            if (rVal <= target + 0.01) return '#81c784';
-            if (rVal <= target + 0.15) return '#ffca28';
-            return '#ef5350';
+            return (rVal <= target + 0.01) ? '#81c784' : '#ef5350';
           });
 
           const liveAwake = computed(() => {
@@ -1969,55 +1965,6 @@
             const h = Math.floor(totalMinutes / 60);
             const m = totalMinutes % 60;
             return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, '0')} min`;
-          });
-
-          const timelineIndicatorText = computed(() => {
-            nowTick.value;
-            if (isPastDate.value) return '';
-            if (!stats.value || !stats.value.found) return '';
-            const target = currentRecRate.value;
-            const baseWake = getBaseWakeTime(stats.value);
-            if (!baseWake) return '';
-
-            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
-            const total = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
-
-            const wakeM = parseTimeToMinutes(baseWake);
-            const now = new Date();
-            const nowM = now.getHours() * 60 + now.getMinutes();
-            let awakeMinNow = nowM - wakeM;
-            if (awakeMinNow < 0) awakeMinNow += 1440;
-
-            const bufH = currentBufferHours.value;
-            const effH = (awakeMinNow / 60) + bufH;
-            const balanceNow = (effH * target) - total;
-
-            if (balanceNow > 0.005) {
-              return '';
-            }
-
-            const neededH = total / target;
-            const minutesToReady = Math.ceil((neededH - bufH) * 60 - awakeMinNow);
-
-            if (minutesToReady <= 0) return '';
-
-            const readyTime = new Date(now.getTime() + minutesToReady * 60 * 1000);
-            const readyH = String(readyTime.getHours()).padStart(2, '0');
-            const readyM = String(readyTime.getMinutes()).padStart(2, '0');
-
-            if (minutesToReady > 60) {
-              const remH = Math.floor(minutesToReady / 60);
-              const remM = minutesToReady % 60;
-              return `${remH}h ${remM}m @ ${readyH}:${readyM}`;
-            }
-            return `${minutesToReady} min @ ${readyH}:${readyM}`;
-          });
-
-          const timelineIndicatorClass = computed(() => {
-            const txt = timelineIndicatorText.value;
-            if (!txt) return '';
-            if (txt.includes('h')) return 'alert';
-            return 'warn';
           });
 
           const eodProjectionText = computed(() => {
@@ -2161,31 +2108,54 @@
 
           const timelineDots = computed(() => {
             if (!stats.value || !stats.value.found || !Array.isArray(stats.value.allDoses)) return [];
-            const result = [];
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
+            const baseWake = getBaseWakeTime(stats.value);
+            const bufH = currentBufferHours.value;
+            const recRate = currentRecRate.value;
+            const cap = currentCap.value;
 
             const validDoses = stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
-            const maxAmt = Math.max(0.5, ...validDoses.map(d => getParsedAmount(d.amount)));
+            let runningTotal = 0;
 
+            const rawDots = [];
             validDoses.forEach((d, index) => {
               const dM = parseTimeToMinutes(d.time);
               if (dM === null) return;
               const amtNum = getParsedAmount(d.amount);
-              const ratio = Math.min(1, Math.max(0, amtNum / maxAmt));
-              const size = Math.round(6 + ratio * 8);
-              const percent = Math.min(100, Math.max(0, (dM / 1440) * 100));
-              const isFuture = !isPastDate.value && (dM > nowM);
-              result.push({
+              const effH = baseWake ? getEffectiveHours(baseWake, d.time, bufH) : bufH;
+              let recommended = cap;
+              if (effH !== null && effH > 0) {
+                recommended = Math.min(cap, (effH * recRate) - runningTotal);
+              }
+              const isOver = amtNum > recommended + 0.005;
+              const overAmount = isOver ? (amtNum - Math.max(0, recommended)) : 0;
+              runningTotal += amtNum;
+
+              rawDots.push({
                 index,
-                percent,
-                size,
-                isFuture,
+                percent: Math.min(100, Math.max(0, (dM / 1440) * 100)),
+                amtNum,
+                isOver,
+                overAmount,
+                isFuture: !isPastDate.value && (dM > nowM),
                 time: d.time,
                 amount: amtNum.toFixed(2)
               });
             });
-            return result;
+
+            const maxGreenAmt = Math.max(0.5, ...rawDots.filter(d => !d.isOver).map(d => d.amtNum));
+            const maxOverAmt = Math.max(0.5, ...rawDots.filter(d => d.isOver).map(d => d.overAmount));
+
+            return rawDots.map(dot => {
+              const ratio = dot.isOver
+                ? Math.min(1, Math.max(0, dot.overAmount / maxOverAmt))
+                : Math.min(1, Math.max(0, dot.amtNum / maxGreenAmt));
+              return {
+                ...dot,
+                size: Math.round(6 + ratio * 8)
+              };
+            });
           });
 
           const onTimelinePointer = (e) => {
@@ -2213,9 +2183,9 @@
 
           const activeTableDoses = computed(() => {
             if (!tableDoses.value || tableDoses.value.length === 0) return [];
-            const active = tableDoses.value.filter(d => d.hasData || getParsedAmount(d.amount) > 0);
+            const active = tableDoses.value.filter(d => d.hasData || getParsedAmount(d.amount) > 0 || (d.time && d.time.trim() !== ''));
             if (active.length < 8) {
-              const nextNum = tableDoses.value.find(d => !d.hasData && getParsedAmount(d.amount) <= 0);
+              const nextNum = tableDoses.value.find(d => !d.hasData && getParsedAmount(d.amount) <= 0 && (!d.time || d.time.trim() === ''));
               if (nextNum) active.push(nextNum);
             }
             return active;
@@ -2621,7 +2591,10 @@
             e.target.value = item.time;
             if (digits.length >= 4) {
               const aEl = document.getElementById('t_amount_' + item.doseNumber);
-              if (aEl) setTimeout(() => { aEl.focus(); aEl.select(); }, 30);
+              if (aEl) {
+                aEl.focus();
+                aEl.select();
+              }
             }
           };
 
@@ -2657,13 +2630,11 @@
             item.amount = formatAmountStr(e.target.value);
             e.target.value = item.amount;
             if (/\.\d{2}$/.test(item.amount) && item.doseNumber < 8) {
-              setTimeout(() => {
-                const nextTimeEl = document.getElementById('t_time_' + (item.doseNumber + 1));
-                if (nextTimeEl) {
-                  nextTimeEl.focus();
-                  nextTimeEl.select();
-                }
-              }, 30);
+              const nextTimeEl = document.getElementById('t_time_' + (item.doseNumber + 1));
+              if (nextTimeEl) {
+                nextTimeEl.focus();
+                nextTimeEl.select();
+              }
             }
           };
 
@@ -3418,7 +3389,7 @@
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, loading, isSaving, isPastDate,
             currentCap, currentRecRate, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
-            timelineAwakeWindow, timelineWakePosition, timelineNowPosition, timelineDots, timelineHourLabels, timelineIndicatorText, timelineIndicatorClass,
+            timelineAwakeWindow, timelineWakePosition, timelineNowPosition, timelineDots, timelineHourLabels,
             selectedTimelineDot, selectTimelineDot, onTimelinePointer,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm,
