@@ -412,6 +412,15 @@
         z-index: 2;
         pointer-events: none;
       }
+      .timeline-zero-line {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1.5px;
+        background: #81c784;
+        z-index: 2;
+        pointer-events: none;
+      }
       .timeline-now-line {
         position: absolute;
         top: 0;
@@ -941,7 +950,10 @@
       <!-- Timeline Card -->
       <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
-          <span v-if="selectedTimelineDot" class="timeline-selected-readout" :class="{ over: selectedTimelineDot.isOver }">
+          <span v-if="timelineScrubTime" class="timeline-selected-readout">
+            {{ timelineScrubTime }}
+          </span>
+          <span v-else-if="selectedTimelineDot" class="timeline-selected-readout" :class="{ over: selectedTimelineDot.isOver }">
             {{ selectedTimelineDot.time }} · {{ selectedTimelineDot.amount }} g<template v-if="selectedTimelineDot.isOver"> - +{{ selectedTimelineDot.overAmount.toFixed(2) }} g</template>
           </span>
         </div>
@@ -956,6 +968,7 @@
         >
           <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
           <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
+          <div v-if="timelineZeroDebtPosition" class="timeline-zero-line" :style="timelineZeroDebtPosition"></div>
           <div v-if="timelineScrubPercent !== null" class="timeline-wake-line" :style="{ left: timelineScrubPercent + '%' }"></div>
           <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
           <div
@@ -1623,6 +1636,7 @@
 
           const selectedTimelineDot = ref(null);
           const timelineScrubPercent = ref(null);
+          const timelineScrubTime = ref(null);
           let isScrubbingTimeline = false;
 
           const selectTimelineDot = (dot) => {
@@ -1774,7 +1788,7 @@
             return null;
           };
 
-          const getCurrentRawNetNeeded = (data) => {
+          const getCurrentRawNetNeeded = (data, overrideTimeStr = null) => {
             if (!data || !data.found) return null;
             const validDoses = (data.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const cap = currentCap.value;
@@ -1782,8 +1796,9 @@
             if (!baseWake) {
               return validDoses.length === 0 ? cap : null;
             }
-            const liveSec = (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = getEffectiveHours(baseWake, time.value.trim(), currentBufferHours.value, liveSec);
+            const targetTime = overrideTimeStr || time.value.trim();
+            const liveSec = (!overrideTimeStr && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const effH = getEffectiveHours(baseWake, targetTime, currentBufferHours.value, liveSec);
             if (effH === null) return null;
             const consumedTotal = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
             return (effH * currentRecRate.value) - consumedTotal;
@@ -2048,11 +2063,12 @@
             const newTotalVal = isNeg ? consumedTotal : (consumedTotal + amtVal);
             const newTotal = newTotalVal.toFixed(2) + ' g';
 
+            const activeTargetTime = timelineScrubTime.value || time.value.trim();
             let weekDiffText = '-';
             let weekDiffColor = '#888';
             const baseWake = getBaseWakeTime(stats.value);
             const wakeM = parseTimeToMinutes(baseWake);
-            const targetM = parseTimeToMinutes(time.value.trim());
+            const targetM = parseTimeToMinutes(activeTargetTime);
             if (wakeM !== null && targetM !== null) {
               let awakeMinNow = targetM - wakeM;
               if (awakeMinNow < 0) {
@@ -2077,8 +2093,8 @@
             }
 
             const bufH = currentBufferHours.value;
-            const liveSec = (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = baseWake ? getEffectiveHours(baseWake, time.value.trim(), bufH, liveSec) : bufH;
+            const liveSec = (!timelineScrubTime.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const effH = baseWake ? getEffectiveHours(baseWake, activeTargetTime, bufH, liveSec) : bufH;
             const recRate = currentRecRate.value;
 
             if (!effH || effH <= 0) {
@@ -2119,6 +2135,29 @@
             if (wakeM === null) return null;
 
             const pct = Math.min(100, Math.max(0, (wakeM / 1440) * 100));
+            return {
+              left: `${pct.toFixed(1)}%`
+            };
+          });
+
+          const timelineZeroDebtPosition = computed(() => {
+            nowTick.value;
+            if (isPastDate.value || !stats.value || !stats.value.found) return null;
+            const rawNet = getCurrentRawNetNeeded(stats.value);
+            if (rawNet === null || rawNet >= -0.005) return null;
+
+            const baseWake = getBaseWakeTime(stats.value);
+            const wakeM = parseTimeToMinutes(baseWake);
+            if (wakeM === null) return null;
+
+            const recRate = currentRecRate.value;
+            if (!recRate || recRate <= 0) return null;
+
+            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            const consumedTotal = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            const neededEffH = consumedTotal / recRate;
+            const zeroMin = wakeM + ((neededEffH - currentBufferHours.value) * 60);
+            const pct = Math.min(100, Math.max(0, (zeroMin / 1440) * 100));
             return {
               left: `${pct.toFixed(1)}%`
             };
@@ -2194,6 +2233,27 @@
             const pct = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
             timelineScrubPercent.value = pct;
 
+            const scrubMin = Math.min(1439, Math.max(0, Math.round((pct / 100) * 1440)));
+            const now = new Date();
+            const nowM = now.getHours() * 60 + now.getMinutes();
+
+            if (!isPastDate.value && scrubMin > nowM) {
+              const hh = String(Math.floor(scrubMin / 60)).padStart(2, '0');
+              const mm = String(scrubMin % 60).padStart(2, '0');
+              const scrubStr = `${hh}:${mm}`;
+              timelineScrubTime.value = scrubStr;
+              if (stats.value && stats.value.found) {
+                applyDoseRecommendation(stats.value, scrubStr, true);
+              }
+            } else {
+              if (timelineScrubTime.value !== null) {
+                timelineScrubTime.value = null;
+                if (stats.value && stats.value.found && !isUserModified.value) {
+                  applyDoseRecommendation(stats.value);
+                }
+              }
+            }
+
             const dots = timelineDots.value;
             if (!dots.length) return;
             let bestDot = null;
@@ -2225,6 +2285,12 @@
             if (!isScrubbingTimeline) return;
             isScrubbingTimeline = false;
             timelineScrubPercent.value = null;
+            if (timelineScrubTime.value !== null) {
+              timelineScrubTime.value = null;
+              if (stats.value && stats.value.found && !isUserModified.value) {
+                applyDoseRecommendation(stats.value);
+              }
+            }
             try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
           };
 
@@ -2285,18 +2351,18 @@
             runNext();
           };
 
-          const applyDoseRecommendation = (data) => {
+          const applyDoseRecommendation = (data, overrideTimeStr = null, force = false) => {
             if (isPastDate.value) {
               amount.value = '0.00';
               return;
             }
-            if (!data || !data.found || isUserModified.value) return;
+            if (!data || !data.found || (!force && isUserModified.value)) return;
             const validDoses = (data.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const cap = currentCap.value;
 
             if (validDoses.length + 1 > 8) return;
 
-            let netNeeded = getCurrentRawNetNeeded(data);
+            let netNeeded = getCurrentRawNetNeeded(data, overrideTimeStr);
             if (netNeeded === null) return;
 
             if (netNeeded > cap) netNeeded = cap;
@@ -2374,6 +2440,7 @@
             clearDoseResetTimer();
             isUserModified.value = false;
             isManualTimeSet.value = false;
+            timelineScrubTime.value = null;
             amount.value = isPastDate.value ? '0.00' : '';
             loadStats();
           };
@@ -2385,6 +2452,7 @@
             stats.value = null;
             isUserModified.value = false;
             isManualTimeSet.value = false;
+            timelineScrubTime.value = null;
             amount.value = isPastDate.value ? '0.00' : '';
             loadStats();
             preloadLast7DaysCache();
@@ -3421,7 +3489,7 @@
                 if (time.value !== nowTime) {
                   time.value = nowTime;
                 }
-                if (!isUserModified.value && stats.value) applyDoseRecommendation(stats.value);
+                if (!isUserModified.value && !timelineScrubTime.value && stats.value) applyDoseRecommendation(stats.value);
               }
             }, 1000);
             setInterval(() => { nowTick.value = Date.now(); }, 5000);
@@ -3438,8 +3506,8 @@
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, loading, isSaving, isPastDate,
             currentCap, currentRecRate, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
-            timelineAwakeWindow, timelineWakePosition, timelineNowPosition, timelineDots, timelineHourLabels,
-            selectedTimelineDot, selectTimelineDot, timelineScrubPercent, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
+            timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineNowPosition, timelineDots, timelineHourLabels,
+            selectedTimelineDot, selectTimelineDot, timelineScrubPercent, timelineScrubTime, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
