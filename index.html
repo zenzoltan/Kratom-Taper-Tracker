@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#121212">
-    <link rel="manifest" href="manifest.json?v=5">
+    <link rel="manifest" href="manifest.json?v=6">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
@@ -94,9 +94,29 @@
       }
       .fg-profile {
         flex: 0.85 1 0;
+        position: relative;
       }
+      .profile-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .sync-dot {
+        position: absolute;
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        pointer-events: none;
+        transition: background-color 0.3s;
+      }
+      .sync-dot.synced { background: #4caf50; }
+      .sync-dot.syncing { background: #ffeb3b; }
+      .sync-dot.offline { background: #f44336; }
       .fg-date {
-        flex: 1.55 1 0;
+        flex: 1.8 1 0;
       }
       .fg-wake,
       .fg-time {
@@ -148,19 +168,42 @@
         text-align-last: center;
         padding: 0 4px;
       }
-      .date-display-wrap {
-        position: relative;
-        width: 100%;
-        height: clamp(32px, 4.4dvh, 36px);
+      .date-picker-container {
+        display: flex;
+        align-items: center;
         background: #1c1c1c;
         border-radius: 8px;
+        height: clamp(32px, 4.4dvh, 36px);
+        padding: 0 2px;
+      }
+      .date-nav-btn {
+        background: transparent;
+        color: #666;
+        border: none;
+        width: 24px;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 14px;
+        user-select: none;
+      }
+      .date-nav-btn:active {
+        color: #fff;
+      }
+      .date-display-wrap {
+        position: relative;
+        flex: 1;
+        height: 100%;
         display: flex;
         align-items: center;
         justify-content: center;
       }
       .date-display-text {
         color: #fff;
-        font-size: 13px;
+        font-size: 12px;
+        font-weight: 500;
         pointer-events: none;
         white-space: nowrap;
       }
@@ -186,6 +229,8 @@
         outline: none;
       }
       .time-input {
+        font-family: monospace;
+        font-size: 13px;
         text-align: center;
       }
       .day-type-container {
@@ -230,13 +275,38 @@
       .dose-container:active {
         background: #202020;
       }
+      .dose-slider-layout {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+      }
+      .dose-btn-left,
+      .dose-btn-right {
+        background: #222;
+        border: 1px solid #2a2a2a;
+        color: #888;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background-color 0.2s, color 0.2s;
+      }
+      .dose-btn-left:active,
+      .dose-btn-right:active {
+        background: #333;
+        color: #fff;
+      }
       .dose-input-wrap {
         position: relative;
-        width: 100%;
-        max-width: 160px;
-        margin: 0 auto;
+        flex: 1;
+        height: clamp(38px, 5.2dvh, 44px);
         background: #0f0f0f;
-        border-radius: 8px;
+        border-radius: 10px;
         overflow: hidden;
         touch-action: none;
         user-select: none;
@@ -256,12 +326,13 @@
         transition: none;
       }
       .dose-input {
-        position: relative;
+        position: absolute;
+        inset: 0;
         z-index: 1;
         width: 100%;
-        height: auto;
-        padding: clamp(6px, 1.2dvh, 10px);
-        font-size: clamp(26px, 3.9dvh, 32px);
+        height: 100%;
+        font-family: monospace;
+        font-size: clamp(18px, 2.8dvh, 22px);
         font-weight: 600;
         text-align: center;
         background: transparent;
@@ -269,8 +340,10 @@
         border: none;
         border-radius: 8px;
         outline: none;
-        margin: 0 auto;
-        display: block;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         pointer-events: none;
         user-select: none;
         -webkit-user-select: none;
@@ -294,37 +367,126 @@
       }
       .preview-item {
         font-weight: 600;
+        font-family: monospace;
+      }
+      .timeline-card {
+        background: #181818;
+        border-radius: 12px;
+        padding: 8px 12px 12px 12px;
+      }
+      .timeline-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .timeline-title {
+        font-size: 9px;
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        color: #666;
+      }
+      .timeline-indicator {
+        font-size: 11px;
+        font-weight: 600;
+        color: #81c784;
+        font-family: monospace;
+      }
+      .timeline-indicator.alert {
+        color: #ef5350;
+      }
+      .timeline-indicator.warn {
+        color: #ffca28;
+      }
+      .timeline-indicator.done {
+        color: #90a4ae;
+      }
+      .timeline-bar {
+        position: relative;
+        height: 14px;
+        background: #121212;
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      .timeline-awake-fill {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: rgba(129, 199, 132, 0.08);
+      }
+      .timeline-now-line {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1.5px;
+        background: #fff;
+        z-index: 3;
+        box-shadow: 0 0 4px rgba(255,255,255,0.8);
+      }
+      .timeline-dot {
+        position: absolute;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #81c784;
+        border: 1px solid #181818;
+        z-index: 2;
+      }
+      .timeline-dot.future {
+        background: rgba(129, 199, 132, 0.4);
+      }
+      .timeline-hours {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 4px;
+        padding: 0 2px;
+      }
+      .timeline-hour-lbl {
+        font-size: 8px;
+        color: #444;
+        font-family: monospace;
+      }
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .stat-tile {
+        background: #181818;
+        border-radius: 12px;
+        padding: clamp(8px, 1.4dvh, 12px) 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: clamp(48px, 7.2dvh, 62px);
+      }
+      .stat-tile-label {
+        color: #666;
+        font-size: 9px;
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        margin-bottom: 2px;
+      }
+      .stat-tile-value {
+        font-size: clamp(14px, 2.2dvh, 18px);
+        font-weight: 600;
+        color: #fff;
+        font-family: monospace;
+      }
+      .stat-tile-sub {
+        font-size: 9px;
+        color: #444;
+        margin-top: 1px;
       }
       .card {
         background: #181818;
         border: none;
         border-radius: 12px;
         padding: clamp(8px, 1.5dvh, 13px) 14px;
-      }
-      .stat-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: clamp(3px, 0.72dvh, 6px) 0;
-        border-bottom: 1px solid #202020;
-        font-size: 13px;
-      }
-      .stat-row:last-child {
-        border-bottom: none;
-      }
-      .stat-label {
-        color: #888;
-      }
-      .stat-value {
-        font-weight: 600;
-        color: #fff;
-      }
-      .loading {
-        color: #666;
-        font-style: italic;
-        font-size: 12px;
-        text-align: center;
-        padding: 6px 0;
       }
       .doses-table {
         width: 100%;
@@ -336,14 +498,14 @@
         border: none;
       }
       .doses-table td.dose-num-cell {
-        color: #666;
-        font-size: 12px;
-        font-weight: 500;
+        color: #555;
+        font-size: 11px;
+        font-weight: 600;
         text-align: center;
         width: 1%;
         white-space: nowrap;
         padding-left: 0;
-        padding-right: 14px;
+        padding-right: 12px;
       }
       .doses-table td.dose-time-cell {
         width: 47%;
@@ -363,6 +525,7 @@
         border-radius: 6px;
         font-size: 13px;
         text-align: center;
+        font-family: monospace;
       }
       .modal-overlay {
         position: fixed;
@@ -456,6 +619,7 @@
         text-align: center;
         padding: 8px 6px;
         border-radius: 8px;
+        font-family: monospace;
       }
       .modal-secondary-btn {
         width: 100%;
@@ -524,6 +688,7 @@
       }
       .stats-summary-item strong {
         color: #fff;
+        font-family: monospace;
       }
       .chart-container {
         position: relative;
@@ -588,6 +753,7 @@
         display: flex;
         gap: 10px;
         font-weight: 600;
+        font-family: monospace;
       }
       .compare-detail {
         display: flex;
@@ -600,6 +766,40 @@
       .compare-detail strong {
         color: #ccc;
         font-weight: 600;
+        font-family: monospace;
+      }
+      .undo-toast {
+        position: fixed;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+        left: 50%;
+        transform: translateX(-50%);
+        background: #1e1e1e;
+        border: 1px solid #2e2e2e;
+        color: #fff;
+        padding: 10px 16px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        z-index: 1100;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+        min-width: 260px;
+        font-size: 13px;
+        justify-content: space-between;
+      }
+      .undo-btn {
+        background: transparent;
+        color: #ef5350;
+        border: none;
+        font-weight: 700;
+        cursor: pointer;
+        font-size: 13px;
+        padding: 4px 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .undo-btn:active {
+        color: #f44336;
       }
     </style>
   </head>
@@ -611,7 +811,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">&times;</button>
+            <button type="button" class="error-btn" @click="dismissError">×</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -621,16 +821,23 @@
       <div class="top-row">
         <div class="form-group fg-profile">
           <label for="sheetName">Profile</label>
-          <select id="sheetName" v-model="sheetName" @change="onProfileChange">
-            <option value="Kori">Kori</option>
-            <option value="Zoli">Zoli</option>
-          </select>
+          <div class="profile-wrapper">
+            <select id="sheetName" v-model="sheetName" @change="onProfileChange">
+              <option value="Kori">Kori</option>
+              <option value="Zoli">Zoli</option>
+            </select>
+            <div class="sync-dot" :class="syncStatus" :title="syncStatusText"></div>
+          </div>
         </div>
         <div class="form-group fg-date">
           <label for="doseDate">Date</label>
-          <div class="date-display-wrap">
-            <span class="date-display-text">{{ doseDate }}</span>
-            <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @change="onDateChange" required>
+          <div class="date-picker-container">
+            <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
+            <div class="date-display-wrap">
+              <span class="date-display-text">{{ doseDate }}</span>
+              <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @change="onDateChange" required>
+            </div>
+            <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
         </div>
         <div class="form-group fg-wake">
@@ -684,31 +891,43 @@
         <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Rest' }" @click="setDayType('Rest')">Rest</button>
       </div>
 
-      <!-- Main Dose Input -->
-      <form @submit.prevent="autoSubmit" class="dose-container" @click="handleDoseContainerClick">
-        <div
-          id="doseInputWrap"
-          class="dose-input-wrap"
-          @click.stop="onDoseWrapClick"
-          @pointerdown="onDosePointerDown"
-          @pointermove="onDosePointerMove"
-          @pointerup="onDosePointerUp"
-          @pointercancel="onDosePointerUp"
-        >
-          <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
-          <input
-            type="text"
-            id="amount"
-            class="dose-input"
-            placeholder="0.00"
-            inputmode="numeric"
-            enterkeyhint="done"
-            :value="amount"
-            :style="{ color: isAmountNegative ? '#ef5350' : '#ffffff' }"
-            @input="onAmountInput"
-            @keydown.enter.prevent="autoSubmit"
-            @blur="handleAmountBlur"
+      <!-- Main Dose Input (Enhanced Slider) -->
+      <div class="dose-container" @click="handleDoseContainerClick">
+        <div class="dose-slider-layout">
+          <button type="button" class="dose-btn-left" @click.stop="resetDoseToRecommended" title="Recommended">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+            </svg>
+          </button>
+          <div
+            id="doseInputWrap"
+            class="dose-input-wrap"
+            @click.stop="onDoseWrapClick"
+            @pointerdown="onDosePointerDown"
+            @pointermove="onDosePointerMove"
+            @pointerup="onDosePointerUp"
+            @pointercancel="onDosePointerUp"
           >
+            <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
+            <input
+              type="text"
+              id="amount"
+              class="dose-input"
+              placeholder="0.00"
+              inputmode="numeric"
+              enterkeyhint="done"
+              :value="amount"
+              :style="{ color: isAmountNegative ? '#ef5350' : '#ffffff' }"
+              @input="onAmountInput"
+              @keydown.enter.prevent="autoSubmit"
+              @blur="handleAmountBlur"
+            >
+          </div>
+          <button type="button" class="dose-btn-right" @click.stop="autoSubmit" :disabled="isSaving || isPastDate || getParsedAmount(amount) <= 0" title="Submit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </button>
         </div>
         <div v-if="preview.visible" class="preview-box">
           <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
@@ -717,30 +936,62 @@
             <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
           </div>
         </div>
-      </form>
-
-      <!-- Summary Card -->
-      <div class="card">
-        <div v-if="loading && !stats" class="loading">Loading...</div>
-        <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No entries for this day.</div>
-        <template v-else>
-          <div class="stat-row"><span class="stat-label">Rate</span><span class="stat-value">{{ actualDayRate }}</span></div>
-          <div class="stat-row"><span class="stat-label">Elapsed</span><span class="stat-value">{{ liveElapsed }}</span></div>
-          <div class="stat-row"><span class="stat-label">Awake</span><span class="stat-value">{{ liveAwake }}</span></div>
-          <div class="stat-row"><span class="stat-label">Max</span><span class="stat-value">{{ currentCap.toFixed(2) }} g</span></div>
-          <div class="stat-row"><span class="stat-label">Total</span><span class="stat-value">{{ cleanDisplay(stats.dailyTotal) }}</span></div>
-          <div class="stat-row"><span class="stat-label">Average</span><span class="stat-value">{{ cleanDisplay(stats.avgDose) }}</span></div>
-          <div class="stat-row"><span class="stat-label">Interval</span><span class="stat-value">{{ cleanDisplay(stats.avgInterval) }}</span></div>
-        </template>
       </div>
 
-      <!-- Entries Card -->
+      <!-- Timeline Card -->
+      <div class="timeline-card">
+        <div class="timeline-header">
+          <span class="timeline-title">Daily Timeline</span>
+          <span class="timeline-indicator" :class="timelineIndicatorClass">{{ timelineIndicatorText }}</span>
+        </div>
+        <div class="timeline-bar" id="timelineBar">
+          <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
+          <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
+          <div
+            v-for="(dot, idx) in timelineDots"
+            :key="idx"
+            class="timeline-dot"
+            :class="{ future: dot.isFuture }"
+            :style="{ left: dot.percent + '%' }"
+            :title="dot.title"
+          ></div>
+        </div>
+        <div class="timeline-hours">
+          <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
+        </div>
+      </div>
+
+      <!-- Statistics Tile Grid (Compact) -->
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <span class="stat-tile-label">Balance Rate</span>
+          <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
+          <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-tile-label">Last Dose Elapsed</span>
+          <span class="stat-tile-value">{{ liveElapsed }}</span>
+          <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-tile-label">Today / Cap</span>
+          <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.dailyTotal : '0.00') }} <span style="font-size:10px;color:#444;">/ {{ currentCap.toFixed(2) }}g</span></span>
+          <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-tile-label">Stats Average</span>
+          <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.avgDose : '0.00 g') }}</span>
+          <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
+        </div>
+      </div>
+
+      <!-- Compact Doses Table Card -->
       <div class="card">
         <div v-if="loading && !stats" class="loading">Loading...</div>
         <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
         <table v-else class="doses-table">
           <tbody>
-            <tr v-for="item in tableDoses" :key="item.doseNumber">
+            <tr v-for="item in activeTableDoses" :key="item.doseNumber">
               <td class="dose-num-cell">{{ item.doseNumber }}</td>
               <td class="dose-time-cell">
                 <input
@@ -782,8 +1033,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
+            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
           <div class="modal-section">
@@ -841,7 +1092,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
           <div class="range-tabs">
@@ -995,14 +1246,21 @@
           </div>
         </div>
       </div>
+
+      <!-- 5s Undo Banner -->
+      <div v-if="showUndoToast" class="undo-toast" @click.stop>
+        <span>Adag mentve: {{ undoToastAmount }} g ({{ undoTimer }}s)</span>
+        <button type="button" class="undo-btn" @click="executeUndo">Undo</button>
+      </div>
     </div>
 
     <script>
-      const { createApp, ref, reactive, computed, onMounted } = Vue;
+      const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
       const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyhTAG6CGVUvCOrsaDbzbZe1riSTx08nv6NBxL1KZPu6MFCIVsTEY19YJndCIfLlic/exec";
       const API_TIMEOUT_MS = 12000;
       const VIRTUAL_BUFFER_HOURS = 3;
       const CLOUD_SETTINGS_CACHE_KEY = 'taper_cloud_settings_v1';
+      const WRITE_QUEUE_KEY = 'taper_write_queue_v1';
 
       window.__DAILY_LOG_ERRORS__ = [];
       let globalErrorReporter = null;
@@ -1070,8 +1328,14 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
-      function getDateStrOffset(daysAgo) {
-        const d = new Date();
+      function getDateStrOffset(daysAgo, baseDateStr = null) {
+        let d = new Date();
+        if (baseDateStr) {
+          const parts = baseDateStr.split('-');
+          if (parts.length === 3) {
+            d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+          }
+        }
         d.setDate(d.getDate() - daysAgo);
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
@@ -1241,29 +1505,48 @@
           });
       }
 
-      const writeQueue = [];
-      let isProcessingWrite = false;
+      // Sync Manager / Off-line Write Queue
+      const localWriteQueue = ref(safeStorageGet(WRITE_QUEUE_KEY, true) || []);
+      let isProcessingQueue = false;
 
-      function enqueueWrite(params, onSuccess, onError) {
-        writeQueue.push({ params, onSuccess, onError });
-        processNextWrite();
+      function triggerLocalVibration(pattern) {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+        }
       }
 
-      function processNextWrite() {
-        if (isProcessingWrite || writeQueue.length === 0) return;
-        isProcessingWrite = true;
-        const job = writeQueue.shift();
+      function enqueueWrite(params, onSuccess, onError) {
+        const jobId = Date.now() + Math.random().toString(36).substring(2, 7);
+        const job = { jobId, params, retryCount: 0 };
+        localWriteQueue.value.push(job);
+        safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
+        processWriteQueue(onSuccess, onError);
+      }
+
+      function processWriteQueue(onSuccess = null, onError = null) {
+        if (isProcessingQueue || localWriteQueue.value.length === 0) return;
+        isProcessingQueue = true;
+        const job = localWriteQueue.value[0];
+
         callApi(
           job.params,
           (res) => {
-            isProcessingWrite = false;
-            if (job.onSuccess) job.onSuccess(res);
-            processNextWrite();
+            isProcessingQueue = false;
+            localWriteQueue.value.shift();
+            safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
+            if (onSuccess) onSuccess(res);
+            processWriteQueue();
           },
           (err) => {
-            isProcessingWrite = false;
-            if (job.onError) job.onError(err);
-            processNextWrite();
+            isProcessingQueue = false;
+            job.retryCount++;
+            if (job.retryCount > 3) {
+              // Fail job gracefully to end chain blocking
+              localWriteQueue.value.shift();
+              safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
+            }
+            if (onError) onError(err);
+            setTimeout(() => { processWriteQueue(); }, 4000);
           }
         );
       }
@@ -1320,6 +1603,13 @@
           const selectedChartIdx = ref(null);
           const expandedCompare = ref(null);
 
+          // Undo States
+          const showUndoToast = ref(false);
+          const undoTimer = ref(5);
+          const undoToastAmount = ref('0.00');
+          let undoCountdownInterval = null;
+          let lastInsertedDoseNumber = null;
+
           const toggleCompare = (key) => {
             expandedCompare.value = expandedCompare.value === key ? null : key;
           };
@@ -1333,6 +1623,19 @@
             if (activeDayType.value === 'Szabadnap') return 'Off';
             if (activeDayType.value === 'Munkanap') return 'Work';
             return activeDayType.value;
+          });
+
+          // Inline Online/Sync Indication
+          const syncStatus = computed(() => {
+            if (isSaving.value || isProcessingQueue) return 'syncing';
+            if (localWriteQueue.value.length > 0) return 'offline';
+            return 'synced';
+          });
+
+          const syncStatusText = computed(() => {
+            if (syncStatus.value === 'syncing') return 'Mentés / szinkronizálás...';
+            if (syncStatus.value === 'offline') return `Offline (${localWriteQueue.value.length} kérés várólistán)`;
+            return 'Minden adat elmentve a felhőbe';
           });
 
           const getSettingsKey = (profile = sheetName.value, dayType = activeDayType.value) => {
@@ -1496,8 +1799,11 @@
                 if (inp && document.activeElement === inp) return;
                 resetDoseToRecommended();
               }
-            }, 10000);
+            }, 12000);
           };
+
+          // Vibration Thresholding
+          let lastSegmentVibrated = -1;
 
           const doseFillState = computed(() => {
             nowTick.value;
@@ -1511,6 +1817,18 @@
               const percent = Math.min(100, Math.max(0, (typedVal / cap) * 100));
               const rawNet = (stats.value && stats.value.found) ? getCurrentRawNetNeeded(stats.value) : null;
               const isOver = rawNet !== null && typedVal > rawNet + 0.005;
+
+              // CSÚSZKA REZGÉS: 0.10g lépésenként finom, átlépéseknél erősebb rezgés
+              const currentSegment = Math.floor(typedVal * 10);
+              if (currentSegment !== lastSegmentVibrated) {
+                lastSegmentVibrated = currentSegment;
+                if (isOver && typedVal <= (rawNet + 0.12)) {
+                  triggerLocalVibration(25); // Erősebb jelzés a határon
+                } else {
+                  triggerLocalVibration(8); // Nagyon finom tik
+                }
+              }
+
               return {
                 percent,
                 color: isOver ? 'rgba(239, 83, 80, 0.26)' : 'rgba(129, 199, 132, 0.22)'
@@ -1606,6 +1924,18 @@
             return `${(total / effH).toFixed(2)} g/h`;
           });
 
+          // Dynamic Balance Rate Color Status
+          const rateColor = computed(() => {
+            const rawRateStr = actualDayRate.value;
+            if (rawRateStr === '-') return '#888';
+            const rVal = parseFloat(rawRateStr);
+            if (isNaN(rVal)) return '#888';
+            const target = currentRecRate.value;
+            if (rVal <= target + 0.01) return '#81c784';
+            if (rVal <= target + 0.15) return '#ffca28';
+            return '#ef5350';
+          });
+
           const liveAwake = computed(() => {
             nowTick.value;
             const wVal = (wakeTime.value || (stats.value && stats.value.wakeTime) || '').trim();
@@ -1644,6 +1974,89 @@
             const h = Math.floor(totalMinutes / 60);
             const m = totalMinutes % 60;
             return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, '0')} min`;
+          });
+
+          // "ZÖLD LÁMPA" IDŐZÍTŐ ÉS CÉLIDŐ:
+          const timelineIndicatorText = computed(() => {
+            nowTick.value;
+            if (isPastDate.value) return 'Past archive';
+            if (!stats.value || !stats.value.found) return 'No wake time';
+            const target = currentRecRate.value;
+            const baseWake = getBaseWakeTime(stats.value);
+            if (!baseWake) return 'Ready';
+
+            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            const total = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            const cap = currentCap.value;
+
+            // Határ kalkuláció
+            const wakeM = parseTimeToMinutes(baseWake);
+            const now = new Date();
+            const nowM = now.getHours() * 60 + now.getMinutes();
+            let awakeMinNow = nowM - wakeM;
+            if (awakeMinNow < 0) awakeMinNow += 1440;
+
+            const bufH = currentBufferHours.value;
+            const effH = (awakeMinNow / 60) + bufH;
+            const balanceNow = (effH * target) - total; // Mennyivel vagyunk az egyensúly felett/alatt
+
+            if (balanceNow > 0.005) {
+              // Bevehető azonnal
+              return `Ready (+${balanceNow.toFixed(2)} g)`;
+            }
+
+            // Ha egyenleg felett vagyunk, mikor érünk 0.00-ra
+            const neededH = total / target;
+            const minutesToReady = Math.ceil((neededH - bufH) * 60 - awakeMinNow);
+
+            if (minutesToReady <= 0) return 'Ready';
+
+            // Mutassuk, mikor lesz "zöld lámpa" a 0.00-hoz vagy a standard minimális lépcsőhöz (pl 1.00 g)
+            const readyTime = new Date(now.getTime() + minutesToReady * 60 * 1000);
+            const readyH = String(readyTime.getHours()).padStart(2,'0');
+            const readyM = String(readyTime.getMinutes()).padStart(2,'0');
+
+            if (minutesToReady > 60) {
+              const remH = Math.floor(minutesToReady / 60);
+              const remM = minutesToReady % 60;
+              return `${remH}h ${remM}m @ ${readyH}:${readyM}`;
+            }
+            return `${minutesToReady} min @ ${readyH}:${readyM}`;
+          });
+
+          const timelineIndicatorClass = computed(() => {
+            const txt = timelineIndicatorText.value;
+            if (txt.includes('Ready')) return 'indicator';
+            if (txt.includes('No') || txt.includes('Past')) return 'done';
+            if (txt.includes('h')) return 'alert';
+            return 'warn';
+          });
+
+          // NAPI VÉGEREDMÉNY PROJEKCIÓ (EOD Projection):
+          const eodProjectionText = computed(() => {
+            nowTick.value;
+            if (!stats.value || !stats.value.found) return '';
+            const rawRateStr = actualDayRate.value;
+            if (rawRateStr === '-') return 'Projekció: -';
+            const rVal = parseFloat(rawRateStr);
+            if (isNaN(rVal)) return 'Projekció: -';
+
+            // Alapértelmezett befejezési idő (pl 16 órányi ébrenlét után)
+            const estHours = 16 + currentBufferHours.value;
+            const projVal = rVal * estHours;
+            return `EOD Est: ${projVal.toFixed(2)} g (${16}h awake)`;
+          });
+
+          const eodProjectionColor = computed(() => {
+            if (!stats.value || !stats.value.found) return '#444';
+            const textVal = eodProjectionText.value;
+            if (textVal === '') return '#444';
+            const parts = textVal.split(' ');
+            if (parts.length < 3) return '#444';
+            const num = parseFloat(parts[2]);
+            if (isNaN(num)) return '#444';
+            if (num > currentCap.value + 0.05) return '#ef5350'; // Piros, ha túllépi a megengedett Max-ot
+            return '#666';
           });
 
           const preview = computed(() => {
@@ -1700,6 +2113,90 @@
               rateColor: col
             };
           });
+
+          // NAPI IDŐVONAL SÁV (Timeline) KALKULÁCIÓI:
+          const timelineAwakeWindow = computed(() => {
+            if (!stats.value || !stats.value.found) return null;
+            const baseWake = getBaseWakeTime(stats.value);
+            const wakeM = parseTimeToMinutes(baseWake);
+            if (wakeM === null) return null;
+
+            // 16 órás ébrenlétet vetítünk
+            const startPct = (wakeM / 1440) * 100;
+            const durationPct = (960 / 1440) * 100; // 16 óra
+            return {
+              left: `${startPct.toFixed(1)}%`,
+              width: `${durationPct.toFixed(1)}%`
+            };
+          });
+
+          const timelineNowPosition = computed(() => {
+            nowTick.value;
+            if (isPastDate.value) return null;
+            const now = new Date();
+            const nowM = now.getHours() * 60 + now.getMinutes();
+            const pct = (nowM / 1440) * 100;
+            return {
+              left: `${pct.toFixed(1)}%`
+            };
+          });
+
+          const timelineDots = computed(() => {
+            if (!stats.value || !stats.value.found || !Array.isArray(stats.value.allDoses)) return [];
+            const result = [];
+            const now = new Date();
+            const nowM = now.getHours() * 60 + now.getMinutes();
+
+            const validDoses = stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            for (const d of validDoses) {
+              const dM = parseTimeToMinutes(d.time);
+              if (dM === null) continue;
+              const percent = (dM / 1440) * 100;
+              const isFuture = !isPastDate.value && (dM > nowM);
+              result.push({
+                percent,
+                isFuture,
+                title: `${d.time}: ${d.amount} g`
+              });
+            }
+            return result;
+          });
+
+          const timelineHourLabels = computed(() => {
+            if (!stats.value || !stats.value.found) return ['00', '06', '12', '18', '24'];
+            const baseWake = getBaseWakeTime(stats.value);
+            const wakeM = parseTimeToMinutes(baseWake);
+            if (wakeM === null) return ['00', '06', '12', '18', '24'];
+
+            const wakeH = Math.floor(wakeM / 60);
+            const labels = [];
+            for (let i = 0; i <= 4; i++) {
+              const h = (wakeH + i * 4) % 24;
+              labels.push(String(h).padStart(2, '0'));
+            }
+            return labels;
+          });
+
+          // Hajlékony, dinamikusan szűrt táblázat (Csak a kitöltöttek + 1 üres "gyorshozzáadó" sor)
+          const activeTableDoses = computed(() => {
+            if (!tableDoses.value || tableDoses.value.length === 0) return [];
+            const active = tableDoses.value.filter(d => d.hasData || getParsedAmount(d.amount) > 0);
+            if (active.length < 8 && !isPastDate.value) {
+              const nextNum = tableDoses.value.find(d => !d.hasData && getParsedAmount(d.amount) <= 0);
+              if (nextNum) active.push(nextNum);
+            }
+            return active;
+          });
+
+          // Párhuzamos gyors dátumváltó
+          const shiftDate = (offset) => {
+            const currentParts = doseDate.value.split('-');
+            if (currentParts.length !== 3) return;
+            const d = new Date(parseInt(currentParts[0], 10), parseInt(currentParts[1], 10) - 1, parseInt(currentParts[2], 10));
+            d.setDate(d.getDate() + offset);
+            doseDate.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            onDateChange();
+          };
 
           const saveToLocalCache = (sName, dStr, data) => {
             safeStorageSet(`taper_fast_cache_v24_${sName}_${dStr}`, data);
@@ -1909,12 +2406,18 @@
             isUserModified.value = false;
             isManualTimeSet.value = false;
 
+            let localIndex = null;
+
             if (stats.value && stats.value.allDoses) {
               const valid = stats.value.allDoses
                 .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time)
                 .map(d => ({ time: d.time, amount: getParsedAmount(d.amount) }));
               valid.push({ time: time.value.trim(), amount: amountVal });
               valid.sort((a, b) => a.time.localeCompare(b.time));
+
+              // Megjegyezzük az újonnan beszúrt sor helyét a Visszavonáshoz (Undo):
+              localIndex = valid.findIndex(v => v.time === time.value.trim() && Math.abs(v.amount - amountVal) < 0.005) + 1;
+              lastInsertedDoseNumber = localIndex;
 
               const updatedDoses = [];
               for (let k = 1; k <= 8; k++) {
@@ -1960,11 +2463,63 @@
               if (res && res.success && res.stats) {
                 saveToLocalCache(sheetName.value, doseDate.value, res.stats);
                 hydrateStats(res.stats);
+
+                // Aktiváljuk az 5 másodperces visszavonást a felhős siker esetén:
+                undoToastAmount.value = amountVal.toFixed(2);
+                showUndoToast.value = true;
+                undoTimer.value = 5;
+                if (undoCountdownInterval) clearInterval(undoCountdownInterval);
+                undoCountdownInterval = setInterval(() => {
+                  undoTimer.value--;
+                  if (undoTimer.value <= 0) {
+                    showUndoToast.value = false;
+                    clearInterval(undoCountdownInterval);
+                  }
+                }, 1000);
               }
             }, () => {
               isSaving.value = false;
               loadStats();
             });
+          };
+
+          // 5 MÁSODPERCES UNDO (Visszavonás) VÉGREHAJTÁSA:
+          const executeUndo = () => {
+            if (undoCountdownInterval) clearInterval(undoCountdownInterval);
+            showUndoToast.value = false;
+
+            const targetNum = lastInsertedDoseNumber;
+            if (!targetNum || !stats.value) return;
+
+            isSaving.value = true;
+
+            // Lokális törlés és szinkronizáció
+            const item = tableDoses.value.find(it => it.doseNumber === targetNum);
+            if (item) {
+              item.amount = '';
+              item.time = '';
+              item.savedTime = '';
+              item.savedAmount = '';
+              recomputeLocalTableSummary();
+
+              enqueueWrite({
+                action: 'saveSingleDoseSilent',
+                sheetName: sheetName.value,
+                dateStr: doseDate.value,
+                doseNumber: targetNum,
+                time: '',
+                amount: 0
+              }, (res) => {
+                isSaving.value = false;
+                if (res && res.success && res.stats) {
+                  saveToLocalCache(sheetName.value, doseDate.value, res.stats);
+                  hydrateStats(res.stats);
+                }
+              }, () => {
+                isSaving.value = false;
+                loadStats();
+              });
+            }
           };
 
           const stepDeleteTableAmount = (item) => {
@@ -2596,23 +3151,6 @@
             return { text: `${sign}${diff.toFixed(2)} ${unit}`, color, raw: diff };
           };
 
-          const getCurrentAwakeMinutes = (tStats, todayStr) => {
-            const todayWake = (doseDate.value === todayStr && wakeTime.value && parseTimeToMinutes(wakeTime.value) !== null)
-              ? wakeTime.value
-              : getBaseWakeForStats(tStats);
-            const wakeM = parseTimeToMinutes(todayWake);
-            if (wakeM === null) return null;
-            const now = new Date();
-            let awakeMinNow = (now.getHours() * 60 + now.getMinutes()) - wakeM;
-            if (awakeMinNow < 0) awakeMinNow += 1440;
-            return awakeMinNow;
-          };
-
-          const formatAwakeMin = (min) => {
-            if (min === null || isNaN(min)) return '-';
-            return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-          };
-
           const calcDaily = () => {
             nowTick.value;
             const todayStr = getTodayDateStr();
@@ -2764,9 +3302,18 @@
             return String(str).replace(/,/g, '.').replace(/g\/óra|g\/ó|g\/h/g, '').trim();
           };
 
+          // Queue background processing on load
           onMounted(() => {
             loadCloudSettings();
             loadStats();
+
+            // Automatikus online queue feldolgozás
+            setInterval(() => {
+              if (localWriteQueue.value.length > 0) {
+                processWriteQueue();
+              }
+            }, 6000);
+
             setInterval(() => {
               if (!isManualTimeSet.value && document.activeElement?.id !== 'time') {
                 const nowTime = new Date().toTimeString().substring(0, 5);
@@ -2788,13 +3335,17 @@
           return {
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
-            stats, tableDoses, loading,
-            currentCap, actualDayRate, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
+            stats, tableDoses, activeTableDoses, loading,
+            currentCap, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
+            timelineAwakeWindow, timelineNowPosition, timelineDots, timelineHourLabels, timelineIndicatorText, timelineIndicatorClass,
+            eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare,
             chartStats, chartData, chartTheme, comparisons,
+            showUndoToast, undoTimer, undoToastAmount, executeUndo,
+            syncStatus, syncStatusText,
             formatAmountStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
