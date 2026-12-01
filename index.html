@@ -354,21 +354,14 @@
       .timeline-card {
         background: #181818;
         border-radius: 12px;
-        padding: 8px 12px 12px 12px;
+        padding: 10px 12px 10px 12px;
       }
       .timeline-header {
         display: flex;
-        justify-content: space-between;
+        justify-content: flex-end;
         align-items: center;
         margin-bottom: 6px;
-        min-height: 16px;
-      }
-      .timeline-title {
-        font-size: 9px;
-        text-transform: uppercase;
-        font-weight: 700;
-        letter-spacing: 0.5px;
-        color: #666;
+        min-height: 15px;
       }
       .timeline-selected-readout {
         font-size: 11px;
@@ -930,7 +923,7 @@
         <div v-if="preview.visible" class="preview-box">
           <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
             <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
-            <div v-if="!preview.pastOnly">Diff: <span class="preview-item">{{ preview.diff }}</span></div>
+            <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
             <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
           </div>
         </div>
@@ -938,8 +931,7 @@
 
       <!-- Timeline Card -->
       <div class="timeline-card" @click="selectedTimelineDot = null">
-        <div class="timeline-header">
-          <span class="timeline-title">Daily Timeline</span>
+        <div v-if="selectedTimelineDot || timelineIndicatorText" class="timeline-header">
           <span v-if="selectedTimelineDot" class="timeline-selected-readout">
             {{ selectedTimelineDot.time }} · {{ selectedTimelineDot.amount }} g
           </span>
@@ -973,22 +965,22 @@
       <!-- Statistics Tile Grid (Compact) -->
       <div class="stats-grid">
         <div class="stat-tile">
-          <span class="stat-tile-label">Balance Rate</span>
+          <span class="stat-tile-label">Rate</span>
           <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
           <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-tile-label">Last Dose Elapsed</span>
+          <span class="stat-tile-label">Elapsed</span>
           <span class="stat-tile-value">{{ liveElapsed }}</span>
           <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-tile-label">Today / Cap</span>
-          <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.dailyTotal : '0.00') }} <span style="font-size:10px;color:#787878;">/ {{ currentCap.toFixed(2) }}g</span></span>
+          <span class="stat-tile-label">Today</span>
+          <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.dailyTotal : '0.00') }}</span>
           <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-tile-label">Stats Average</span>
+          <span class="stat-tile-label">Average</span>
           <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.avgDose : '0.00 g') }}</span>
           <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
         </div>
@@ -1981,11 +1973,11 @@
 
           const timelineIndicatorText = computed(() => {
             nowTick.value;
-            if (isPastDate.value) return 'Past archive';
-            if (!stats.value || !stats.value.found) return 'No wake time';
+            if (isPastDate.value) return '';
+            if (!stats.value || !stats.value.found) return '';
             const target = currentRecRate.value;
             const baseWake = getBaseWakeTime(stats.value);
-            if (!baseWake) return 'Ready';
+            if (!baseWake) return '';
 
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const total = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
@@ -2001,13 +1993,13 @@
             const balanceNow = (effH * target) - total;
 
             if (balanceNow > 0.005) {
-              return `Ready (+${balanceNow.toFixed(2)} g)`;
+              return '';
             }
 
             const neededH = total / target;
             const minutesToReady = Math.ceil((neededH - bufH) * 60 - awakeMinNow);
 
-            if (minutesToReady <= 0) return 'Ready';
+            if (minutesToReady <= 0) return '';
 
             const readyTime = new Date(now.getTime() + minutesToReady * 60 * 1000);
             const readyH = String(readyTime.getHours()).padStart(2, '0');
@@ -2023,8 +2015,7 @@
 
           const timelineIndicatorClass = computed(() => {
             const txt = timelineIndicatorText.value;
-            if (txt.includes('Ready')) return 'indicator';
-            if (txt.includes('No') || txt.includes('Past')) return 'done';
+            if (!txt) return '';
             if (txt.includes('h')) return 'alert';
             return 'warn';
           });
@@ -2056,12 +2047,14 @@
 
           const preview = computed(() => {
             nowTick.value;
+            historyCacheVersion.value;
             if (isPastDate.value) {
               return {
                 visible: true,
                 pastOnly: true,
                 total: '',
-                diff: '',
+                weekDiffText: '',
+                weekDiffColor: '#aaa',
                 rateText: `${currentRecRate.value.toFixed(2)} g/h`,
                 rateColor: '#a5d6a7'
               };
@@ -2071,7 +2064,7 @@
             const amtVal = getParsedAmount(raw);
             const isNeg = raw.trim().startsWith('-');
             if ((amtVal <= 0 && !isNeg) || !stats.value) {
-              return { visible: false, pastOnly: false, total: '-', diff: '-', rateText: '-', rateColor: '#888' };
+              return { visible: false, pastOnly: false, total: '-', weekDiffText: '-', weekDiffColor: '#888', rateText: '-', rateColor: '#888' };
             }
 
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0);
@@ -2079,22 +2072,41 @@
             const newTotalVal = isNeg ? consumedTotal : (consumedTotal + amtVal);
             const newTotal = newTotalVal.toFixed(2) + ' g';
 
-            const last = stats.value.lastDose;
-            let diffText = '-';
-            if (last && last.amount && !isNeg) {
-              const lastAmt = parseFloat(String(last.amount).replace(',', '.').trim()) || 0;
-              const d = (amtVal - lastAmt).toFixed(2);
-              diffText = (parseFloat(d) > 0 ? '+' : '') + d + ' g';
+            let weekDiffText = '-';
+            let weekDiffColor = '#888';
+            const baseWake = getBaseWakeTime(stats.value);
+            const wakeM = parseTimeToMinutes(baseWake);
+            const targetM = parseTimeToMinutes(time.value.trim());
+            if (wakeM !== null && targetM !== null) {
+              let awakeMinNow = targetM - wakeM;
+              if (awakeMinNow < 0) {
+                awakeMinNow = Math.abs(awakeMinNow) <= 3 ? 0 : awakeMinNow + 1440;
+              }
+              const totals = [];
+              for (let offset = 1; offset <= 7; offset++) {
+                const dStr = getDateStrOffset(offset);
+                const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
+                if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
+                const snap = getSnapshotAtAwakeMinutes(cached, awakeMinNow, dStr);
+                if (!snap) continue;
+                totals.push(snap.total);
+              }
+              if (totals.length > 0) {
+                const avgTotal = totals.reduce((a, b) => a + b, 0) / totals.length;
+                const diff = newTotalVal - avgTotal;
+                const sign = diff > 0 ? '+' : '';
+                weekDiffText = `${sign}${diff.toFixed(2)} g`;
+                weekDiffColor = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
+              }
             }
 
-            const baseWake = getBaseWakeTime(stats.value);
             const bufH = currentBufferHours.value;
             const liveSec = (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
             const effH = baseWake ? getEffectiveHours(baseWake, time.value.trim(), bufH, liveSec) : bufH;
             const recRate = currentRecRate.value;
 
             if (!effH || effH <= 0) {
-              return { visible: true, pastOnly: false, total: newTotal, diff: diffText, rateText: '-', rateColor: '#888' };
+              return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
             }
 
             const resultingRate = newTotalVal / effH;
@@ -2103,7 +2115,8 @@
               visible: true,
               pastOnly: false,
               total: newTotal,
-              diff: diffText,
+              weekDiffText,
+              weekDiffColor,
               rateText: `${resultingRate.toFixed(2)} g/h`,
               rateColor: col
             };
@@ -2222,6 +2235,33 @@
             historyCacheVersion.value++;
           };
 
+          const preloadLast7DaysCache = () => {
+            const activeProfile = sheetName.value;
+            const missingDates = [];
+            for (let offset = 1; offset <= 7; offset++) {
+              const dStr = getDateStrOffset(offset);
+              const cached = safeStorageGet(`taper_fast_cache_v24_${activeProfile}_${dStr}`, true);
+              if (!(cached && cached.found && Array.isArray(cached.allDoses))) {
+                missingDates.push(dStr);
+              }
+            }
+            if (!missingDates.length) return;
+            let idx = 0;
+            const runNext = () => {
+              if (idx >= missingDates.length || sheetName.value !== activeProfile) return;
+              const dStr = missingDates[idx++];
+              callApi({ action: 'getStats', sheetName: activeProfile, dateStr: dStr }, (data) => {
+                if (data && data.found) {
+                  saveToLocalCache(activeProfile, dStr, data);
+                }
+                runNext();
+              }, () => {
+                runNext();
+              });
+            };
+            runNext();
+          };
+
           const applyDoseRecommendation = (data) => {
             if (isPastDate.value) {
               amount.value = '0.00';
@@ -2324,6 +2364,7 @@
             isManualTimeSet.value = false;
             amount.value = isPastDate.value ? '0.00' : '';
             loadStats();
+            preloadLast7DaysCache();
           };
 
           const setDayType = (type) => {
@@ -3342,6 +3383,7 @@
 
             loadCloudSettings();
             loadStats();
+            preloadLast7DaysCache();
 
             setInterval(() => {
               if (localWriteQueue.value.length > 0) {
