@@ -395,6 +395,9 @@
         background: #121212;
         border-radius: 8px;
         overflow: visible;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
       }
       .timeline-awake-fill {
         position: absolute;
@@ -402,6 +405,7 @@
         bottom: 0;
         background: rgba(129, 199, 132, 0.1);
         border-radius: 8px;
+        pointer-events: none;
       }
       .timeline-wake-line {
         position: absolute;
@@ -410,6 +414,7 @@
         width: 1.5px;
         background: #777;
         z-index: 2;
+        pointer-events: none;
       }
       .timeline-now-line {
         position: absolute;
@@ -419,6 +424,7 @@
         background: #fff;
         z-index: 3;
         box-shadow: 0 0 4px rgba(255,255,255,0.8);
+        pointer-events: none;
       }
       .timeline-dot {
         position: absolute;
@@ -939,7 +945,13 @@
           </span>
           <span v-else class="timeline-indicator" :class="timelineIndicatorClass">{{ timelineIndicatorText }}</span>
         </div>
-        <div class="timeline-bar" id="timelineBar">
+        <div
+          class="timeline-bar"
+          id="timelineBar"
+          @pointerdown="onTimelinePointer"
+          @pointermove="onTimelinePointer"
+          @pointerup="onTimelinePointer"
+        >
           <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
           <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
           <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
@@ -2163,6 +2175,27 @@
             return result;
           });
 
+          const onTimelinePointer = (e) => {
+            const dots = timelineDots.value;
+            if (!dots.length) return;
+            const bar = e.currentTarget;
+            const rect = bar.getBoundingClientRect();
+            if (!rect.width) return;
+            const pct = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+            let bestDot = null;
+            let bestDist = Infinity;
+            for (const dot of dots) {
+              const dist = Math.abs(dot.percent - pct);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestDot = dot;
+              }
+            }
+            if (bestDot && bestDist <= 6) {
+              selectedTimelineDot.value = bestDot;
+            }
+          };
+
           const timelineHourLabels = computed(() => ['00', '06', '12', '18', '24']);
 
           const activeTableDoses = computed(() => {
@@ -3340,7 +3373,7 @@
             stats, tableDoses, activeTableDoses, loading, isSaving, isPastDate,
             currentCap, currentRecRate, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
             timelineAwakeWindow, timelineWakePosition, timelineNowPosition, timelineDots, timelineHourLabels, timelineIndicatorText, timelineIndicatorClass,
-            selectedTimelineDot, selectTimelineDot,
+            selectedTimelineDot, selectTimelineDot, onTimelinePointer,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
