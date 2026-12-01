@@ -811,7 +811,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">×</button>
+            <button type="button" class="error-btn" @click="dismissError">&times;</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -832,12 +832,12 @@
         <div class="form-group fg-date">
           <label for="doseDate">Date</label>
           <div class="date-picker-container">
-            <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(-1)">&lt;</button>
             <div class="date-display-wrap">
               <span class="date-display-text">{{ doseDate }}</span>
               <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @change="onDateChange" required>
             </div>
-            <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(1)">&gt;</button>
           </div>
         </div>
         <div class="form-group fg-wake">
@@ -1033,8 +1033,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
+            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
           </div>
 
           <div class="modal-section">
@@ -1092,7 +1092,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
           </div>
 
           <div class="range-tabs">
@@ -1255,7 +1255,7 @@
     </div>
 
     <script>
-      const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
+      const { createApp, ref, reactive, computed, onMounted } = Vue;
       const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyhTAG6CGVUvCOrsaDbzbZe1riSTx08nv6NBxL1KZPu6MFCIVsTEY19YJndCIfLlic/exec";
       const API_TIMEOUT_MS = 12000;
       const VIRTUAL_BUFFER_HOURS = 3;
@@ -1505,7 +1505,6 @@
           });
       }
 
-      // Sync Manager / Off-line Write Queue
       const localWriteQueue = ref(safeStorageGet(WRITE_QUEUE_KEY, true) || []);
       let isProcessingQueue = false;
 
@@ -1541,7 +1540,6 @@
             isProcessingQueue = false;
             job.retryCount++;
             if (job.retryCount > 3) {
-              // Fail job gracefully to end chain blocking
               localWriteQueue.value.shift();
               safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
             }
@@ -1603,7 +1601,6 @@
           const selectedChartIdx = ref(null);
           const expandedCompare = ref(null);
 
-          // Undo States
           const showUndoToast = ref(false);
           const undoTimer = ref(5);
           const undoToastAmount = ref('0.00');
@@ -1625,7 +1622,6 @@
             return activeDayType.value;
           });
 
-          // Inline Online/Sync Indication
           const syncStatus = computed(() => {
             if (isSaving.value || isProcessingQueue) return 'syncing';
             if (localWriteQueue.value.length > 0) return 'offline';
@@ -1802,7 +1798,6 @@
             }, 12000);
           };
 
-          // Vibration Thresholding
           let lastSegmentVibrated = -1;
 
           const doseFillState = computed(() => {
@@ -1818,14 +1813,13 @@
               const rawNet = (stats.value && stats.value.found) ? getCurrentRawNetNeeded(stats.value) : null;
               const isOver = rawNet !== null && typedVal > rawNet + 0.005;
 
-              // CSÚSZKA REZGÉS: 0.10g lépésenként finom, átlépéseknél erősebb rezgés
               const currentSegment = Math.floor(typedVal * 10);
               if (currentSegment !== lastSegmentVibrated) {
                 lastSegmentVibrated = currentSegment;
                 if (isOver && typedVal <= (rawNet + 0.12)) {
-                  triggerLocalVibration(25); // Erősebb jelzés a határon
+                  triggerLocalVibration(25);
                 } else {
-                  triggerLocalVibration(8); // Nagyon finom tik
+                  triggerLocalVibration(8);
                 }
               }
 
@@ -1924,7 +1918,6 @@
             return `${(total / effH).toFixed(2)} g/h`;
           });
 
-          // Dynamic Balance Rate Color Status
           const rateColor = computed(() => {
             const rawRateStr = actualDayRate.value;
             if (rawRateStr === '-') return '#888';
@@ -1976,7 +1969,6 @@
             return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, '0')} min`;
           });
 
-          // "ZÖLD LÁMPA" IDŐZÍTŐ ÉS CÉLIDŐ:
           const timelineIndicatorText = computed(() => {
             nowTick.value;
             if (isPastDate.value) return 'Past archive';
@@ -1987,9 +1979,7 @@
 
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const total = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
-            const cap = currentCap.value;
 
-            // Határ kalkuláció
             const wakeM = parseTimeToMinutes(baseWake);
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
@@ -1998,23 +1988,20 @@
 
             const bufH = currentBufferHours.value;
             const effH = (awakeMinNow / 60) + bufH;
-            const balanceNow = (effH * target) - total; // Mennyivel vagyunk az egyensúly felett/alatt
+            const balanceNow = (effH * target) - total;
 
             if (balanceNow > 0.005) {
-              // Bevehető azonnal
               return `Ready (+${balanceNow.toFixed(2)} g)`;
             }
 
-            // Ha egyenleg felett vagyunk, mikor érünk 0.00-ra
             const neededH = total / target;
             const minutesToReady = Math.ceil((neededH - bufH) * 60 - awakeMinNow);
 
             if (minutesToReady <= 0) return 'Ready';
 
-            // Mutassuk, mikor lesz "zöld lámpa" a 0.00-hoz vagy a standard minimális lépcsőhöz (pl 1.00 g)
             const readyTime = new Date(now.getTime() + minutesToReady * 60 * 1000);
-            const readyH = String(readyTime.getHours()).padStart(2,'0');
-            const readyM = String(readyTime.getMinutes()).padStart(2,'0');
+            const readyH = String(readyTime.getHours()).padStart(2, '0');
+            const readyM = String(readyTime.getMinutes()).padStart(2, '0');
 
             if (minutesToReady > 60) {
               const remH = Math.floor(minutesToReady / 60);
@@ -2032,7 +2019,6 @@
             return 'warn';
           });
 
-          // NAPI VÉGEREDMÉNY PROJEKCIÓ (EOD Projection):
           const eodProjectionText = computed(() => {
             nowTick.value;
             if (!stats.value || !stats.value.found) return '';
@@ -2041,10 +2027,9 @@
             const rVal = parseFloat(rawRateStr);
             if (isNaN(rVal)) return 'Projekció: -';
 
-            // Alapértelmezett befejezési idő (pl 16 órányi ébrenlét után)
             const estHours = 16 + currentBufferHours.value;
             const projVal = rVal * estHours;
-            return `EOD Est: ${projVal.toFixed(2)} g (${16}h awake)`;
+            return `EOD Est: ${projVal.toFixed(2)} g (16h awake)`;
           });
 
           const eodProjectionColor = computed(() => {
@@ -2055,7 +2040,7 @@
             if (parts.length < 3) return '#444';
             const num = parseFloat(parts[2]);
             if (isNaN(num)) return '#444';
-            if (num > currentCap.value + 0.05) return '#ef5350'; // Piros, ha túllépi a megengedett Max-ot
+            if (num > currentCap.value + 0.05) return '#ef5350';
             return '#666';
           });
 
@@ -2114,16 +2099,14 @@
             };
           });
 
-          // NAPI IDŐVONAL SÁV (Timeline) KALKULÁCIÓI:
           const timelineAwakeWindow = computed(() => {
             if (!stats.value || !stats.value.found) return null;
             const baseWake = getBaseWakeTime(stats.value);
             const wakeM = parseTimeToMinutes(baseWake);
             if (wakeM === null) return null;
 
-            // 16 órás ébrenlétet vetítünk
             const startPct = (wakeM / 1440) * 100;
-            const durationPct = (960 / 1440) * 100; // 16 óra
+            const durationPct = (960 / 1440) * 100;
             return {
               left: `${startPct.toFixed(1)}%`,
               width: `${durationPct.toFixed(1)}%`
@@ -2177,7 +2160,6 @@
             return labels;
           });
 
-          // Hajlékony, dinamikusan szűrt táblázat (Csak a kitöltöttek + 1 üres "gyorshozzáadó" sor)
           const activeTableDoses = computed(() => {
             if (!tableDoses.value || tableDoses.value.length === 0) return [];
             const active = tableDoses.value.filter(d => d.hasData || getParsedAmount(d.amount) > 0);
@@ -2188,7 +2170,6 @@
             return active;
           });
 
-          // Párhuzamos gyors dátumváltó
           const shiftDate = (offset) => {
             const currentParts = doseDate.value.split('-');
             if (currentParts.length !== 3) return;
@@ -2415,7 +2396,6 @@
               valid.push({ time: time.value.trim(), amount: amountVal });
               valid.sort((a, b) => a.time.localeCompare(b.time));
 
-              // Megjegyezzük az újonnan beszúrt sor helyét a Visszavonáshoz (Undo):
               localIndex = valid.findIndex(v => v.time === time.value.trim() && Math.abs(v.amount - amountVal) < 0.005) + 1;
               lastInsertedDoseNumber = localIndex;
 
@@ -2464,7 +2444,6 @@
                 saveToLocalCache(sheetName.value, doseDate.value, res.stats);
                 hydrateStats(res.stats);
 
-                // Aktiváljuk az 5 másodperces visszavonást a felhős siker esetén:
                 undoToastAmount.value = amountVal.toFixed(2);
                 showUndoToast.value = true;
                 undoTimer.value = 5;
@@ -2483,7 +2462,6 @@
             });
           };
 
-          // 5 MÁSODPERCES UNDO (Visszavonás) VÉGREHAJTÁSA:
           const executeUndo = () => {
             if (undoCountdownInterval) clearInterval(undoCountdownInterval);
             showUndoToast.value = false;
@@ -2493,7 +2471,6 @@
 
             isSaving.value = true;
 
-            // Lokális törlés és szinkronizáció
             const item = tableDoses.value.find(it => it.doseNumber === targetNum);
             if (item) {
               item.amount = '';
@@ -3151,6 +3128,23 @@
             return { text: `${sign}${diff.toFixed(2)} ${unit}`, color, raw: diff };
           };
 
+          const getCurrentAwakeMinutes = (tStats, todayStr) => {
+            const todayWake = (doseDate.value === todayStr && wakeTime.value && parseTimeToMinutes(wakeTime.value) !== null)
+              ? wakeTime.value
+              : getBaseWakeForStats(tStats);
+            const wakeM = parseTimeToMinutes(todayWake);
+            if (wakeM === null) return null;
+            const now = new Date();
+            let awakeMinNow = (now.getHours() * 60 + now.getMinutes()) - wakeM;
+            if (awakeMinNow < 0) awakeMinNow += 1440;
+            return awakeMinNow;
+          };
+
+          const formatAwakeMin = (min) => {
+            if (min === null || isNaN(min)) return '-';
+            return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+          };
+
           const calcDaily = () => {
             nowTick.value;
             const todayStr = getTodayDateStr();
@@ -3302,12 +3296,10 @@
             return String(str).replace(/,/g, '.').replace(/g\/óra|g\/ó|g\/h/g, '').trim();
           };
 
-          // Queue background processing on load
           onMounted(() => {
             loadCloudSettings();
             loadStats();
 
-            // Automatikus online queue feldolgozás
             setInterval(() => {
               if (localWriteQueue.value.length > 0) {
                 processWriteQueue();
@@ -3335,8 +3327,8 @@
           return {
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
-            stats, tableDoses, activeTableDoses, loading,
-            currentCap, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
+            stats, tableDoses, activeTableDoses, loading, isSaving, isPastDate,
+            currentCap, currentRecRate, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
             timelineAwakeWindow, timelineNowPosition, timelineDots, timelineHourLabels, timelineIndicatorText, timelineIndicatorClass,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm,
