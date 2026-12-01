@@ -58,7 +58,6 @@
       .error-code {
         font-weight: 700;
         color: #ef5350;
-        font-family: monospace;
       }
       .error-actions {
         display: flex;
@@ -215,7 +214,6 @@
         outline: none;
       }
       .time-input {
-        font-family: monospace;
         font-size: 13px;
         text-align: center;
       }
@@ -317,7 +315,6 @@
         z-index: 1;
         width: 100%;
         height: 100%;
-        font-family: monospace;
         font-size: clamp(18px, 2.8dvh, 22px);
         font-weight: 600;
         text-align: center;
@@ -353,7 +350,6 @@
       }
       .preview-item {
         font-weight: 600;
-        font-family: monospace;
       }
       .timeline-card {
         background: #181818;
@@ -378,13 +374,11 @@
         font-size: 11px;
         font-weight: 700;
         color: #ffffff;
-        font-family: monospace;
       }
       .timeline-indicator {
         font-size: 11px;
         font-weight: 600;
         color: #81c784;
-        font-family: monospace;
       }
       .timeline-indicator.alert {
         color: #ef5350;
@@ -397,9 +391,9 @@
       }
       .timeline-bar {
         position: relative;
-        height: 14px;
+        height: 16px;
         background: #121212;
-        border-radius: 7px;
+        border-radius: 8px;
         overflow: visible;
       }
       .timeline-awake-fill {
@@ -407,7 +401,7 @@
         top: 0;
         bottom: 0;
         background: rgba(129, 199, 132, 0.1);
-        border-radius: 7px;
+        border-radius: 8px;
       }
       .timeline-now-line {
         position: absolute;
@@ -422,8 +416,6 @@
         position: absolute;
         top: 50%;
         transform: translate(-50%, -50%);
-        width: 8px;
-        height: 8px;
         border-radius: 50%;
         background: #81c784;
         border: 1px solid #181818;
@@ -435,7 +427,7 @@
         background: rgba(129, 199, 132, 0.4);
       }
       .timeline-dot.selected {
-        transform: translate(-50%, -50%) scale(1.45);
+        transform: translate(-50%, -50%) scale(1.25);
         background: #ffffff;
         border: 2px solid #81c784;
         z-index: 4;
@@ -449,7 +441,6 @@
       .timeline-hour-lbl {
         font-size: 8px;
         color: #555;
-        font-family: monospace;
       }
       .stats-grid {
         display: grid;
@@ -477,7 +468,6 @@
         font-size: clamp(14px, 2.2dvh, 18px);
         font-weight: 600;
         color: #fff;
-        font-family: monospace;
       }
       .stat-tile-sub {
         font-size: 9px;
@@ -527,7 +517,6 @@
         border-radius: 6px;
         font-size: 13px;
         text-align: center;
-        font-family: monospace;
       }
       .modal-overlay {
         position: fixed;
@@ -621,7 +610,6 @@
         text-align: center;
         padding: 8px 6px;
         border-radius: 8px;
-        font-family: monospace;
       }
       .modal-secondary-btn {
         width: 100%;
@@ -690,7 +678,6 @@
       }
       .stats-summary-item strong {
         color: #fff;
-        font-family: monospace;
       }
       .chart-container {
         position: relative;
@@ -755,7 +742,6 @@
         display: flex;
         gap: 10px;
         font-weight: 600;
-        font-family: monospace;
       }
       .compare-detail {
         display: flex;
@@ -768,7 +754,6 @@
       .compare-detail strong {
         color: #ccc;
         font-weight: 600;
-        font-family: monospace;
       }
       .undo-toast {
         position: fixed;
@@ -956,7 +941,7 @@
             :key="idx"
             class="timeline-dot"
             :class="{ future: dot.isFuture, selected: selectedTimelineDot && selectedTimelineDot.index === idx }"
-            :style="{ left: dot.percent + '%' }"
+            :style="{ left: dot.percent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
             @click.stop="selectTimelineDot(dot)"
             @pointerenter="selectTimelineDot(dot)"
           ></div>
@@ -2137,17 +2122,23 @@
             const nowM = now.getHours() * 60 + now.getMinutes();
 
             const validDoses = stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            const maxAmt = Math.max(0.5, ...validDoses.map(d => getParsedAmount(d.amount)));
+
             validDoses.forEach((d, index) => {
               const dM = parseTimeToMinutes(d.time);
               if (dM === null) return;
+              const amtNum = getParsedAmount(d.amount);
+              const ratio = Math.min(1, Math.max(0, amtNum / maxAmt));
+              const size = Math.round(6 + ratio * 8);
               const percent = Math.min(100, Math.max(0, (dM / 1440) * 100));
               const isFuture = !isPastDate.value && (dM > nowM);
               result.push({
                 index,
                 percent,
+                size,
                 isFuture,
                 time: d.time,
-                amount: getParsedAmount(d.amount).toFixed(2)
+                amount: amtNum.toFixed(2)
               });
             });
             return result;
