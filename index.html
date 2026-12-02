@@ -2093,6 +2093,8 @@
           const eodProjectionText = computed(() => {
             nowTick.value;
             if (!stats.value || !stats.value.found) return '';
+            const validCount = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0).length;
+            if (validCount >= 8) return '';
             const rawRateStr = actualDayRate.value;
             if (rawRateStr === '-') return 'Est: -';
             const rVal = parseFloat(rawRateStr);
@@ -2333,33 +2335,44 @@
 
                 if (rawNet !== null && cap > 0 && recRate > 0 && wakeM !== null) {
                   const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
-                  const consumedTotal = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
-                  const bufH = currentBufferHours.value;
+                  const remainingSlots = Math.max(0, 8 - validDoses.length);
 
-                  const ghosts = [];
-                  const ghostCount = rawNet >= cap ? Math.floor(rawNet / cap) : 0;
+                  if (remainingSlots === 0) {
+                    ghostTimelineDots.value = [];
+                    amount.value = '0.00';
+                  } else {
+                    const consumedTotal = validDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+                    const bufH = currentBufferHours.value;
 
-                  for (let k = 1; k <= ghostCount; k++) {
-                    const targetEffH = (consumedTotal + k * cap) / recRate;
-                    const dotMin = Math.max(nowM, wakeM + ((targetEffH - bufH) * 60));
-                    if (dotMin <= scrubMin) {
-                      const roundedMin = Math.round(dotMin) % 1440;
-                      const gH = String(Math.floor(roundedMin / 60)).padStart(2, '0');
-                      const gM = String(roundedMin % 60).padStart(2, '0');
-                      ghosts.push({
-                        percent: Math.min(100, Math.max(0, (dotMin / 1440) * 100)),
-                        amtNum: cap,
-                        size: 12,
-                        time: `${gH}:${gM}`
-                      });
+                    const ghosts = [];
+                    const ghostCount = rawNet >= cap ? Math.min(remainingSlots, Math.floor(rawNet / cap)) : 0;
+
+                    for (let k = 1; k <= ghostCount; k++) {
+                      const targetEffH = (consumedTotal + k * cap) / recRate;
+                      const dotMin = Math.max(nowM, wakeM + ((targetEffH - bufH) * 60));
+                      if (dotMin <= scrubMin) {
+                        const roundedMin = Math.round(dotMin) % 1440;
+                        const gH = String(Math.floor(roundedMin / 60)).padStart(2, '0');
+                        const gM = String(roundedMin % 60).padStart(2, '0');
+                        ghosts.push({
+                          percent: Math.min(100, Math.max(0, (dotMin / 1440) * 100)),
+                          amtNum: cap,
+                          size: 12,
+                          time: `${gH}:${gM}`
+                        });
+                      }
+                    }
+
+                    ghostTimelineDots.value = ghosts;
+                    if (ghosts.length >= remainingSlots) {
+                      amount.value = '0.00';
+                    } else {
+                      let remainder = rawNet - (ghosts.length * cap);
+                      let rounded = Math.round(remainder * 100) / 100;
+                      if (Math.abs(rounded) < 0.005) rounded = 0;
+                      amount.value = rounded.toFixed(2);
                     }
                   }
-
-                  ghostTimelineDots.value = ghosts;
-                  let remainder = rawNet - (ghosts.length * cap);
-                  let rounded = Math.round(remainder * 100) / 100;
-                  if (Math.abs(rounded) < 0.005) rounded = 0;
-                  amount.value = rounded.toFixed(2);
                 } else {
                   ghostTimelineDots.value = [];
                   applyDoseRecommendation(stats.value, scrubStr, true);
@@ -2502,7 +2515,10 @@
             const validDoses = (data.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const cap = currentCap.value;
 
-            if (validDoses.length + 1 > 8) return;
+            if (validDoses.length >= 8) {
+              amount.value = '0.00';
+              return;
+            }
 
             let netNeeded = getCurrentRawNetNeeded(data, overrideTimeStr);
             if (netNeeded === null) return;
@@ -3285,7 +3301,7 @@
                 : tStats.dayType;
               const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
               const todayRate = tSnap.rate !== null ? tSnap.rate : existing.rate;
-              const estTotal = (todayRate && todayRate > 0)
+              const estTotal = (tCount < 8 && todayRate && todayRate > 0)
                 ? (todayRate * (16 + bufH))
                 : tSnap.total;
               map.set(todayStr, {
