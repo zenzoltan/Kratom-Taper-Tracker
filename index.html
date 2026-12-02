@@ -1092,7 +1092,7 @@
 
           <div class="modal-section">
             <div class="slider-header">
-              <label for="settingsDaysSlider" style="margin: 0;">Step every</label>
+              <label for="settingsDaysSlider" style="margin: 0;">Step through</label>
               <span class="slider-value">{{ settingsForm.days }} days</span>
             </div>
             <input
@@ -1314,6 +1314,7 @@
       const VIRTUAL_BUFFER_HOURS = 3;
       const CLOUD_SETTINGS_CACHE_KEY = 'taper_cloud_settings_v1';
       const WRITE_QUEUE_KEY = 'taper_write_queue_v1';
+      const STEP_DOSE_ORDER = [4, 5, 3, 6, 2, 7, 1, 8];
 
       window.__DAILY_LOG_ERRORS__ = [];
       let globalErrorReporter = null;
@@ -1828,7 +1829,7 @@
             return baseCap;
           };
 
-          const getRecommendationRate = (dateStr, profile = sheetName.value, dayType = activeDayType.value) => {
+          const getRecommendationRate = (dateStr, profile = sheetName.value, dayType = activeDayType.value, doseNumber = null) => {
             const stepDays = getStepDays(profile, dayType);
             let baseDate = new Date(2026, 10, 18);
             let baseRate = 1.19;
@@ -1846,14 +1847,31 @@
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
               const diffDays = Math.floor((cur.getTime() - baseDate.getTime()) / 86400000);
-              const steps = Math.floor(diffDays / stepDays);
-              return Math.max(0.1, parseFloat((baseRate - steps * 0.01).toFixed(2)));
+              const fullSteps = Math.floor(diffDays / stepDays);
+              let rate = Math.max(0.1, parseFloat((baseRate - fullSteps * 0.01).toFixed(2)));
+
+              if (doseNumber !== null && stepDays > 1) {
+                const dayInCycle = ((diffDays % stepDays) + stepDays) % stepDays;
+                if (dayInCycle > 0) {
+                  const loweredCount = Math.min(7, Math.max(1, Math.round((dayInCycle * 8) / stepDays)));
+                  if (STEP_DOSE_ORDER.slice(0, loweredCount).includes(Number(doseNumber))) {
+                    rate = Math.max(0.1, parseFloat((rate - 0.01).toFixed(2)));
+                  }
+                }
+              }
+              return rate;
             }
             return baseRate;
           };
 
           const currentCap = computed(() => getDoseCap(doseDate.value, sheetName.value, activeDayType.value));
-          const currentRecRate = computed(() => getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value));
+          const currentRecRate = computed(() => {
+            const validCount = (stats.value && Array.isArray(stats.value.allDoses))
+              ? stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time).length
+              : 0;
+            const nextDoseNum = Math.min(8, validCount + 1);
+            return getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, nextDoseNum);
+          });
           const currentBufferHours = computed(() => getBufferHoursForDay(sheetName.value, activeDayType.value));
           const isAmountNegative = computed(() => !isPastDate.value && String(amount.value || '').trim().startsWith('-'));
 
@@ -2296,7 +2314,6 @@
             const nowM = now.getHours() * 60 + now.getMinutes();
             const baseWake = getBaseWakeTime(stats.value);
             const bufH = currentBufferHours.value;
-            const recRate = currentRecRate.value;
             const cap = currentCap.value;
 
             const validDoses = stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
@@ -2308,9 +2325,10 @@
               if (dM === null) return;
               const amtNum = getParsedAmount(d.amount);
               const effH = baseWake ? getEffectiveHours(baseWake, d.time, bufH, 59) : bufH;
+              const doseRecRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, index + 1);
               let recommended = cap;
               if (effH !== null && effH > 0) {
-                recommended = Math.min(cap, (effH * recRate) - runningTotal);
+                recommended = Math.min(cap, (effH * doseRecRate) - runningTotal);
               }
               const maxAllowed = Math.round(recommended * 100) / 100;
               const isOver = amtNum > maxAllowed + 0.001;
