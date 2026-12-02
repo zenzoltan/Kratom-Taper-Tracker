@@ -1838,12 +1838,16 @@
 
           const resetDoseToRecommended = () => {
             clearDoseResetTimer();
-            if (isPastDate.value) return;
+            const todayStr = getTodayDateStr();
+            if (doseDate.value !== todayStr) {
+              doseDate.value = todayStr;
+              time.value = new Date().toTimeString().substring(0, 5);
+              onDateChange();
+              return;
+            }
             isUserModified.value = false;
             isManualTimeSet.value = false;
-            if (doseDate.value === getTodayDateStr()) {
-              time.value = new Date().toTimeString().substring(0, 5);
-            }
+            time.value = new Date().toTimeString().substring(0, 5);
             if (stats.value && stats.value.found) {
               applyDoseRecommendation(stats.value);
             } else {
