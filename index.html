@@ -1131,7 +1131,7 @@
             </div>
           </div>
 
-          <button type="button" class="modal-secondary-btn" @click="openStatsModal">Statistics</button>
+          <button type="button" class="modal-secondary-btn" @click="openStatsModal">Stat</button>
           <button type="button" class="modal-save-btn" @click="saveSettingsModal">Save</button>
         </div>
       </div>
@@ -1140,7 +1140,7 @@
       <div v-if="showStatsModal" class="modal-overlay" @click.self="showStatsModal = false">
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
-            <span class="modal-title">Statistics</span>
+            <span class="modal-title">Stat</span>
             <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
@@ -3280,11 +3280,19 @@
 
             if (tSnap && tSnap.total > 0) {
               const existing = map.get(todayStr) || { date: todayStr, count: tCount };
+              const effectiveDayType = sheetName.value === 'Zoli'
+                ? resolveZoliDayType(todayStr, tStats.dayType)
+                : tStats.dayType;
+              const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
+              const todayRate = tSnap.rate !== null ? tSnap.rate : existing.rate;
+              const estTotal = (todayRate && todayRate > 0)
+                ? (todayRate * (16 + bufH))
+                : tSnap.total;
               map.set(todayStr, {
                 ...existing,
                 date: todayStr,
-                total: tSnap.total,
-                rate: tSnap.rate !== null ? tSnap.rate : existing.rate,
+                total: estTotal,
+                rate: todayRate,
                 count: tCount
               });
             }
