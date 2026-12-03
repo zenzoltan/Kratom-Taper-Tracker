@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#121212">
-    <link rel="manifest" href="manifest.json?v=7">
+    <link rel="manifest" href="manifest.json?v=8">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
@@ -839,7 +839,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">&times;</button>
+            <button type="button" class="error-btn" @click="dismissError">×</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -859,12 +859,12 @@
         <div class="form-group fg-date">
           <label for="doseDate">Date</label>
           <div class="date-picker-container">
-            <button type="button" class="date-nav-btn" @click="shiftDate(-1)">&lt;</button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
             <div class="date-display-wrap">
               <span class="date-display-text">{{ doseDate }}</span>
               <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @change="onDateChange" required>
             </div>
-            <button type="button" class="date-nav-btn" @click="shiftDate(1)">&gt;</button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
         </div>
         <div class="form-group fg-wake">
@@ -944,7 +944,7 @@
               inputmode="numeric"
               enterkeyhint="done"
               :value="amount"
-              :style="{ color: isAmountNegative ? '#ef5350' : '#ffffff' }"
+              :style="{ color: isScrubbingPast ? '#8e8e8e' : (isAmountNegative ? '#ef5350' : '#ffffff') }"
               @input="onAmountInput"
               @keydown.enter.prevent="autoSubmit"
               @blur="handleAmountBlur"
@@ -969,7 +969,7 @@
       <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
           <span v-if="selectedTimelineDot" class="timeline-selected-readout" :class="{ over: selectedTimelineDot.isOver }">
-            {{ selectedTimelineDot.time }} &middot; {{ selectedTimelineDot.amount }} g<template v-if="selectedTimelineDot.isOver"> - +{{ selectedTimelineDot.overAmount.toFixed(2) }} g</template>
+            {{ selectedTimelineDot.time }} · {{ selectedTimelineDot.amount }} g<template v-if="selectedTimelineDot.isOver"> - +{{ selectedTimelineDot.overAmount.toFixed(2) }} g</template>
           </span>
           <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
             {{ timelineScrubTime }}
@@ -1088,8 +1088,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
+            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
           <div class="modal-section">
@@ -1161,7 +1161,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
           <div class="range-tabs">
@@ -1730,6 +1730,7 @@
           const selectedTimelineDot = ref(null);
           const timelineScrubPercent = ref(null);
           const timelineScrubTime = ref(null);
+          const isScrubbingPast = ref(false);
           const ghostTimelineDots = ref([]);
           let isScrubbingTimeline = false;
 
@@ -1908,7 +1909,7 @@
             return null;
           };
 
-          const getCurrentRawNetNeeded = (data, overrideTimeStr = null) => {
+          const getCurrentRawNetNeeded = (data, overrideTimeStr = null, ignoreFutureDoses = false) => {
             if (!data || !data.found) return null;
             const validDoses = (data.allDoses || [])
               .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time)
@@ -1931,21 +1932,26 @@
             const effH = getEffectiveHours(baseWake, targetTime, currentBufferHours.value, liveSec);
             if (effH === null) return null;
 
-            const consumedUpToTarget = validDoses
-              .filter(d => d.mins <= targetM)
-              .reduce((s, d) => s + d.amount, 0);
+            const dosesUpToTarget = validDoses.filter(d => d.mins <= targetM);
+            const consumedUpToTarget = dosesUpToTarget.reduce((s, d) => s + d.amount, 0);
 
-            let net = (effH * currentRecRate.value) - consumedUpToTarget;
+            const recRate = ignoreFutureDoses
+              ? getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, Math.min(8, dosesUpToTarget.length + 1))
+              : currentRecRate.value;
 
-            const futureDoses = validDoses.filter(d => d.mins > targetM);
-            if (futureDoses.length > 0) {
-              let runningTotal = consumedUpToTarget;
-              for (const fd of futureDoses) {
-                runningTotal += fd.amount;
-                const fEffH = getEffectiveHours(baseWake, fd.time, currentBufferHours.value, 0);
-                if (fEffH !== null) {
-                  const futureHeadroom = (fEffH * currentRecRate.value) - runningTotal;
-                  net = Math.min(net, futureHeadroom);
+            let net = (effH * recRate) - consumedUpToTarget;
+
+            if (!ignoreFutureDoses) {
+              const futureDoses = validDoses.filter(d => d.mins > targetM);
+              if (futureDoses.length > 0) {
+                let runningTotal = consumedUpToTarget;
+                for (const fd of futureDoses) {
+                  runningTotal += fd.amount;
+                  const fEffH = getEffectiveHours(baseWake, fd.time, currentBufferHours.value, 0);
+                  if (fEffH !== null) {
+                    const futureHeadroom = (fEffH * recRate) - runningTotal;
+                    net = Math.min(net, futureHeadroom);
+                  }
                 }
               }
             }
@@ -2436,14 +2442,15 @@
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
 
-            if (!isPastDate.value && stats.value && stats.value.found) {
+            if (stats.value && stats.value.found) {
               const baseWake = getBaseWakeTime(stats.value);
               const wakeM = parseTimeToMinutes(baseWake);
 
-              if (scrubMin > nowM) {
+              if (!isPastDate.value && scrubMin > nowM) {
+                isScrubbingPast.value = false;
                 const cap = currentCap.value;
                 const recRate = currentRecRate.value;
-                const rawNet = getCurrentRawNetNeeded(stats.value, scrubStr);
+                const rawNet = getCurrentRawNetNeeded(stats.value, scrubStr, false);
 
                 if (rawNet !== null && cap > 0 && recRate > 0 && wakeM !== null) {
                   const validDoses = (stats.value.allDoses || [])
@@ -2496,11 +2503,28 @@
                   applyDoseRecommendation(stats.value, scrubStr, true);
                 }
               } else {
+                isScrubbingPast.value = true;
                 ghostTimelineDots.value = [];
                 if (wakeM !== null && scrubMin < wakeM) {
                   amount.value = '0.00';
                 } else {
-                  applyDoseRecommendation(stats.value, scrubStr, true);
+                  const pastNet = getCurrentRawNetNeeded(stats.value, scrubStr, true);
+                  if (pastNet !== null) {
+                    const pastCount = (stats.value.allDoses || []).filter(d => {
+                      if (!d.hasData || getParsedAmount(d.amount) <= 0 || !d.time) return false;
+                      const dm = parseTimeToMinutes(d.time);
+                      return dm !== null && dm <= scrubMin;
+                    }).length;
+                    const pastCap = (pastCount === 0 && currentMorningDose.value !== null)
+                      ? currentMorningDose.value
+                      : currentCap.value;
+                    let clamped = pastNet > pastCap ? pastCap : pastNet;
+                    let rounded = Math.round(clamped * 100) / 100;
+                    if (Math.abs(rounded) < 0.005) rounded = 0;
+                    amount.value = rounded.toFixed(2);
+                  } else {
+                    amount.value = '0.00';
+                  }
                 }
               }
             }
@@ -2532,6 +2556,7 @@
           const onTimelinePointerUp = (e) => {
             if (!isScrubbingTimeline) return;
             isScrubbingTimeline = false;
+            isScrubbingPast.value = false;
             timelineScrubPercent.value = null;
             if (timelineScrubTime.value !== null || ghostTimelineDots.value.length > 0) {
               timelineScrubTime.value = null;
@@ -2724,6 +2749,7 @@
             clearDoseResetTimer();
             isUserModified.value = false;
             isManualTimeSet.value = false;
+            isScrubbingPast.value = false;
             timelineScrubTime.value = null;
             ghostTimelineDots.value = [];
             amount.value = isPastDate.value ? '0.00' : '';
@@ -2737,6 +2763,7 @@
             stats.value = null;
             isUserModified.value = false;
             isManualTimeSet.value = false;
+            isScrubbingPast.value = false;
             timelineScrubTime.value = null;
             ghostTimelineDots.value = [];
             amount.value = isPastDate.value ? '0.00' : '';
@@ -3843,7 +3870,7 @@
             stats, tableDoses, activeTableDoses, loading, isSaving, isPastDate,
             currentCap, currentMorningDose, currentRecRate, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
-            selectedTimelineDot, selectTimelineDot, timelineScrubPercent, timelineScrubTime, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
+            selectedTimelineDot, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
