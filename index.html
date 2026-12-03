@@ -1795,11 +1795,11 @@
 
           const fireDoseNotification = (doseTime, doseAmt) => {
             if (!notificationsEnabled.value || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-            const title = `Taper · ${doseAmt} g`;
+            const title = `${doseTime} · ${doseAmt} g`;
             const options = {
-              body: `${doseTime} – It's time.`,
               tag: `taper-${sheetName.value}-${doseTime}`,
-              renotify: true
+              renotify: true,
+              requireInteraction: true
             };
             if ('serviceWorker' in navigator) {
               navigator.serviceWorker.ready
