@@ -641,7 +641,7 @@
       .modal-inputs-row {
         display: flex;
         gap: 8px;
-        margin-bottom: 16px;
+        margin-bottom: 12px;
       }
       .modal-input-block {
         flex: 1;
@@ -674,7 +674,7 @@
         background: #121212;
         border-radius: 10px;
         padding: 10px 12px;
-        margin-bottom: 16px;
+        margin-bottom: 12px;
       }
       .settings-toggle-btn {
         background: #282828;
@@ -881,7 +881,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">&times;</button>
+            <button type="button" class="error-btn" @click="dismissError">×</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -901,12 +901,12 @@
         <div class="form-group fg-date">
           <label for="doseDate">Date</label>
           <div class="date-picker-container">
-            <button type="button" class="date-nav-btn" @click="shiftDate(-1)">&lt;</button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
             <div class="date-display-wrap">
               <span class="date-display-text">{{ doseDate }}</span>
               <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @change="onDateChange" required>
             </div>
-            <button type="button" class="date-nav-btn" @click="shiftDate(1)">&gt;</button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
         </div>
         <div class="form-group fg-wake">
@@ -1011,7 +1011,7 @@
       <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
           <span v-if="selectedTimelineDot" class="timeline-selected-readout" :class="{ over: selectedTimelineDot.isOver }">
-            {{ selectedTimelineDot.time }} &middot; {{ selectedTimelineDot.amount }} g<template v-if="selectedTimelineDot.isOver"> - +{{ selectedTimelineDot.overAmount.toFixed(2) }} g</template>
+            {{ selectedTimelineDot.time }} · {{ selectedTimelineDot.amount }} g<template v-if="selectedTimelineDot.isOver"> - +{{ selectedTimelineDot.overAmount.toFixed(2) }} g</template>
           </span>
           <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
             {{ timelineScrubTime }}
@@ -1138,8 +1138,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
+            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
           <div class="modal-section">
@@ -1202,6 +1202,22 @@
           </div>
 
           <div class="settings-toggle-row">
+            <label for="settingsMorningDelayInput" style="margin: 0;">Morning delay (h)</label>
+            <input
+              type="text"
+              id="settingsMorningDelayInput"
+              class="modal-num-input"
+              style="width: 76px; font-size: 14px; padding: 5px 6px;"
+              inputmode="numeric"
+              enterkeyhint="done"
+              placeholder="0.00"
+              :value="settingsForm.morningDelay"
+              @input="settingsForm.morningDelay = formatAmountStr($event.target.value)"
+              @keydown.enter.prevent="saveSettingsModal"
+            >
+          </div>
+
+          <div class="settings-toggle-row">
             <label style="margin: 0;">Notifications</label>
             <button
               type="button"
@@ -1223,7 +1239,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
           <div class="range-tabs">
@@ -1779,7 +1795,7 @@
           let doseNotifTimers = [];
 
           const showSettingsModal = ref(false);
-          const settingsForm = reactive({ days: 2, max: '3.67', rate: '1.19', morning: '', notifications: notificationsEnabled.value });
+          const settingsForm = reactive({ days: 2, max: '3.67', rate: '1.19', morning: '', morningDelay: '', notifications: notificationsEnabled.value });
 
           const showStatsModal = ref(false);
           const activeStatsMetric = ref('total');
@@ -1959,6 +1975,12 @@
             const mode = getModeSettings(profile, dayType);
             const val = mode && mode.morning ? parseFloat(mode.morning) : 0;
             return (!isNaN(val) && val > 0) ? val : null;
+          };
+
+          const getMorningDelayHours = (profile = sheetName.value, dayType = activeDayType.value) => {
+            const mode = getModeSettings(profile, dayType);
+            const val = mode && mode.morningDelay !== undefined && mode.morningDelay !== null ? parseFloat(mode.morningDelay) : 0;
+            return (!isNaN(val) && val > 0) ? val : 0;
           };
 
           const getDoseCap = (dateStr, profile = sheetName.value, dayType = activeDayType.value) => {
@@ -2285,27 +2307,40 @@
             nowTick.value;
             if (!stats.value || !stats.value.found) return '-';
             const valid = (stats.value.allDoses || [])
-              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null);
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+              .slice()
+              .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
             if (valid.length === 0) return '-';
 
-            const total = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            const hasMorningConfig = currentMorningDose.value !== null && valid.length >= 2;
+            const rateDoses = hasMorningConfig ? valid.slice(1) : valid;
+            const totalForRate = rateDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+
             const baseWake = getBaseWakeTime(stats.value);
             const bufH = currentBufferHours.value;
+            const morningDelayH = hasMorningConfig ? getMorningDelayHours(sheetName.value, activeDayType.value) : 0;
+
+            let rateStartMin = parseTimeToMinutes(baseWake);
+            if (rateStartMin !== null && morningDelayH > 0) {
+              rateStartMin = (rateStartMin + Math.round(morningDelayH * 60)) % 1440;
+            }
+            const rateStartStr = rateStartMin !== null
+              ? `${String(Math.floor(rateStartMin / 60)).padStart(2, '0')}:${String(rateStartMin % 60).padStart(2, '0')}`
+              : baseWake;
 
             let targetTimeStr = (time.value || '').trim();
             if (!isPastDate.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) {
               targetTimeStr = new Date().toTimeString().substring(0, 5);
             }
             if (parseTimeToMinutes(targetTimeStr) === null) {
-              const sorted = valid.slice().sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
-              targetTimeStr = sorted[sorted.length - 1].time;
+              targetTimeStr = valid[valid.length - 1].time;
             }
 
             const liveSec = (!isPastDate.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = baseWake ? getEffectiveHours(baseWake, targetTimeStr, bufH, liveSec) : bufH;
+            const effH = rateStartStr ? getEffectiveHours(rateStartStr, targetTimeStr, bufH, liveSec) : bufH;
             if (!effH || effH <= 0) return '-';
 
-            return `${(total / effH).toFixed(2)} g/h`;
+            return `${(totalForRate / effH).toFixed(2)} g/h`;
           });
 
           const rateColor = computed(() => {
@@ -3584,6 +3619,8 @@
             settingsForm.rate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
             const m = getMorningDose(sheetName.value, activeDayType.value);
             settingsForm.morning = m !== null ? m.toFixed(2) : '';
+            const md = getMorningDelayHours(sheetName.value, activeDayType.value);
+            settingsForm.morningDelay = md > 0 ? md.toFixed(2) : '';
             settingsForm.notifications = notificationsEnabled.value;
             showSettingsModal.value = true;
           };
@@ -3606,7 +3643,10 @@
             const morningVal = getParsedAmount(settingsForm.morning);
             const morning = morningVal > 0 ? parseFloat(morningVal.toFixed(2)) : null;
 
-            const modeObj = { days, capAnchor, rateAnchor, morning };
+            const morningDelayVal = getParsedAmount(settingsForm.morningDelay);
+            const morningDelay = morningDelayVal > 0 ? parseFloat(morningDelayVal.toFixed(2)) : 0;
+
+            const modeObj = { days, capAnchor, rateAnchor, morning, morningDelay };
             cloudSettings.value = { ...cloudSettings.value, [key]: modeObj };
             safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
 
@@ -3926,6 +3966,7 @@
 
             return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
           });
+
           const chartRangeDays = computed(() => {
             const totalDays = activeStatsRange.value;
             const isRate = activeStatsMetric.value === 'rate';
