@@ -2339,8 +2339,8 @@
               .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
             if (valid.length === 0) return '-';
 
-            const totalForRate = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
             const baseWake = getBaseWakeTime(stats.value);
+            if (!baseWake) return '-';
 
             let targetTimeStr = (time.value || '').trim();
             if (!isPastDate.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) {
@@ -2351,10 +2351,11 @@
             }
 
             const liveSec = (!isPastDate.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = baseWake ? getEffectiveHours(baseWake, targetTimeStr, 0, liveSec) : 0;
-            if (!effH || effH <= 0) return '-';
+            const awakeHours = getEffectiveHours(baseWake, targetTimeStr, 0, liveSec);
+            if (awakeHours === null || awakeHours < 3) return '-';
 
-            return `${(totalForRate / effH).toFixed(2)} g/h`;
+            const totalForRate = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            return `${(totalForRate / awakeHours).toFixed(2)} g/h`;
           });
 
           const rateColor = computed(() => {
