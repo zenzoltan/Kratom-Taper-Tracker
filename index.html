@@ -3862,7 +3862,6 @@
 
             const map = new Map();
             for (const p of fullHistoryPoints.value) {
-              let rateVal = p.rate;
               let totalVal = p.total;
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${p.date}`, true);
               if (cached && cached.found) {
@@ -3870,11 +3869,17 @@
                 if (snap && snap.total > 0) {
                   totalVal = snap.total;
                 }
-                if (snap && snap.rate && snap.rate > 0) {
-                  rateVal = snap.rate;
-                }
               }
-              map.set(p.date, { ...p, total: totalVal, rate: rateVal });
+
+              const dayTypeRaw = (cached && cached.dayType) ? cached.dayType : p.dayType;
+              const effectiveDayType = sheetName.value === 'Zoli'
+                ? resolveZoliDayType(p.date, dayTypeRaw)
+                : dayTypeRaw;
+              const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
+              const fullDayHours = 16 + bufH;
+              const avgDayRate = (totalVal > 0 && fullDayHours > 0) ? (totalVal / fullDayHours) : null;
+
+              map.set(p.date, { ...p, total: totalVal, rate: avgDayRate });
             }
 
             if (tSnap && tSnap.total > 0) {
@@ -3916,7 +3921,6 @@
 
             return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
           });
-
           const chartRangeDays = computed(() => {
             const totalDays = activeStatsRange.value;
             const isRate = activeStatsMetric.value === 'rate';
