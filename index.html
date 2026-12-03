@@ -2115,6 +2115,47 @@
               inp.value = amount.value;
               if (document.activeElement === inp) inp.blur();
             }
+
+            if (Array.isArray(tableDoses.value) && tableDoses.value.length > 0) {
+              const validSorted = tableDoses.value
+                .filter(d => getParsedAmount(d.amount) > 0)
+                .map(d => {
+                  const t = normalizeTimeStr(d.time);
+                  const m = parseTimeToMinutes(t);
+                  return { time: t, mins: m !== null ? m : 9999, amount: getParsedAmount(d.amount) };
+                })
+                .sort((a, b) => a.mins - b.mins);
+
+              let changed = false;
+              for (let k = 1; k <= 8; k++) {
+                const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
+                if (!row) continue;
+                const v = validSorted[k - 1];
+                const newTime = v ? v.time : '';
+                const newAmtNum = v ? v.amount : 0;
+                const newAmtStr = v ? newAmtNum.toFixed(2) : '';
+
+                if (row.time !== newTime || row.amount !== newAmtStr) {
+                  changed = true;
+                  row.time = newTime;
+                  row.amount = newAmtStr;
+                  row.savedTime = newTime;
+                  row.savedAmount = newAmtStr;
+                  row.hasData = newAmtNum > 0;
+                  enqueueWrite({
+                    action: 'saveSingleDoseSilent',
+                    sheetName: sheetName.value,
+                    dateStr: doseDate.value,
+                    doseNumber: k,
+                    time: newTime,
+                    amount: newAmtNum
+                  });
+                }
+              }
+              if (changed) {
+                recomputeLocalTableSummary();
+              }
+            }
           };
 
           const scheduleDoseAutoReset = () => {
