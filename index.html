@@ -1060,7 +1060,7 @@
                   maxlength="5"
                   inputmode="numeric"
                   enterkeyhint="done"
-                  placeholder="00:00"
+                  :placeholder="getTableSuggestedTime(item) || '00:00'"
                   :value="item.time"
                   @input="onTableTimeInput($event, item)"
                   @beforeinput="handleTableTimeBeforeInput($event, item)"
@@ -3010,6 +3010,13 @@
           const handleTableTimeKeydown = (e, item) => {
             if (e.key === 'Enter') {
               e.preventDefault();
+              if (!item.time || !item.time.trim()) {
+                const sug = getTableSuggestedTime(item);
+                if (sug) {
+                  item.time = sug;
+                  e.target.value = sug;
+                }
+              }
               e.target.blur();
               return;
             }
@@ -3034,7 +3041,7 @@
             e.target.value = formatted;
 
             const currentNum = Number(item.doseNumber);
-            if (/^\d+\.\d{2}$/.test(formatted) && currentNum < 8) {
+            if (/^\d+\.\d{2}$/.test(formatted) && item.time && item.time.trim() !== '' && currentNum < 8) {
               const nextId = 't_time_' + (currentNum + 1);
               const focusNext = () => {
                 const el = document.getElementById(nextId);
@@ -3064,6 +3071,30 @@
               if (activeId === 't_time_' + item.doseNumber) return;
               commitTableRowIfChanged(item);
             }, 60);
+          };
+
+          const getTableSuggestedTime = (item) => {
+            if (!item || !stats.value || !stats.value.found) return '';
+            const amtVal = getParsedAmount(item.amount);
+            if (amtVal <= 0) return '';
+
+            const baseWake = getBaseWakeTime(stats.value);
+            const wakeM = parseTimeToMinutes(baseWake);
+            if (wakeM === null) return '';
+
+            const recRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, item.doseNumber);
+            if (!recRate || recRate <= 0) return '';
+
+            const prevTotal = (tableDoses.value || [])
+              .filter(d => d.doseNumber < item.doseNumber && getParsedAmount(d.amount) > 0)
+              .reduce((s, d) => s + getParsedAmount(d.amount), 0);
+
+            const neededEffH = (prevTotal + amtVal) / recRate;
+            const targetMin = wakeM + ((neededEffH - currentBufferHours.value) * 60);
+            const wrappedMin = ((Math.round(targetMin) % 1440) + 1440) % 1440;
+            const hh = String(Math.floor(wrappedMin / 60)).padStart(2, '0');
+            const mm = String(wrappedMin % 60).padStart(2, '0');
+            return `${hh}:${mm}`;
           };
 
           const getTableSuggestedAmount = (item) => {
@@ -3120,6 +3151,13 @@
                 if (sug && parseFloat(sug) > 0) {
                   item.amount = sug;
                   e.target.value = sug;
+                }
+              } else if (!item.time || !item.time.trim()) {
+                const sugTime = getTableSuggestedTime(item);
+                if (sugTime) {
+                  item.time = sugTime;
+                  const tEl = document.getElementById('t_time_' + item.doseNumber);
+                  if (tEl) tEl.value = sugTime;
                 }
               }
               e.target.blur();
@@ -3898,7 +3936,7 @@
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
-            onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount,
+            onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime,
             openSettingsModal, saveSettingsModal, openStatsModal
           };
         }
