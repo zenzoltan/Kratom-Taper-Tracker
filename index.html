@@ -2353,21 +2353,9 @@
               .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
             if (valid.length === 0) return '-';
 
-            const hasMorningConfig = currentMorningDose.value !== null && valid.length >= 2;
-            const rateDoses = hasMorningConfig ? valid.slice(1) : valid;
-            const totalForRate = rateDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
-
+            const totalForRate = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
             const baseWake = getBaseWakeTime(stats.value);
             const bufH = currentBufferHours.value;
-            const morningDelayH = hasMorningConfig ? getMorningDelayHours(sheetName.value, activeDayType.value) : 0;
-
-            let rateStartMin = parseTimeToMinutes(baseWake);
-            if (rateStartMin !== null && morningDelayH > 0) {
-              rateStartMin = (rateStartMin + Math.round(morningDelayH * 60)) % 1440;
-            }
-            const rateStartStr = rateStartMin !== null
-              ? `${String(Math.floor(rateStartMin / 60)).padStart(2, '0')}:${String(rateStartMin % 60).padStart(2, '0')}`
-              : baseWake;
 
             let targetTimeStr = (time.value || '').trim();
             if (!isPastDate.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) {
@@ -2378,7 +2366,7 @@
             }
 
             const liveSec = (!isPastDate.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = rateStartStr ? getEffectiveHours(rateStartStr, targetTimeStr, bufH, liveSec) : bufH;
+            const effH = baseWake ? getEffectiveHours(baseWake, targetTimeStr, bufH, liveSec) : bufH;
             if (!effH || effH <= 0) return '-';
 
             return `${(totalForRate / effH).toFixed(2)} g/h`;
