@@ -3460,32 +3460,45 @@
             if (cleanAmt <= 0) {
               item.amount = '';
               item.time = '';
-              item.savedTime = '';
-              item.savedAmount = '';
-              recomputeLocalTableSummary();
-              enqueueWrite({
-                action: 'saveSingleDoseSilent',
-                sheetName: sheetName.value,
-                dateStr: doseDate.value,
-                doseNumber: item.doseNumber,
-                time: '',
-                amount: 0
-              });
-              return;
+            } else {
+              item.amount = normAmtStr;
             }
 
-            item.amount = normAmtStr;
-            item.savedTime = normTime;
-            item.savedAmount = normAmtStr;
+            const validSorted = tableDoses.value
+              .filter(d => getParsedAmount(d.amount) > 0)
+              .map(d => {
+                const t = normalizeTimeStr(d.time);
+                const m = parseTimeToMinutes(t);
+                return { time: t, mins: m !== null ? m : 9999, amount: getParsedAmount(d.amount) };
+              })
+              .sort((a, b) => a.mins - b.mins);
+
+            for (let k = 1; k <= 8; k++) {
+              const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
+              if (!row) continue;
+              const v = validSorted[k - 1];
+              const newTime = v ? v.time : '';
+              const newAmtNum = v ? v.amount : 0;
+              const newAmtStr = v ? newAmtNum.toFixed(2) : '';
+
+              if (newTime !== (row.savedTime || '') || newAmtStr !== (row.savedAmount || '')) {
+                row.time = newTime;
+                row.amount = newAmtStr;
+                row.savedTime = newTime;
+                row.savedAmount = newAmtStr;
+                row.hasData = newAmtNum > 0;
+                enqueueWrite({
+                  action: 'saveSingleDoseSilent',
+                  sheetName: sheetName.value,
+                  dateStr: doseDate.value,
+                  doseNumber: k,
+                  time: newTime,
+                  amount: newAmtNum
+                });
+              }
+            }
+
             recomputeLocalTableSummary();
-            enqueueWrite({
-              action: 'saveSingleDoseSilent',
-              sheetName: sheetName.value,
-              dateStr: doseDate.value,
-              doseNumber: item.doseNumber,
-              time: normTime,
-              amount: cleanAmt
-            });
           };
 
           /* --- SETTINGS MODAL --- */
