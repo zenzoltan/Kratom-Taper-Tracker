@@ -1847,6 +1847,8 @@
             const validDoses = (stats.value.allDoses || [])
               .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
 
+            let notifiedDirty = false;
+
             validDoses.forEach(d => {
               const mins = parseTimeToMinutes(d.time);
               if (mins === null) return;
@@ -1858,11 +1860,10 @@
               target.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
               const diffMs = target.getTime() - nowMs;
 
-              if (diffMs <= 0 && diffMs >= -900000) {
+              if (diffMs <= 0) {
                 notified[doseKey] = true;
-                safeStorageSet(getNotifiedKey(), notified);
-                fireDoseNotification(d.time, amtStr);
-              } else if (diffMs > 0) {
+                notifiedDirty = true;
+              } else {
                 const timerId = setTimeout(() => {
                   const latest = safeStorageGet(getNotifiedKey(), true) || {};
                   if (!latest[doseKey]) {
@@ -1874,6 +1875,10 @@
                 doseNotifTimers.push(timerId);
               }
             });
+
+            if (notifiedDirty) {
+              safeStorageSet(getNotifiedKey(), notified);
+            }
           };
 
           const isPastDate = computed(() => {
