@@ -3879,16 +3879,36 @@
 
             if (tSnap && tSnap.total > 0) {
               const existing = map.get(todayStr) || { date: todayStr, count: tCount };
-              const awakeMinNow = getCurrentAwakeMinutes(tStats, todayStr);
-              const liveSnap = awakeMinNow !== null ? getSnapshotAtAwakeMinutes(tStats, awakeMinNow, todayStr) : null;
-              const todayRate = (liveSnap && liveSnap.rate !== null && liveSnap.rate > 0)
-                ? liveSnap.rate
-                : (tSnap.rate !== null ? tSnap.rate : existing.rate);
+              const effectiveDayType = sheetName.value === 'Zoli'
+                ? resolveZoliDayType(todayStr, tStats.dayType)
+                : tStats.dayType;
+              const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
+
+              let todayRate = null;
+              if (doseDate.value === todayStr && actualDayRate.value !== '-') {
+                const parsedLive = parseFloat(actualDayRate.value);
+                if (!isNaN(parsedLive) && parsedLive > 0) {
+                  todayRate = parsedLive;
+                }
+              }
+              if (todayRate === null) {
+                const awakeMinNow = getCurrentAwakeMinutes(tStats, todayStr);
+                const liveSnap = (awakeMinNow !== null && awakeMinNow > 0)
+                  ? getSnapshotAtAwakeMinutes(tStats, awakeMinNow, todayStr)
+                  : null;
+                todayRate = (liveSnap && liveSnap.rate !== null && liveSnap.rate > 0)
+                  ? liveSnap.rate
+                  : (tSnap.rate !== null ? tSnap.rate : existing.rate);
+              }
+
+              const estTotal = (tCount < 8 && todayRate && todayRate > 0)
+                ? (todayRate * (16 + bufH))
+                : tSnap.total;
 
               map.set(todayStr, {
                 ...existing,
                 date: todayStr,
-                total: tSnap.total,
+                total: estTotal,
                 rate: todayRate,
                 count: tCount
               });
