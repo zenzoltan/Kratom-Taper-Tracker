@@ -1797,7 +1797,7 @@
             if (!notificationsEnabled.value || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
             const title = `Taper · ${doseAmt} g`;
             const options = {
-              body: `${doseTime} – Ideje bevenni a beállított adagot.`,
+              body: `${doseTime} – It's time.`,
               tag: `taper-${sheetName.value}-${doseTime}`,
               renotify: true
             };
