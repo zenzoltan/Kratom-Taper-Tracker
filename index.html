@@ -2432,14 +2432,31 @@
           });
 
           const eodProjectionColor = computed(() => {
+            nowTick.value;
+            historyCacheVersion.value;
             if (!stats.value || !stats.value.found) return '#787878';
             const textVal = eodProjectionText.value;
-            if (textVal === '') return '#787878';
+            if (textVal === '' || textVal === 'Est: -') return '#787878';
             const parts = textVal.split(' ');
             if (parts.length < 2) return '#787878';
-            const num = parseFloat(parts[1]);
-            if (isNaN(num)) return '#787878';
-            if (num > currentCap.value + 0.05) return '#ef5350';
+            const estNum = parseFloat(parts[1]);
+            if (isNaN(estNum)) return '#787878';
+
+            const pastTotals = [];
+            for (let offset = 1; offset <= 7; offset++) {
+              const dStr = getDateStrOffset(offset);
+              const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
+              if (!cached || !cached.found || !cached.dailyTotal) continue;
+              const tot = parseFloat(String(cached.dailyTotal).replace(' g', '').replace(',', '.').trim());
+              if (!isNaN(tot) && tot > 0) {
+                pastTotals.push(tot);
+              }
+            }
+
+            if (pastTotals.length === 0) return '#888';
+            const avg7d = pastTotals.reduce((a, b) => a + b, 0) / pastTotals.length;
+            if (estNum > avg7d + 0.005) return '#ef5350';
+            if (estNum < avg7d - 0.005) return '#81c784';
             return '#888';
           });
 
