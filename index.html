@@ -707,15 +707,19 @@
       .stats-summary-bar {
         display: flex;
         justify-content: space-between;
+        gap: 6px;
         background: #121212;
         border-radius: 8px;
-        padding: 8px 12px;
+        padding: 8px 10px;
         margin-bottom: 10px;
-        font-size: 12px;
+        font-size: 11px;
+      }
+      .stats-summary-item {
+        white-space: nowrap;
       }
       .stats-summary-item span {
         color: #777;
-        margin-right: 4px;
+        margin-right: 3px;
       }
       .stats-summary-item strong {
         color: #fff;
@@ -1170,15 +1174,16 @@
           </div>
 
           <div class="range-tabs" style="margin-bottom: 12px;">
-            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">7 Days</button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">1 Month</button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 90 }" @click="setStatsRange(90)">3 Months</button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 90 }" @click="setStatsRange(90)">Quarter</button>
           </div>
 
           <div class="stats-summary-bar">
             <div class="stats-summary-item"><span>Avg</span><strong>{{ chartStats.avg }}</strong></div>
             <div class="stats-summary-item"><span>Min</span><strong>{{ chartStats.min }}</strong></div>
             <div class="stats-summary-item"><span>Max</span><strong>{{ chartStats.max }}</strong></div>
+            <div v-if="activeStatsMetric === 'total'" class="stats-summary-item"><span>Rate</span><strong>{{ chartStats.avgRate }}</strong></div>
           </div>
 
           <div class="chart-container">
@@ -3530,11 +3535,15 @@
               const dStr = getDateStrOffset(offset);
               const rec = byDate.get(dStr);
               const val = rec ? (isRate ? rec.rate : rec.total) : null;
+              const rateVal = rec ? rec.rate : null;
               const hasData = val !== null && !isNaN(val) && val > 0;
+              const hasRate = rateVal !== null && !isNaN(rateVal) && rateVal > 0;
               days.push({
                 date: dStr,
                 val: hasData ? val : null,
-                hasData
+                hasData,
+                rateVal: hasRate ? rateVal : null,
+                hasRate
               });
             }
             return days;
@@ -3542,7 +3551,11 @@
 
           const chartStats = computed(() => {
             const validDays = chartRangeDays.value.filter(d => d.hasData);
-            if (!validDays.length) return { avg: '-', min: '-', max: '-' };
+            const validRates = chartRangeDays.value.filter(d => d.hasRate);
+            const avgRate = validRates.length
+              ? `${(validRates.reduce((a, b) => a + b.rateVal, 0) / validRates.length).toFixed(2)} g/h`
+              : '-';
+            if (!validDays.length) return { avg: '-', min: '-', max: '-', avgRate };
             const isRate = activeStatsMetric.value === 'rate';
             const unit = isRate ? 'g/h' : 'g';
             const vals = validDays.map(d => d.val);
@@ -3550,7 +3563,8 @@
             return {
               avg: `${avg.toFixed(2)} ${unit}`,
               min: `${Math.min(...vals).toFixed(2)} ${unit}`,
-              max: `${Math.max(...vals).toFixed(2)} ${unit}`
+              max: `${Math.max(...vals).toFixed(2)} ${unit}`,
+              avgRate
             };
           });
 
