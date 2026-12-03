@@ -1,6 +1,6 @@
 {
-  "name": "KTT",
-  "short_name": "KTT",
+  "name": "Taper",
+  "short_name": "Taper",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#000000",
