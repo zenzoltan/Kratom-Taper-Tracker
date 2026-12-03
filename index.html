@@ -3879,18 +3879,16 @@
 
             if (tSnap && tSnap.total > 0) {
               const existing = map.get(todayStr) || { date: todayStr, count: tCount };
-              const effectiveDayType = sheetName.value === 'Zoli'
-                ? resolveZoliDayType(todayStr, tStats.dayType)
-                : tStats.dayType;
-              const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
-              const todayRate = tSnap.rate !== null ? tSnap.rate : existing.rate;
-              const estTotal = (tCount < 8 && todayRate && todayRate > 0)
-                ? (todayRate * (16 + bufH))
-                : tSnap.total;
+              const awakeMinNow = getCurrentAwakeMinutes(tStats, todayStr);
+              const liveSnap = awakeMinNow !== null ? getSnapshotAtAwakeMinutes(tStats, awakeMinNow, todayStr) : null;
+              const todayRate = (liveSnap && liveSnap.rate !== null && liveSnap.rate > 0)
+                ? liveSnap.rate
+                : (tSnap.rate !== null ? tSnap.rate : existing.rate);
+
               map.set(todayStr, {
                 ...existing,
                 date: todayStr,
-                total: estTotal,
+                total: tSnap.total,
                 rate: todayRate,
                 count: tCount
               });
