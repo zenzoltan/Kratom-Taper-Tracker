@@ -557,6 +557,21 @@
         font-size: 13px;
         text-align: center;
       }
+      .set-day-btn {
+        width: 100%;
+        margin-top: 8px;
+        padding: 8px;
+        background: #121212;
+        color: #81c784;
+        border: 1px solid #262626;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .set-day-btn:active {
+        background: #1f1f1f;
+      }
       .modal-overlay {
         position: fixed;
         inset: 0;
@@ -1109,6 +1124,14 @@
             </tr>
           </tbody>
         </table>
+        <button
+          v-if="stats && stats.found && !isPastDate && activeTableDoses.length < 8"
+          type="button"
+          class="set-day-btn"
+          @click="setDayPlan"
+        >
+          Set Day
+        </button>
       </div>
 
       <!-- Settings Modal -->
@@ -1357,7 +1380,7 @@
 
       <!-- 5s Undo Banner -->
       <div v-if="showUndoToast" class="undo-toast" @click.stop>
-        <span>Adag mentve: {{ undoToastAmount }} g ({{ undoTimer }}s)</span>
+        <span>{{ undoToastText }} ({{ undoTimer }}s)</span>
         <button type="button" class="undo-btn" @click="executeUndo">Undo</button>
       </div>
     </div>
@@ -1782,9 +1805,10 @@
 
           const showUndoToast = ref(false);
           const undoTimer = ref(5);
-          const undoToastAmount = ref('0.00');
+          const undoToastText = ref('');
           let undoCountdownInterval = null;
           let lastInsertedDoseNumber = null;
+          let undoPrevTableSnapshot = null;
 
           const toggleCompare = (key) => {
             expandedCompare.value = expandedCompare.value === key ? null : key;
@@ -3003,7 +3027,8 @@
             applyDoseRecommendation(stats.value);
             checkAndScheduleDoseNotifications();
 
-            undoToastAmount.value = amountVal.toFixed(2);
+            undoPrevTableSnapshot = null;
+            undoToastText.value = `Adag mentve: ${amountVal.toFixed(2)} g`;
             showUndoToast.value = true;
             undoTimer.value = 5;
             if (undoCountdownInterval) clearInterval(undoCountdownInterval);
@@ -3026,9 +3051,133 @@
             });
           };
 
+          const setDayPlan = () => {
+            if (isPastDate.value) return;
+            ensureLocalStatsObj();
+
+            const baseWake = getBaseWakeTime(stats.value);
+            const wakeM = parseTimeToMinutes(baseWake);
+            if (wakeM === null) return;
+
+            const prevSnapshot = tableDoses.value.map(d => ({ ...d }));
+            const existing = tableDoses.value
+              .filter(d => getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+              .map(d => ({ time: normalizeTimeStr(d.time), mins: parseTimeToMinutes(normalizeTimeStr(d.time)), amount: getParsedAmount(d.amount) }))
+              .sort((a, b) => a.mins - b.mins);
+
+            if (existing.length >= 8) return;
+
+            const MAX_MIN = 23 * 60;
+            const bufH = currentBufferHours.value;
+            const cap = currentCap.value;
+            const morning = currentMorningDose.value;
+
+            const planned = existing.map(d => ({ time: d.time, amount: d.amount }));
+            let runningTotal = existing.reduce((s, d) => s + d.amount, 0);
+            let lastMin = existing.length > 0 ? existing[existing.length - 1].mins : wakeM;
+            let addedCount = 0;
+
+            while (planned.length < 8) {
+              const doseNum = planned.length + 1;
+              const doseAmt = (doseNum === 1 && morning !== null) ? morning : cap;
+              const recRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, doseNum);
+              if (!recRate || recRate <= 0) break;
+
+              const neededEffH = (runningTotal + doseAmt) / recRate;
+              let targetMin = Math.round(wakeM + ((neededEffH - bufH) * 60));
+              if (targetMin < lastMin) targetMin = lastMin;
+              if (targetMin > MAX_MIN) break;
+
+              const hh = String(Math.floor(targetMin / 60)).padStart(2, '0');
+              const mm = String(targetMin % 60).padStart(2, '0');
+              planned.push({ time: `${hh}:${mm}`, amount: doseAmt });
+              runningTotal += doseAmt;
+              lastMin = targetMin;
+              addedCount++;
+            }
+
+            if (addedCount === 0) return;
+
+            undoPrevTableSnapshot = prevSnapshot;
+            lastInsertedDoseNumber = null;
+
+            for (let k = 1; k <= 8; k++) {
+              const row = tableDoses.value.find(d => d.doseNumber === k);
+              if (!row) continue;
+              const p = planned[k - 1];
+              const newTime = p ? p.time : '';
+              const newAmtNum = p ? p.amount : 0;
+              const newAmtStr = p ? newAmtNum.toFixed(2) : '';
+
+              if (row.time !== newTime || row.amount !== newAmtStr) {
+                row.time = newTime;
+                row.amount = newAmtStr;
+                row.savedTime = newTime;
+                row.savedAmount = newAmtStr;
+                row.hasData = newAmtNum > 0;
+                enqueueWrite({
+                  action: 'saveSingleDoseSilent',
+                  sheetName: sheetName.value,
+                  dateStr: doseDate.value,
+                  doseNumber: k,
+                  time: newTime,
+                  amount: newAmtNum
+                });
+              }
+            }
+
+            recomputeLocalTableSummary();
+
+            undoToastText.value = `Nap kitöltve (+${addedCount} adag)`;
+            showUndoToast.value = true;
+            undoTimer.value = 5;
+            if (undoCountdownInterval) clearInterval(undoCountdownInterval);
+            undoCountdownInterval = setInterval(() => {
+              undoTimer.value--;
+              if (undoTimer.value <= 0) {
+                showUndoToast.value = false;
+                undoPrevTableSnapshot = null;
+                clearInterval(undoCountdownInterval);
+              }
+            }, 1000);
+          };
+
           const executeUndo = () => {
             if (undoCountdownInterval) clearInterval(undoCountdownInterval);
             showUndoToast.value = false;
+
+            if (undoPrevTableSnapshot) {
+              const snap = undoPrevTableSnapshot;
+              undoPrevTableSnapshot = null;
+
+              for (let k = 1; k <= 8; k++) {
+                const row = tableDoses.value.find(d => d.doseNumber === k);
+                const prev = snap.find(d => d.doseNumber === k);
+                if (!row || !prev) continue;
+
+                const prevTime = prev.time || '';
+                const prevAmtNum = getParsedAmount(prev.amount);
+                const prevAmtStr = prevAmtNum > 0 ? prevAmtNum.toFixed(2) : '';
+
+                if (row.time !== prevTime || row.amount !== prevAmtStr) {
+                  row.time = prevTime;
+                  row.amount = prevAmtStr;
+                  row.savedTime = prevTime;
+                  row.savedAmount = prevAmtStr;
+                  row.hasData = prevAmtNum > 0;
+                  enqueueWrite({
+                    action: 'saveSingleDoseSilent',
+                    sheetName: sheetName.value,
+                    dateStr: doseDate.value,
+                    doseNumber: k,
+                    time: prevTime,
+                    amount: prevAmtNum
+                  });
+                }
+              }
+              recomputeLocalTableSummary();
+              return;
+            }
 
             const targetNum = lastInsertedDoseNumber;
             if (!targetNum || !stats.value) return;
@@ -4048,7 +4197,7 @@
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare,
             chartStats, chartData, chartTheme, comparisons,
-            showUndoToast, undoTimer, undoToastAmount, executeUndo,
+            showUndoToast, undoTimer, undoToastText, executeUndo, setDayPlan,
             formatAmountStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
