@@ -2091,27 +2091,25 @@
             const targetM = parseTimeToMinutes(targetTime);
             if (targetM === null) return null;
 
+            const dosesUpToTarget = validDoses.filter(d => d.mins <= targetM);
             const hasMorningConfig = morning !== null;
             const morningDelayH = hasMorningConfig ? getMorningDelayHours(sheetName.value, activeDayType.value) : 0;
 
-            let rateStartMin = parseTimeToMinutes(baseWake);
-            if (rateStartMin !== null && hasMorningConfig && morningDelayH > 0) {
-              rateStartMin = (rateStartMin + Math.round(morningDelayH * 60)) % 1440;
+            let startMin = parseTimeToMinutes(baseWake);
+            if (startMin !== null && hasMorningConfig && morningDelayH > 0 && dosesUpToTarget.length >= 1) {
+              startMin = (startMin + Math.round(morningDelayH * 60)) % 1440;
             }
-            const rateStartStr = rateStartMin !== null
-              ? `${String(Math.floor(rateStartMin / 60)).padStart(2, '0')}:${String(rateStartMin % 60).padStart(2, '0')}`
+            const startStr = startMin !== null
+              ? `${String(Math.floor(startMin / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`
               : baseWake;
 
-            const dosesUpToTarget = validDoses.filter(d => d.mins <= targetM);
-            if (hasMorningConfig && dosesUpToTarget.length === 0) {
-              return morning;
-            }
-
             const liveSec = (!overrideTimeStr && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = getEffectiveHours(rateStartStr, targetTime, currentBufferHours.value, liveSec);
+            const effH = getEffectiveHours(startStr, targetTime, currentBufferHours.value, liveSec);
             if (effH === null) return null;
 
-            const dosesForRateUpToTarget = hasMorningConfig ? dosesUpToTarget.slice(1) : dosesUpToTarget;
+            const dosesForRateUpToTarget = (hasMorningConfig && dosesUpToTarget.length >= 1)
+              ? dosesUpToTarget.slice(1)
+              : dosesUpToTarget;
             const consumedUpToTarget = dosesForRateUpToTarget.reduce((s, d) => s + d.amount, 0);
 
             const recRate = ignoreFutureDoses
@@ -2126,7 +2124,7 @@
                 let runningTotal = consumedUpToTarget;
                 for (const fd of futureDoses) {
                   runningTotal += fd.amount;
-                  const fEffH = getEffectiveHours(rateStartStr, fd.time, currentBufferHours.value, 0);
+                  const fEffH = getEffectiveHours(startStr, fd.time, currentBufferHours.value, 0);
                   if (fEffH !== null) {
                     const futureHeadroom = (fEffH * recRate) - runningTotal;
                     net = Math.min(net, futureHeadroom);
@@ -2523,10 +2521,25 @@
               }
             }
 
+            const recRate = currentRecRate.value;
+            const rawNet = getCurrentRawNetNeeded(stats.value, activeTargetTime, false);
+            const isRecommendedMatch = rawNet !== null && Math.abs(amtVal - Math.max(0, Math.min(currentCap.value, rawNet))) <= 0.015;
+
+            if (isRecommendedMatch && !isNeg && ghostTotal === 0) {
+              return {
+                visible: true,
+                pastOnly: false,
+                total: newTotal,
+                weekDiffText,
+                weekDiffColor,
+                rateText: `${recRate.toFixed(2)} g/h`,
+                rateColor: '#81c784'
+              };
+            }
+
             const bufH = currentBufferHours.value;
             const liveSec = (!timelineScrubTime.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
             const effH = baseWake ? getEffectiveHours(baseWake, activeTargetTime, bufH, liveSec) : bufH;
-            const recRate = currentRecRate.value;
 
             if (!effH || effH <= 0) {
               return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
