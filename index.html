@@ -1795,6 +1795,7 @@
 
           const notificationsEnabled = ref(safeStorageGet('taper_notifications_enabled_v1') === 'true');
           let doseNotifTimers = [];
+          let doseNotifPollInterval = null;
 
           const showSettingsModal = ref(false);
           const settingsForm = reactive({ days: 2, max: '3.67', rate: '1.19', morning: '', morningDelay: '', notifications: notificationsEnabled.value });
@@ -1854,17 +1855,23 @@
           const clearDoseNotifTimers = () => {
             doseNotifTimers.forEach(id => clearTimeout(id));
             doseNotifTimers = [];
+            if (doseNotifPollInterval) {
+              clearInterval(doseNotifPollInterval);
+              doseNotifPollInterval = null;
+            }
           };
 
           const checkAndScheduleDoseNotifications = () => {
             clearDoseNotifTimers();
             if (!notificationsEnabled.value || doseDate.value !== getTodayDateStr() || !stats.value || !stats.value.found) return;
 
-            const nowMs = Date.now();
-            const notified = safeStorageGet(getNotifiedKey(), true) || {};
+            const minLeadMs = 120000;
             const validDoses = (stats.value.allDoses || [])
               .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
 
+            const scheduled = [];
+            const nowInit = Date.now();
+            const notifiedInit = safeStorageGet(getNotifiedKey(), true) || {};
             let notifiedDirty = false;
 
             validDoses.forEach(d => {
@@ -1872,35 +1879,53 @@
               if (mins === null) return;
               const amtStr = getParsedAmount(d.amount).toFixed(2);
               const doseKey = `${d.time}_${amtStr}`;
-              if (notified[doseKey]) return;
 
               const target = new Date();
               target.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
-              const diffMs = target.getTime() - nowMs;
+              const targetMs = target.getTime();
+              const diffMs = targetMs - nowInit;
 
-              if (diffMs <= 0 && diffMs >= -120000) {
-                notified[doseKey] = true;
-                notifiedDirty = true;
-                fireDoseNotification(d.time, amtStr);
-              } else if (diffMs < -120000) {
-                notified[doseKey] = true;
+              if (notifiedInit[doseKey]) return;
+
+              if (diffMs < minLeadMs) {
+                notifiedInit[doseKey] = true;
                 notifiedDirty = true;
               } else {
-                const timerId = setTimeout(() => {
-                  const latest = safeStorageGet(getNotifiedKey(), true) || {};
-                  if (!latest[doseKey]) {
-                    latest[doseKey] = true;
-                    safeStorageSet(getNotifiedKey(), latest);
-                    fireDoseNotification(d.time, amtStr);
-                  }
-                }, diffMs);
-                doseNotifTimers.push(timerId);
+                scheduled.push({ time: d.time, amtStr, doseKey, targetMs });
               }
             });
 
             if (notifiedDirty) {
-              safeStorageSet(getNotifiedKey(), notified);
+              safeStorageSet(getNotifiedKey(), notifiedInit);
             }
+
+            if (scheduled.length === 0) return;
+
+            const triggerDue = () => {
+              const nowMs = Date.now();
+              const latest = safeStorageGet(getNotifiedKey(), true) || {};
+              let changed = false;
+
+              for (const item of scheduled) {
+                if (!latest[item.doseKey] && nowMs >= item.targetMs) {
+                  latest[item.doseKey] = true;
+                  changed = true;
+                  fireDoseNotification(item.time, item.amtStr);
+                }
+              }
+
+              if (changed) {
+                safeStorageSet(getNotifiedKey(), latest);
+              }
+            };
+
+            scheduled.forEach(item => {
+              const waitMs = Math.max(0, item.targetMs - Date.now());
+              const timerId = setTimeout(triggerDue, waitMs);
+              doseNotifTimers.push(timerId);
+            });
+
+            doseNotifPollInterval = setInterval(triggerDue, 5000);
           };
 
           const isPastDate = computed(() => {
