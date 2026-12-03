@@ -1218,7 +1218,6 @@
             <div class="stats-summary-item"><span>Avg</span><strong>{{ chartStats.avg }}</strong></div>
             <div class="stats-summary-item"><span>Min</span><strong>{{ chartStats.min }}</strong></div>
             <div class="stats-summary-item"><span>Max</span><strong>{{ chartStats.max }}</strong></div>
-            <div v-if="activeStatsMetric === 'total'" class="stats-summary-item"><span>Rate</span><strong>{{ chartStats.avgRate }}</strong></div>
           </div>
 
           <div class="chart-container">
@@ -3696,15 +3695,11 @@
               const dStr = getDateStrOffset(offset);
               const rec = byDate.get(dStr);
               const val = rec ? (isRate ? rec.rate : rec.total) : null;
-              const rateVal = rec ? rec.rate : null;
               const hasData = val !== null && !isNaN(val) && val > 0;
-              const hasRate = rateVal !== null && !isNaN(rateVal) && rateVal > 0;
               days.push({
                 date: dStr,
                 val: hasData ? val : null,
-                hasData,
-                rateVal: hasRate ? rateVal : null,
-                hasRate
+                hasData
               });
             }
             return days;
@@ -3712,11 +3707,7 @@
 
           const chartStats = computed(() => {
             const validDays = chartRangeDays.value.filter(d => d.hasData);
-            const validRates = chartRangeDays.value.filter(d => d.hasRate);
-            const avgRate = validRates.length
-              ? `${(validRates.reduce((a, b) => a + b.rateVal, 0) / validRates.length).toFixed(2)} g/h`
-              : '-';
-            if (!validDays.length) return { avg: '-', min: '-', max: '-', avgRate };
+            if (!validDays.length) return { avg: '-', min: '-', max: '-' };
             const isRate = activeStatsMetric.value === 'rate';
             const unit = isRate ? 'g/h' : 'g';
             const vals = validDays.map(d => d.val);
@@ -3724,8 +3715,7 @@
             return {
               avg: `${avg.toFixed(2)} ${unit}`,
               min: `${Math.min(...vals).toFixed(2)} ${unit}`,
-              max: `${Math.max(...vals).toFixed(2)} ${unit}`,
-              avgRate
+              max: `${Math.max(...vals).toFixed(2)} ${unit}`
             };
           });
 
