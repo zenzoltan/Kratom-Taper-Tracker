@@ -2083,12 +2083,28 @@
             const targetM = parseTimeToMinutes(targetTime);
             if (targetM === null) return null;
 
-            const liveSec = (!overrideTimeStr && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = getEffectiveHours(baseWake, targetTime, currentBufferHours.value, liveSec);
-            if (effH === null) return null;
+            const hasMorningConfig = morning !== null;
+            const morningDelayH = hasMorningConfig ? getMorningDelayHours(sheetName.value, activeDayType.value) : 0;
+
+            let rateStartMin = parseTimeToMinutes(baseWake);
+            if (rateStartMin !== null && hasMorningConfig && morningDelayH > 0) {
+              rateStartMin = (rateStartMin + Math.round(morningDelayH * 60)) % 1440;
+            }
+            const rateStartStr = rateStartMin !== null
+              ? `${String(Math.floor(rateStartMin / 60)).padStart(2, '0')}:${String(rateStartMin % 60).padStart(2, '0')}`
+              : baseWake;
 
             const dosesUpToTarget = validDoses.filter(d => d.mins <= targetM);
-            const consumedUpToTarget = dosesUpToTarget.reduce((s, d) => s + d.amount, 0);
+            if (hasMorningConfig && dosesUpToTarget.length === 0) {
+              return morning;
+            }
+
+            const liveSec = (!overrideTimeStr && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const effH = getEffectiveHours(rateStartStr, targetTime, currentBufferHours.value, liveSec);
+            if (effH === null) return null;
+
+            const dosesForRateUpToTarget = hasMorningConfig ? dosesUpToTarget.slice(1) : dosesUpToTarget;
+            const consumedUpToTarget = dosesForRateUpToTarget.reduce((s, d) => s + d.amount, 0);
 
             const recRate = ignoreFutureDoses
               ? getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, Math.min(8, dosesUpToTarget.length + 1))
@@ -2102,7 +2118,7 @@
                 let runningTotal = consumedUpToTarget;
                 for (const fd of futureDoses) {
                   runningTotal += fd.amount;
-                  const fEffH = getEffectiveHours(baseWake, fd.time, currentBufferHours.value, 0);
+                  const fEffH = getEffectiveHours(rateStartStr, fd.time, currentBufferHours.value, 0);
                   if (fEffH !== null) {
                     const futureHeadroom = (fEffH * recRate) - runningTotal;
                     net = Math.min(net, futureHeadroom);
@@ -3166,9 +3182,16 @@
             const bufH = currentBufferHours.value;
             const cap = currentCap.value;
             const morning = currentMorningDose.value;
+            const hasMorningConfig = morning !== null;
+            const morningDelayH = hasMorningConfig ? getMorningDelayHours(sheetName.value, activeDayType.value) : 0;
+
+            const baseStartMin = (hasMorningConfig && morningDelayH > 0)
+              ? ((wakeM + Math.round(morningDelayH * 60)) % 1440)
+              : wakeM;
 
             const planned = existing.map(d => ({ time: d.time, amount: d.amount }));
-            let runningTotal = existing.reduce((s, d) => s + d.amount, 0);
+            const rateDoses = hasMorningConfig ? planned.slice(1) : planned;
+            let runningRateTotal = rateDoses.reduce((s, d) => s + d.amount, 0);
             let lastMin = existing.length > 0 ? existing[existing.length - 1].mins : wakeM;
             let addedCount = 0;
 
@@ -3178,15 +3201,25 @@
               const recRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, doseNum);
               if (!recRate || recRate <= 0) break;
 
-              const neededEffH = (runningTotal + doseAmt) / recRate;
-              let targetMin = Math.round(wakeM + ((neededEffH - bufH) * 60));
+              let targetMin;
+              if (doseNum === 1 && hasMorningConfig && morningDelayH > 0) {
+                targetMin = baseStartMin;
+              } else {
+                const effectiveDoseAmt = (hasMorningConfig && doseNum === 1) ? 0 : doseAmt;
+                const nextRateTotal = runningRateTotal + effectiveDoseAmt;
+                const neededEffH = nextRateTotal / recRate;
+                targetMin = Math.round(baseStartMin + ((neededEffH - bufH) * 60));
+                if (!(hasMorningConfig && doseNum === 1)) {
+                  runningRateTotal = nextRateTotal;
+                }
+              }
+
               if (targetMin < lastMin) targetMin = lastMin;
               if (targetMin > MAX_MIN) break;
 
               const hh = String(Math.floor(targetMin / 60)).padStart(2, '0');
               const mm = String(targetMin % 60).padStart(2, '0');
               planned.push({ time: `${hh}:${mm}`, amount: doseAmt });
-              runningTotal += doseAmt;
               lastMin = targetMin;
               addedCount++;
             }
