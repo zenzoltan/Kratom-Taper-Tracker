@@ -1071,7 +1071,7 @@
                   class="table-input"
                   inputmode="numeric"
                   enterkeyhint="done"
-                  placeholder="0.00"
+                  :placeholder="getTableSuggestedAmount(item) || '0.00'"
                   :value="item.amount"
                   @input="onTableAmountInput($event, item)"
                   @beforeinput="handleTableAmountBeforeInput($event, item)"
@@ -3039,9 +3039,62 @@
             }, 60);
           };
 
+          const getTableSuggestedAmount = (item) => {
+            if (!item || !item.time || !stats.value || !stats.value.found) return '';
+            const normTime = normalizeTimeStr(item.time);
+            const targetM = parseTimeToMinutes(normTime);
+            if (targetM === null) return '';
+
+            const baseWake = getBaseWakeTime(stats.value);
+            const cap = (Number(item.doseNumber) === 1 && currentMorningDose.value !== null)
+              ? currentMorningDose.value
+              : currentCap.value;
+
+            if (!baseWake) return cap.toFixed(2);
+
+            const recRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, item.doseNumber);
+            const bufH = currentBufferHours.value;
+            const effH = getEffectiveHours(baseWake, normTime, bufH, 0);
+            if (effH === null) return '';
+
+            const otherDoses = (tableDoses.value || [])
+              .filter(d => d.doseNumber !== item.doseNumber && getParsedAmount(d.amount) > 0 && d.time)
+              .map(d => ({ time: normalizeTimeStr(d.time), mins: parseTimeToMinutes(normalizeTimeStr(d.time)), amount: getParsedAmount(d.amount) }))
+              .filter(d => d.mins !== null)
+              .sort((a, b) => a.mins - b.mins);
+
+            const consumedUpToTarget = otherDoses
+              .filter(d => d.mins <= targetM)
+              .reduce((s, d) => s + d.amount, 0);
+
+            let net = (effH * recRate) - consumedUpToTarget;
+
+            const futureDoses = otherDoses.filter(d => d.mins > targetM);
+            if (futureDoses.length > 0) {
+              let runningTotal = consumedUpToTarget;
+              for (const fd of futureDoses) {
+                runningTotal += fd.amount;
+                const fEffH = getEffectiveHours(baseWake, fd.time, bufH, 0);
+                if (fEffH !== null) {
+                  net = Math.min(net, (fEffH * recRate) - runningTotal);
+                }
+              }
+            }
+
+            const clamped = Math.min(cap, Math.max(0, net));
+            return (Math.round(clamped * 100) / 100).toFixed(2);
+          };
+
           const handleTableAmountKeydown = (e, item) => {
             if (e.key === 'Enter') {
               e.preventDefault();
+              if (!item.amount || getParsedAmount(item.amount) <= 0) {
+                const sug = getTableSuggestedAmount(item);
+                if (sug && parseFloat(sug) > 0) {
+                  item.amount = sug;
+                  e.target.value = sug;
+                }
+              }
               e.target.blur();
               return;
             }
@@ -3809,7 +3862,7 @@
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
-            onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown,
+            onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount,
             openSettingsModal, saveSettingsModal, openStatsModal
           };
         }
