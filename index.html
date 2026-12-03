@@ -652,6 +652,29 @@
         padding: 7px 4px;
         border-radius: 8px;
       }
+      .settings-toggle-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #121212;
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 16px;
+      }
+      .settings-toggle-btn {
+        background: #282828;
+        color: #888;
+        border: none;
+        border-radius: 6px;
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .settings-toggle-btn.active {
+        background: rgba(129, 199, 132, 0.22);
+        color: #81c784;
+      }
       .modal-secondary-btn {
         width: 100%;
         margin-bottom: 8px;
@@ -1153,6 +1176,18 @@
                 @keydown.enter.prevent="saveSettingsModal"
               >
             </div>
+          </div>
+
+          <div class="settings-toggle-row">
+            <label style="margin: 0;">Notifications</label>
+            <button
+              type="button"
+              class="settings-toggle-btn"
+              :class="{ active: settingsForm.notifications }"
+              @click="toggleSettingsNotifications"
+            >
+              {{ settingsForm.notifications ? 'ON' : 'OFF' }}
+            </button>
           </div>
 
           <button type="button" class="modal-secondary-btn" @click="openStatsModal">Statistics</button>
@@ -1718,8 +1753,11 @@
           const historyCacheVersion = ref(0);
           const cloudSettings = ref(safeStorageGet(CLOUD_SETTINGS_CACHE_KEY, true) || {});
 
+          const notificationsEnabled = ref(safeStorageGet('taper_notifications_enabled_v1') === 'true');
+          let doseNotifTimers = [];
+
           const showSettingsModal = ref(false);
-          const settingsForm = reactive({ days: 2, max: '3.67', rate: '1.19', morning: '' });
+          const settingsForm = reactive({ days: 2, max: '3.67', rate: '1.19', morning: '', notifications: notificationsEnabled.value });
 
           const showStatsModal = ref(false);
           const activeStatsMetric = ref('total');
@@ -1751,6 +1789,68 @@
 
           const toggleCompare = (key) => {
             expandedCompare.value = expandedCompare.value === key ? null : key;
+          };
+
+          const getNotifiedKey = () => `taper_notified_v1_${sheetName.value}_${getTodayDateStr()}`;
+
+          const fireDoseNotification = (doseTime, doseAmt) => {
+            if (!notificationsEnabled.value || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+            const title = `Taper · ${doseAmt} g`;
+            const options = {
+              body: `${doseTime} – Ideje bevenni a beállított adagot.`,
+              tag: `taper-${sheetName.value}-${doseTime}`,
+              renotify: true
+            };
+            if ('serviceWorker' in navigator) {
+              navigator.serviceWorker.ready
+                .then(reg => reg.showNotification(title, options))
+                .catch(() => { try { new Notification(title, options); } catch (_) {} });
+            } else {
+              try { new Notification(title, options); } catch (_) {}
+            }
+          };
+
+          const clearDoseNotifTimers = () => {
+            doseNotifTimers.forEach(id => clearTimeout(id));
+            doseNotifTimers = [];
+          };
+
+          const checkAndScheduleDoseNotifications = () => {
+            clearDoseNotifTimers();
+            if (!notificationsEnabled.value || doseDate.value !== getTodayDateStr() || !stats.value || !stats.value.found) return;
+
+            const nowMs = Date.now();
+            const notified = safeStorageGet(getNotifiedKey(), true) || {};
+            const validDoses = (stats.value.allDoses || [])
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+
+            validDoses.forEach(d => {
+              const mins = parseTimeToMinutes(d.time);
+              if (mins === null) return;
+              const amtStr = getParsedAmount(d.amount).toFixed(2);
+              const doseKey = `${d.time}_${amtStr}`;
+              if (notified[doseKey]) return;
+
+              const target = new Date();
+              target.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
+              const diffMs = target.getTime() - nowMs;
+
+              if (diffMs <= 0 && diffMs >= -900000) {
+                notified[doseKey] = true;
+                safeStorageSet(getNotifiedKey(), notified);
+                fireDoseNotification(d.time, amtStr);
+              } else if (diffMs > 0) {
+                const timerId = setTimeout(() => {
+                  const latest = safeStorageGet(getNotifiedKey(), true) || {};
+                  if (!latest[doseKey]) {
+                    latest[doseKey] = true;
+                    safeStorageSet(getNotifiedKey(), latest);
+                    fireDoseNotification(d.time, amtStr);
+                  }
+                }, diffMs);
+                doseNotifTimers.push(timerId);
+              }
+            });
           };
 
           const isPastDate = computed(() => {
@@ -2704,6 +2804,7 @@
               });
             }
             applyDoseRecommendation(data);
+            checkAndScheduleDoseNotifications();
           };
 
           const loadStats = () => {
@@ -2901,6 +3002,7 @@
             tableDoses.value = updatedDoses.map(d => ({ ...d }));
             saveToLocalCache(sheetName.value, doseDate.value, stats.value);
             applyDoseRecommendation(stats.value);
+            checkAndScheduleDoseNotifications();
 
             undoToastAmount.value = amountVal.toFixed(2);
             showUndoToast.value = true;
@@ -3191,6 +3293,7 @@
             stats.value.lastDose = lastD;
             saveToLocalCache(sheetName.value, doseDate.value, stats.value);
             if (!isUserModified.value) applyDoseRecommendation(stats.value);
+            checkAndScheduleDoseNotifications();
           };
 
           const commitTableRowIfChanged = (item) => {
@@ -3239,12 +3342,28 @@
           };
 
           /* --- SETTINGS MODAL --- */
+          const toggleSettingsNotifications = async () => {
+            if (!settingsForm.notifications) {
+              if (typeof Notification === 'undefined') return;
+              if (Notification.permission === 'default') {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') return;
+              } else if (Notification.permission !== 'granted') {
+                return;
+              }
+              settingsForm.notifications = true;
+            } else {
+              settingsForm.notifications = false;
+            }
+          };
+
           const openSettingsModal = () => {
             settingsForm.days = getStepDays(sheetName.value, activeDayType.value);
             settingsForm.max = getDoseCap(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
             settingsForm.rate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
             const m = getMorningDose(sheetName.value, activeDayType.value);
             settingsForm.morning = m !== null ? m.toFixed(2) : '';
+            settingsForm.notifications = notificationsEnabled.value;
             showSettingsModal.value = true;
           };
 
@@ -3269,6 +3388,10 @@
             const modeObj = { days, capAnchor, rateAnchor, morning };
             cloudSettings.value = { ...cloudSettings.value, [key]: modeObj };
             safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
+
+            notificationsEnabled.value = !!settingsForm.notifications;
+            safeStorageSet('taper_notifications_enabled_v1', notificationsEnabled.value ? 'true' : 'false');
+            checkAndScheduleDoseNotifications();
 
             settingsVersion.value++;
             showSettingsModal.value = false;
@@ -3892,6 +4015,12 @@
               }
             });
 
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible') {
+                checkAndScheduleDoseNotifications();
+              }
+            });
+
             setInterval(() => {
               if (localWriteQueue.value.length > 0) {
                 processWriteQueue();
@@ -3924,7 +4053,7 @@
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
-            showSettingsModal, settingsForm,
+            showSettingsModal, settingsForm, toggleSettingsNotifications,
             showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare,
