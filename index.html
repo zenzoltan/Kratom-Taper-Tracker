@@ -3028,7 +3028,7 @@
             checkAndScheduleDoseNotifications();
 
             undoPrevTableSnapshot = null;
-            undoToastText.value = `Adag mentve: ${amountVal.toFixed(2)} g`;
+            undoToastText.value = `Dose saved: ${amountVal.toFixed(2)} g`;
             showUndoToast.value = true;
             undoTimer.value = 5;
             if (undoCountdownInterval) clearInterval(undoCountdownInterval);
@@ -3102,7 +3102,7 @@
             lastInsertedDoseNumber = null;
 
             for (let k = 1; k <= 8; k++) {
-              const row = tableDoses.value.find(d => d.doseNumber === k);
+              const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
               if (!row) continue;
               const p = planned[k - 1];
               const newTime = p ? p.time : '';
@@ -3128,7 +3128,7 @@
 
             recomputeLocalTableSummary();
 
-            undoToastText.value = `Nap kitöltve (+${addedCount} adag)`;
+            undoToastText.value = `Day set (+${addedCount})`;
             showUndoToast.value = true;
             undoTimer.value = 5;
             if (undoCountdownInterval) clearInterval(undoCountdownInterval);
@@ -3151,8 +3151,8 @@
               undoPrevTableSnapshot = null;
 
               for (let k = 1; k <= 8; k++) {
-                const row = tableDoses.value.find(d => d.doseNumber === k);
-                const prev = snap.find(d => d.doseNumber === k);
+                const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
+                const prev = snap.find(d => Number(d.doseNumber) === k);
                 if (!row || !prev) continue;
 
                 const prevTime = prev.time || '';
@@ -3182,7 +3182,7 @@
             const targetNum = lastInsertedDoseNumber;
             if (!targetNum || !stats.value) return;
 
-            const item = tableDoses.value.find(it => it.doseNumber === targetNum);
+            const item = tableDoses.value.find(it => Number(it.doseNumber) === Number(targetNum));
             if (item) {
               item.amount = '';
               item.time = '';
@@ -3200,7 +3200,6 @@
               });
             }
           };
-
           const stepDeleteTableAmount = (item) => {
             const val = String(item.amount || '').trim();
             if (!val) {
