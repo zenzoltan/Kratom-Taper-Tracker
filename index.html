@@ -1202,18 +1202,20 @@
           </div>
 
           <div class="settings-toggle-row">
-            <label for="settingsMorningDelayInput" style="margin: 0;">Morning delay (h)</label>
+            <label for="settingsMorningDelayInput" style="margin: 0;">Morning delay</label>
             <input
               type="text"
               id="settingsMorningDelayInput"
-              class="modal-num-input"
+              class="modal-num-input time-input"
               style="width: 76px; font-size: 14px; padding: 5px 6px;"
+              placeholder="00:00"
+              maxlength="5"
               inputmode="numeric"
               enterkeyhint="done"
-              placeholder="0.00"
               :value="settingsForm.morningDelay"
-              @input="settingsForm.morningDelay = formatAmountStr($event.target.value)"
-              @keydown.enter.prevent="saveSettingsModal"
+              @input="settingsForm.morningDelay = formatTimeStr($event.target.value)"
+              @blur="settingsForm.morningDelay = normalizeTimeStr(settingsForm.morningDelay)"
+              @keydown.enter.prevent="settingsForm.morningDelay = normalizeTimeStr(settingsForm.morningDelay); saveSettingsModal()"
             >
           </div>
 
@@ -1979,8 +1981,14 @@
 
           const getMorningDelayHours = (profile = sheetName.value, dayType = activeDayType.value) => {
             const mode = getModeSettings(profile, dayType);
-            const val = mode && mode.morningDelay !== undefined && mode.morningDelay !== null ? parseFloat(mode.morningDelay) : 0;
-            return (!isNaN(val) && val > 0) ? val : 0;
+            const raw = mode ? mode.morningDelay : null;
+            if (raw === undefined || raw === null || raw === '') return 0;
+            if (typeof raw === 'string' && raw.indexOf(':') !== -1) {
+              const mins = parseTimeToMinutes(normalizeTimeStr(raw));
+              return (mins !== null && mins > 0) ? (mins / 60) : 0;
+            }
+            const num = parseFloat(String(raw).replace(',', '.'));
+            return (!isNaN(num) && num > 0) ? num : 0;
           };
 
           const getDoseCap = (dateStr, profile = sheetName.value, dayType = activeDayType.value) => {
@@ -3652,8 +3660,23 @@
             settingsForm.rate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
             const m = getMorningDose(sheetName.value, activeDayType.value);
             settingsForm.morning = m !== null ? m.toFixed(2) : '';
-            const md = getMorningDelayHours(sheetName.value, activeDayType.value);
-            settingsForm.morningDelay = md > 0 ? md.toFixed(2) : '';
+
+            const mode = getModeSettings(sheetName.value, activeDayType.value);
+            const rawDelay = mode ? mode.morningDelay : null;
+            if (typeof rawDelay === 'string' && rawDelay.indexOf(':') !== -1) {
+              settingsForm.morningDelay = normalizeTimeStr(rawDelay);
+            } else {
+              const mdH = getMorningDelayHours(sheetName.value, activeDayType.value);
+              if (mdH > 0) {
+                const totalMins = Math.round(mdH * 60);
+                const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+                const mm = String(totalMins % 60).padStart(2, '0');
+                settingsForm.morningDelay = `${hh}:${mm}`;
+              } else {
+                settingsForm.morningDelay = '';
+              }
+            }
+
             settingsForm.notifications = notificationsEnabled.value;
             showSettingsModal.value = true;
           };
@@ -3676,8 +3699,9 @@
             const morningVal = getParsedAmount(settingsForm.morning);
             const morning = morningVal > 0 ? parseFloat(morningVal.toFixed(2)) : null;
 
-            const morningDelayVal = getParsedAmount(settingsForm.morningDelay);
-            const morningDelay = morningDelayVal > 0 ? parseFloat(morningDelayVal.toFixed(2)) : 0;
+            const normDelay = normalizeTimeStr(settingsForm.morningDelay);
+            const delayMins = parseTimeToMinutes(normDelay);
+            const morningDelay = (delayMins !== null && delayMins > 0) ? normDelay : '';
 
             const modeObj = { days, capAnchor, rateAnchor, morning, morningDelay };
             cloudSettings.value = { ...cloudSettings.value, [key]: modeObj };
@@ -4367,7 +4391,7 @@
             expandedCompare, toggleCompare,
             chartStats, chartData, chartTheme, comparisons,
             showUndoToast, undoTimer, undoToastText, executeUndo, setDayPlan,
-            formatAmountStr, cleanDisplay,
+            formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
