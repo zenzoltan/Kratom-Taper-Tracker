@@ -2373,7 +2373,10 @@
             const bufH = currentBufferHours.value;
             const cap = currentCap.value;
 
-            const validDoses = stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            const validDoses = stats.value.allDoses
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+              .slice()
+              .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
             let runningTotal = 0;
 
             const rawDots = [];
@@ -2381,14 +2384,14 @@
               const dM = parseTimeToMinutes(d.time);
               if (dM === null) return;
               const amtNum = getParsedAmount(d.amount);
-              const effH = baseWake ? getEffectiveHours(baseWake, d.time, bufH, 59) : bufH;
+              const effH = baseWake ? getEffectiveHours(baseWake, d.time, bufH, 60) : bufH;
               const doseRecRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, index + 1);
-              let recommended = (index === 0 && currentMorningDose.value !== null) ? currentMorningDose.value : cap;
+              let recommended = cap;
               if (effH !== null && effH > 0) {
-                recommended = Math.min(recommended, (effH * doseRecRate) - runningTotal);
+                recommended = Math.min(cap, (effH * doseRecRate) - runningTotal);
               }
               const maxAllowed = Math.round(recommended * 100) / 100;
-              const isOver = amtNum > maxAllowed + 0.001;
+              const isOver = amtNum > maxAllowed + 0.011;
               const overAmount = isOver ? (amtNum - Math.max(0, maxAllowed)) : 0;
               runningTotal += amtNum;
 
