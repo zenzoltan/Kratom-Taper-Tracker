@@ -2111,25 +2111,11 @@
             if (targetM === null) return null;
 
             const dosesUpToTarget = validDoses.filter(d => d.mins <= targetM);
-            const hasMorningConfig = morning !== null;
-            const morningDelayH = hasMorningConfig ? getMorningDelayHours(sheetName.value, activeDayType.value) : 0;
-
-            let startMin = parseTimeToMinutes(baseWake);
-            if (startMin !== null && hasMorningConfig && morningDelayH > 0 && dosesUpToTarget.length >= 1) {
-              startMin = (startMin + Math.round(morningDelayH * 60)) % 1440;
-            }
-            const startStr = startMin !== null
-              ? `${String(Math.floor(startMin / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`
-              : baseWake;
+            const consumedUpToTarget = dosesUpToTarget.reduce((s, d) => s + d.amount, 0);
 
             const liveSec = (!overrideTimeStr && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const effH = getEffectiveHours(startStr, targetTime, currentBufferHours.value, liveSec);
+            const effH = getEffectiveHours(baseWake, targetTime, currentBufferHours.value, liveSec);
             if (effH === null) return null;
-
-            const dosesForRateUpToTarget = (hasMorningConfig && dosesUpToTarget.length >= 1)
-              ? dosesUpToTarget.slice(1)
-              : dosesUpToTarget;
-            const consumedUpToTarget = dosesForRateUpToTarget.reduce((s, d) => s + d.amount, 0);
 
             const recRate = ignoreFutureDoses
               ? getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, Math.min(8, dosesUpToTarget.length + 1))
@@ -2143,7 +2129,7 @@
                 let runningTotal = consumedUpToTarget;
                 for (const fd of futureDoses) {
                   runningTotal += fd.amount;
-                  const fEffH = getEffectiveHours(startStr, fd.time, currentBufferHours.value, 0);
+                  const fEffH = getEffectiveHours(baseWake, fd.time, currentBufferHours.value, 0);
                   if (fEffH !== null) {
                     const futureHeadroom = (fEffH * recRate) - runningTotal;
                     net = Math.min(net, futureHeadroom);
