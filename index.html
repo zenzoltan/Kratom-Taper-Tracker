@@ -2,13 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <title>KTT</title>
-    <meta name="apple-mobile-web-app-title" content="KTT">
+    <title>Taper</title>
+    <meta name="apple-mobile-web-app-title" content="Taper">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#121212">
-    <link rel="manifest" href="manifest.json?v=6">
+    <link rel="manifest" href="manifest.json?v=7">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
@@ -1730,7 +1730,6 @@
           const selectedTimelineDot = ref(null);
           const timelineScrubPercent = ref(null);
           const timelineScrubTime = ref(null);
-          const timelineScrubIsFuture = ref(false);
           const ghostTimelineDots = ref([]);
           let isScrubbingTimeline = false;
 
@@ -2215,7 +2214,7 @@
               return { visible: false, pastOnly: false, total: '-', weekDiffText: '-', weekDiffColor: '#888', rateText: '-', rateColor: '#888' };
             }
 
-            const activeTargetTime = (timelineScrubIsFuture.value && timelineScrubTime.value) ? timelineScrubTime.value : time.value.trim();
+            const activeTargetTime = timelineScrubTime.value || time.value.trim();
             const targetM = parseTimeToMinutes(activeTargetTime);
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const consumedTotal = validDoses
@@ -2255,7 +2254,7 @@
             }
 
             const bufH = currentBufferHours.value;
-            const liveSec = (!timelineScrubIsFuture.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const liveSec = (!timelineScrubTime.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
             const effH = baseWake ? getEffectiveHours(baseWake, activeTargetTime, bufH, liveSec) : bufH;
             const recRate = currentRecRate.value;
 
@@ -2437,13 +2436,13 @@
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
 
-            if (!isPastDate.value && scrubMin > nowM) {
-              timelineScrubIsFuture.value = true;
-              if (stats.value && stats.value.found) {
+            if (!isPastDate.value && stats.value && stats.value.found) {
+              const baseWake = getBaseWakeTime(stats.value);
+              const wakeM = parseTimeToMinutes(baseWake);
+
+              if (scrubMin > nowM) {
                 const cap = currentCap.value;
                 const recRate = currentRecRate.value;
-                const baseWake = getBaseWakeTime(stats.value);
-                const wakeM = parseTimeToMinutes(baseWake);
                 const rawNet = getCurrentRawNetNeeded(stats.value, scrubStr);
 
                 if (rawNet !== null && cap > 0 && recRate > 0 && wakeM !== null) {
@@ -2496,14 +2495,13 @@
                   ghostTimelineDots.value = [];
                   applyDoseRecommendation(stats.value, scrubStr, true);
                 }
-              }
-            } else {
-              timelineScrubIsFuture.value = false;
-              if (ghostTimelineDots.value.length > 0) {
+              } else {
                 ghostTimelineDots.value = [];
-              }
-              if (stats.value && stats.value.found && !isUserModified.value) {
-                applyDoseRecommendation(stats.value);
+                if (wakeM !== null && scrubMin < wakeM) {
+                  amount.value = '0.00';
+                } else {
+                  applyDoseRecommendation(stats.value, scrubStr, true);
+                }
               }
             }
 
@@ -2535,7 +2533,6 @@
             if (!isScrubbingTimeline) return;
             isScrubbingTimeline = false;
             timelineScrubPercent.value = null;
-            timelineScrubIsFuture.value = false;
             if (timelineScrubTime.value !== null || ghostTimelineDots.value.length > 0) {
               timelineScrubTime.value = null;
               ghostTimelineDots.value = [];
@@ -2728,7 +2725,6 @@
             isUserModified.value = false;
             isManualTimeSet.value = false;
             timelineScrubTime.value = null;
-            timelineScrubIsFuture.value = false;
             ghostTimelineDots.value = [];
             amount.value = isPastDate.value ? '0.00' : '';
             loadStats();
@@ -2742,7 +2738,6 @@
             isUserModified.value = false;
             isManualTimeSet.value = false;
             timelineScrubTime.value = null;
-            timelineScrubIsFuture.value = false;
             ghostTimelineDots.value = [];
             amount.value = isPastDate.value ? '0.00' : '';
             loadStats();
@@ -3830,7 +3825,7 @@
                 if (time.value !== nowTime) {
                   time.value = nowTime;
                 }
-                if (!isUserModified.value && !timelineScrubIsFuture.value && stats.value) applyDoseRecommendation(stats.value);
+                if (!isUserModified.value && !timelineScrubTime.value && stats.value) applyDoseRecommendation(stats.value);
               }
             }, 1000);
             setInterval(() => { nowTick.value = Date.now(); }, 5000);
