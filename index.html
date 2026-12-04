@@ -2110,14 +2110,12 @@
             return baseRate;
           };
 
-          const currentCap = computed(() => getDoseCap(doseDate.value, sheetName.value, activeDayType.value));
-          const currentMorningDose = computed(() => getMorningDose(sheetName.value, activeDayType.value, doseDate.value));
-          const currentRecRate = computed(() => {
+          const currentCap = computed(() => {
             const validCount = (stats.value && Array.isArray(stats.value.allDoses))
               ? stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time).length
               : 0;
             const nextDoseNum = Math.min(8, validCount + 1);
-            return getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, nextDoseNum);
+            return getDoseCap(doseDate.value, sheetName.value, activeDayType.value, nextDoseNum);
           });
           const currentBufferHours = computed(() => getBufferHoursForDay(sheetName.value, activeDayType.value));
           const isAmountNegative = computed(() => !isPastDate.value && String(amount.value || '').trim().startsWith('-'));
