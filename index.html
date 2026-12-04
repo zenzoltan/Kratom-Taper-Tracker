@@ -4402,15 +4402,15 @@
           }));
 
           const chartTheme = computed(() => {
-            const dailyObj = activeStatsMetric.value === 'rate'
-              ? comparisons.value.daily.rate
-              : comparisons.value.daily.dose;
-            const diff = dailyObj ? dailyObj.raw : null;
+            const weekObj = activeStatsMetric.value === 'rate'
+              ? comparisons.value.week.rate
+              : comparisons.value.week.dose;
+            const diff = weekObj ? weekObj.raw : null;
 
             if (diff !== null && diff > 0.005) {
               return { color: '#ef5350', grad: 'url(#gradRed)' };
             }
-            if (diff !== null && diff < -0.005) {
+            if (diff !== null) {
               return { color: '#81c784', grad: 'url(#gradGreen)' };
             }
             return { color: '#aaaaaa', grad: 'url(#gradFlat)' };
