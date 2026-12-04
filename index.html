@@ -1235,6 +1235,7 @@
           </div>
 
           <div class="stats-summary-bar">
+            <div v-if="activeStatsMetric === 'total'" class="stats-summary-item"><span>Total</span><strong>{{ chartStats.total }}</strong></div>
             <div class="stats-summary-item"><span>Avg</span><strong>{{ chartStats.avg }}</strong></div>
             <div class="stats-summary-item"><span>Min</span><strong>{{ chartStats.min }}</strong></div>
             <div class="stats-summary-item"><span>Max</span><strong>{{ chartStats.max }}</strong></div>
@@ -3981,12 +3982,14 @@
 
           const chartStats = computed(() => {
             const validDays = chartRangeDays.value.filter(d => d.hasData);
-            if (!validDays.length) return { avg: '-', min: '-', max: '-' };
+            if (!validDays.length) return { total: '-', avg: '-', min: '-', max: '-' };
             const isRate = activeStatsMetric.value === 'rate';
             const unit = isRate ? 'g/h' : 'g';
             const vals = validDays.map(d => d.val);
-            const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+            const sum = vals.reduce((a, b) => a + b, 0);
+            const avg = sum / vals.length;
             return {
+              total: isRate ? '-' : `${sum.toFixed(2)} g`,
               avg: `${avg.toFixed(2)} ${unit}`,
               min: `${Math.min(...vals).toFixed(2)} ${unit}`,
               max: `${Math.max(...vals).toFixed(2)} ${unit}`
