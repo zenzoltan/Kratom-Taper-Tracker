@@ -2669,6 +2669,7 @@
           });
 
           const timelineDots = computed(() => {
+            nowTick.value;
             if (!stats.value || !stats.value.found || !Array.isArray(stats.value.allDoses)) return [];
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
@@ -4262,6 +4263,7 @@
 
             document.addEventListener('visibilitychange', () => {
               if (document.visibilityState === 'visible') {
+                nowTick.value = Date.now();
                 checkAndScheduleDoseNotifications();
               }
             });
