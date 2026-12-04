@@ -2040,7 +2040,7 @@
             return (!isNaN(num) && num > 0) ? num : 0;
           };
 
-          const getDoseCap = (dateStr, profile = sheetName.value, dayType = activeDayType.value) => {
+          const getDoseCap = (dateStr, profile = sheetName.value, dayType = activeDayType.value, doseNumber = null) => {
             const stepDays = getStepDays(profile, dayType);
             let baseDate = new Date(2026, 10, 10);
             let baseCap = 3.67;
@@ -2058,8 +2058,19 @@
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
               const diffDays = Math.floor((cur.getTime() - baseDate.getTime()) / 86400000);
-              const steps = Math.floor(diffDays / stepDays);
-              return Math.max(0.1, parseFloat((baseCap - steps * 0.01).toFixed(2)));
+              const fullSteps = Math.floor(diffDays / stepDays);
+              let cap = Math.max(0.1, parseFloat((baseCap - fullSteps * 0.01).toFixed(2)));
+
+              if (doseNumber !== null && stepDays > 1) {
+                const dayInCycle = ((diffDays % stepDays) + stepDays) % stepDays;
+                if (dayInCycle > 0) {
+                  const loweredCount = Math.min(7, Math.max(1, Math.round((dayInCycle * 8) / stepDays)));
+                  if (STEP_DOSE_ORDER.slice(0, loweredCount).includes(Number(doseNumber))) {
+                    cap = Math.max(0.1, parseFloat((cap - 0.01).toFixed(2)));
+                  }
+                }
+              }
+              return cap;
             }
             return baseCap;
           };
