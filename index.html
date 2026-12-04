@@ -2486,8 +2486,8 @@
               return {
                 visible: true,
                 pastOnly: true,
-                total: '',
-                weekDiffText: '',
+                total: '-',
+                weekDiffText: '-',
                 weekDiffColor: '#aaa',
                 rateText: `${currentRecRate.value.toFixed(2)} g/h`,
                 rateColor: '#a5d6a7'
@@ -2499,8 +2499,8 @@
             const isNeg = raw.trim().startsWith('-');
             const ghostTotal = ghostTimelineDots.value.reduce((s, d) => s + d.amtNum, 0);
 
-            if ((amtVal <= 0 && !isNeg && ghostTotal <= 0) || !stats.value) {
-              return { visible: false, pastOnly: false, total: '-', weekDiffText: '-', weekDiffColor: '#888', rateText: '-', rateColor: '#888' };
+            if (!stats.value || !stats.value.found) {
+              return { visible: true, pastOnly: false, total: '-', weekDiffText: '-', weekDiffColor: '#888', rateText: '-', rateColor: '#888' };
             }
 
             const activeTargetTime = timelineScrubTime.value || time.value.trim();
