@@ -2117,6 +2117,14 @@
             const nextDoseNum = Math.min(8, validCount + 1);
             return getDoseCap(doseDate.value, sheetName.value, activeDayType.value, nextDoseNum);
           });
+          const currentMorningDose = computed(() => getMorningDose(sheetName.value, activeDayType.value, doseDate.value));
+          const currentRecRate = computed(() => {
+            const validCount = (stats.value && Array.isArray(stats.value.allDoses))
+              ? stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time).length
+              : 0;
+            const nextDoseNum = Math.min(8, validCount + 1);
+            return getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, nextDoseNum);
+          });
           const currentBufferHours = computed(() => getBufferHoursForDay(sheetName.value, activeDayType.value));
           const isAmountNegative = computed(() => !isPastDate.value && String(amount.value || '').trim().startsWith('-'));
 
@@ -3679,11 +3687,13 @@
 
           const getSnapshotAtAwakeMinutes = (dayStats, maxAwakeMin, dateStr = '') => {
             if (!dayStats || !Array.isArray(dayStats.allDoses)) return null;
+            const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            if (valid.length === 0) return null;
+
             const baseWake = getBaseWakeForStats(dayStats);
             const wakeM = parseTimeToMinutes(baseWake);
             if (wakeM === null) return null;
 
-            const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             let total = 0;
             for (const d of valid) {
               const dM = parseTimeToMinutes(d.time);
@@ -3697,12 +3707,8 @@
               }
             }
 
-            const effectiveDayType = sheetName.value === 'Zoli'
-              ? resolveZoliDayType(dateStr || dayStats.dateStr || '', dayStats.dayType)
-              : dayStats.dayType;
-            const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
-            const effH = (maxAwakeMin / 60) + bufH;
-            const rate = (effH > 0) ? (total / effH) : null;
+            const awakeH = maxAwakeMin / 60;
+            const rate = (awakeH > 0) ? (total / awakeH) : null;
             return { total, rate };
           };
 
@@ -3715,11 +3721,7 @@
             const baseTime = (dayStats.wakeTime && parseTimeToMinutes(dayStats.wakeTime) !== null)
               ? dayStats.wakeTime
               : valid[0].time;
-            const effectiveDayType = sheetName.value === 'Zoli'
-              ? resolveZoliDayType(dateStr || dayStats.dateStr || '', dayStats.dayType)
-              : dayStats.dayType;
-            const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
-            const effH = getEffectiveHours(baseTime, valid[n - 1].time, bufH);
+            const effH = getEffectiveHours(baseTime, valid[n - 1].time, 0);
             const rate = (effH && effH > 0) ? (total / effH) : parseRateNumber(valid[n - 1].rate);
             return { total, rate };
           };
@@ -4202,10 +4204,12 @@
               const dStr = getDateStrOffset(offset);
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
               if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
+              const validCount = cached.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time).length;
+              if (validCount < 4) continue;
               const snap = getSnapshotAtAwakeMinutes(cached, awakeMinNow, dStr);
-              if (!snap) continue;
+              if (!snap || snap.total <= 0) continue;
               totals.push(snap.total);
-              if (snap.rate !== null && !isNaN(snap.rate)) rates.push(snap.rate);
+              if (snap.rate !== null && !isNaN(snap.rate) && snap.rate > 0) rates.push(snap.rate);
             }
 
             let doseDiff = null;
