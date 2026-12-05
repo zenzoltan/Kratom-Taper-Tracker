@@ -1444,9 +1444,9 @@
           </div>
 
           <div class="stats-period-nav">
-            <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)">&lt;</button>
+            <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)"><</button>
             <span class="stats-period-label">{{ statsPeriodLabel }}</span>
-            <button type="button" class="stats-period-btn" :disabled="statsPeriodOffset === 0" @click="shiftStatsPeriod(1)">&gt;</button>
+            <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(1)">></button>
           </div>
 
           <div
@@ -1531,6 +1531,15 @@
                 :cy="selectedChartPoint.y"
                 r="4.5"
                 :fill="chartTheme.color"
+                stroke="#fff"
+                stroke-width="1.5"
+              />
+              <circle
+                v-else-if="selectedChartPoint && selectedChartPoint.targetY !== null"
+                :cx="selectedChartPoint.x"
+                :cy="selectedChartPoint.targetY"
+                r="4"
+                fill="#64b5f6"
                 stroke="#fff"
                 stroke-width="1.5"
               />
@@ -2127,7 +2136,7 @@
           const shiftStatsPeriod = (dir) => {
             if (dir < 0) {
               statsPeriodOffset.value++;
-            } else if (statsPeriodOffset.value > 0) {
+            } else {
               statsPeriodOffset.value--;
             }
             selectedChartIdx.value = null;
@@ -4593,13 +4602,13 @@
           const chartData = computed(() => {
             const days = chartRangeDays.value;
             const validDays = days.filter(d => d.hasData);
-            if (!validDays.length) {
+            const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0);
+            if (!validDays.length && !targetVals.length) {
               return { hasAnyData: false, coords: [], dots: [], polyPoints: '', targetPoints: '', areaPoints: '' };
             }
 
             const isRate = activeStatsMetric.value === 'rate';
             const vals = validDays.map(d => d.val);
-            const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0);
             const allY = [...vals, ...targetVals];
             const minVal = Math.min(...allY);
             const maxVal = Math.max(...allY);
@@ -4667,9 +4676,10 @@
             return {
               x: pt.x,
               y: pt.y,
+              targetY: pt.targetY,
               date: pt.date,
               hasData: pt.hasData,
-              label: pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : '-'
+              label: pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : (pt.targetVal > 0 ? `${pt.targetVal.toFixed(2)} ${unit}` : '-')
             };
           });
 
