@@ -503,17 +503,25 @@
       }
       .stats-grid {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 8px;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
       }
       .stat-tile {
         background: #181818;
         border-radius: 12px;
-        padding: clamp(8px, 1.4dvh, 12px) 12px;
+        padding: clamp(8px, 1.4dvh, 12px) 9px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         min-height: clamp(48px, 7.2dvh, 62px);
+        min-width: 0;
+      }
+      .stat-tile.clickable {
+        cursor: pointer;
+        user-select: none;
+      }
+      .stat-tile.clickable:active {
+        background: #202020;
       }
       .stat-tile-label {
         color: #666;
@@ -524,14 +532,18 @@
         margin-bottom: 2px;
       }
       .stat-tile-value {
-        font-size: clamp(14px, 2.2dvh, 18px);
+        font-size: clamp(12.5px, 3.5vw, 15.5px);
         font-weight: 600;
         color: #fff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .stat-tile-sub {
-        font-size: 9.45px;
+        font-size: clamp(8.2px, 2.3vw, 9.4px);
         color: #787878;
         margin-top: 1px;
+        min-height: 1.35em;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -925,30 +937,6 @@
         font-size: 12px;
         text-align: center;
       }
-      .stats-insights-row {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 5px;
-        background: #121212;
-        border-radius: 8px;
-        padding: 7px 10px;
-        margin-bottom: 10px;
-        font-size: 11px;
-        cursor: pointer;
-        user-select: none;
-      }
-      .stats-insight-item {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        color: #888;
-        white-space: nowrap;
-      }
-      .stats-insight-item strong {
-        color: #ccc;
-        font-weight: 600;
-      }
       .stats-compare-box {
         background: #121212;
         border-radius: 10px;
@@ -1257,7 +1245,12 @@
         <div class="stat-tile">
           <span class="stat-tile-label">Elapsed</span>
           <span class="stat-tile-value">{{ liveElapsed }}</span>
-          <span class="stat-tile-sub">Awake: {{ liveAwake }}<template v-if="elapsedCountdown"> · <span :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></template></span>
+          <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
+        </div>
+        <div class="stat-tile clickable" @click="showTileRangeModal = true">
+          <span class="stat-tile-label">Awake</span>
+          <span class="stat-tile-value">{{ liveAwake }}</span>
+          <span class="stat-tile-sub">{{ avgAwakeText }}</span>
         </div>
         <div class="stat-tile">
           <span class="stat-tile-label">Today</span>
@@ -1268,6 +1261,11 @@
           <span class="stat-tile-label">Average</span>
           <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.avgDose : '0.00 g') }}</span>
           <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
+        </div>
+        <div class="stat-tile clickable" @click="showTileRangeModal = true">
+          <span class="stat-tile-label">On target</span>
+          <span class="stat-tile-value" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span>
+          <span class="stat-tile-sub">Over: {{ overLimitAnalysis.text }}</span>
         </div>
       </div>
 
@@ -1495,6 +1493,21 @@
         </div>
       </div>
 
+      <!-- Tile Range Modal -->
+      <div v-if="showTileRangeModal" class="modal-overlay" @click.self="showTileRangeModal = false">
+        <div class="modal-box" style="max-width: 280px;">
+          <div class="modal-header">
+            <span class="modal-title">Range</span>
+            <button type="button" class="modal-close" @click="showTileRangeModal = false">×</button>
+          </div>
+          <div class="range-tabs" style="margin-bottom: 0;">
+            <button type="button" class="range-tab" :class="{ active: tileRange === 7 }" @click="setTileRange(7)">7d</button>
+            <button type="button" class="range-tab" :class="{ active: tileRange === 30 }" @click="setTileRange(30)">30d</button>
+            <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90)">90d</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Statistics Modal -->
       <div v-if="showStatsModal" class="modal-overlay" @click.self="showStatsModal = false">
         <div class="modal-box modal-box-wide">
@@ -1646,17 +1659,6 @@
                 stroke-width="1.5"
               />
             </svg>
-          </div>
-
-          <div class="stats-insights-row" @click="showOverInsight = !showOverInsight">
-            <div class="stats-insight-item">
-              <span>On-target:</span>
-              <strong :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</strong>
-            </div>
-            <div v-if="showOverInsight" class="stats-insight-item">
-              <span>Over:</span>
-              <strong :style="{ color: overLimitAnalysis.color }">{{ overLimitAnalysis.text }}</strong>
-            </div>
           </div>
 
           <div class="stats-compare-box">
@@ -2260,7 +2262,8 @@
           const expandedCompare = ref(null);
           const expandedCompareCost = ref(null);
           const showSummaryCost = ref(false);
-          const showOverInsight = ref(false);
+          const tileRange = ref(7);
+          const showTileRangeModal = ref(false);
 
           const toggleChartLine = (key) => {
             const keys = ['actual', 'target', 'ma7'];
@@ -3644,11 +3647,15 @@
             }
           };
 
-          const preloadLast30DaysCache = () => {
+          const preloadDaysCache = (maxDays = 30) => {
             const activeProfile = sheetName.value;
+            const knownDates = fullHistoryPoints.value.length > 0
+              ? new Set(fullHistoryPoints.value.map(p => p.date))
+              : null;
             const missingDates = [];
-            for (let offset = 1; offset <= 30; offset++) {
+            for (let offset = 1; offset <= maxDays; offset++) {
               const dStr = getDateStrOffset(offset);
+              if (offset > 30 && knownDates && !knownDates.has(dStr)) continue;
               const cached = safeStorageGet(`taper_fast_cache_v24_${activeProfile}_${dStr}`, true);
               if (!(cached && cached.found && Array.isArray(cached.allDoses))) {
                 missingDates.push(dStr);
@@ -3670,6 +3677,45 @@
             };
             runNext();
             runNext();
+          };
+
+          const setTileRange = (days) => {
+            tileRange.value = days;
+            showTileRangeModal.value = false;
+            if (days > 30) {
+              preloadDaysCache(days);
+            }
+          };
+
+          const loadHistoryInBackground = () => {
+            const activeProfile = sheetName.value;
+            const todayStr = getTodayDateStr();
+            fullHistoryPoints.value = getLocalCachedHistory();
+            callApi({ action: 'getHistory', sheetName: activeProfile, days: 365 }, (res) => {
+              if (sheetName.value !== activeProfile) return;
+              if (res && res.success && Array.isArray(res.history)) {
+                const filtered = res.history
+                  .filter(item => {
+                    if (!item.date || item.date > todayStr) return false;
+                    const tot = parseFloat(item.total);
+                    return !isNaN(tot) && tot > 0;
+                  })
+                  .map(item => ({
+                    date: item.date,
+                    total: parseFloat(item.total),
+                    rate: parseRateNumber(item.rate),
+                    count: parseInt(item.count, 10) || 0,
+                    dayType: item.dayType || ''
+                  }))
+                  .sort((a, b) => a.date.localeCompare(b.date));
+                if (filtered.length > 0) {
+                  fullHistoryPoints.value = filtered;
+                  if (tileRange.value > 30) {
+                    preloadDaysCache(tileRange.value);
+                  }
+                }
+              }
+            }, null, 1, true);
           };
 
           const applyDoseRecommendation = (data, overrideTimeStr = null, force = false) => {
@@ -3792,7 +3838,8 @@
             ghostTimelineDots.value = [];
             amount.value = isPastDate.value ? '0.00' : '';
             loadStats();
-            preloadLast30DaysCache();
+            loadHistoryInBackground();
+            preloadDaysCache(Math.max(30, tileRange.value));
           };
 
           const setDayType = (type) => {
@@ -4602,7 +4649,6 @@
             expandedCompare.value = null;
             expandedCompareCost.value = null;
             showSummaryCost.value = false;
-            showOverInsight.value = false;
             fullHistoryPoints.value = getLocalCachedHistory();
             historyLoading.value = true;
             dailyCompareLoading.value = true;
@@ -4675,7 +4721,8 @@
             const tSnap = tCount > 0 ? getFullDaySnapshot(tStats, todayStr) : null;
 
             const map = new Map();
-            for (const p of fullHistoryPoints.value) {
+            const combinedPoints = [...getLocalCachedHistory(), ...fullHistoryPoints.value];
+            for (const p of combinedPoints) {
               let totalVal = p.total;
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${p.date}`, true);
               if (cached && cached.found) {
@@ -4738,11 +4785,8 @@
             return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
           });
 
-          const buildPeriodDays = (periodOffset) => {
+          const buildDaysWindow = (totalDays, periodOffset = 0, isRate = false, filterDt = 'all') => {
             settingsVersion.value;
-            const totalDays = activeStatsRange.value;
-            const isRate = activeStatsMetric.value === 'rate';
-            const filterDt = activeStatsDayType.value;
             const byDate = new Map();
             for (const p of normalizedHistoryPoints.value) {
               byDate.set(p.date, p);
@@ -4777,7 +4821,15 @@
             return days;
           };
 
+          const buildPeriodDays = (periodOffset) => buildDaysWindow(
+            activeStatsRange.value,
+            periodOffset,
+            activeStatsMetric.value === 'rate',
+            activeStatsDayType.value
+          );
+
           const chartRangeDays = computed(() => buildPeriodDays(statsPeriodOffset.value));
+          const mainRangeDays = computed(() => buildDaysWindow(tileRange.value, 0, false, 'all'));
 
           const statsPeriodLabel = computed(() => {
             const days = chartRangeDays.value;
@@ -4835,28 +4887,87 @@
             };
           });
 
+          const avgAwakeText = computed(() => {
+            historyCacheVersion.value;
+            const windowDays = tileRange.value;
+            const todayStr = getTodayDateStr();
+            const tStats = (doseDate.value === todayStr && stats.value && stats.value.found)
+              ? stats.value
+              : safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${todayStr}`, true);
+            const todayValidCount = (tStats && Array.isArray(tStats.allDoses))
+              ? tStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null).length
+              : 0;
+            const startOffset = todayValidCount >= 8 ? 0 : 1;
+            const endOffset = startOffset + windowDays - 1;
+
+            const strictMins = [];
+            const fallbackMins = [];
+
+            for (let offset = startOffset; offset <= endOffset; offset++) {
+              const dStr = getDateStrOffset(offset);
+              const cached = (dStr === doseDate.value && stats.value && stats.value.found)
+                ? stats.value
+                : safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
+              if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
+
+              const valid = cached.allDoses
+                .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null);
+              if (valid.length < 4) continue;
+
+              const baseWake = getBaseWakeForStats(cached);
+              const wakeM = parseTimeToMinutes(baseWake);
+              if (wakeM === null) continue;
+
+              let maxDiff = -1;
+              for (const d of valid) {
+                const dM = parseTimeToMinutes(d.time);
+                if (dM === null) continue;
+                let diff = dM - wakeM;
+                if (diff < 0) {
+                  diff = Math.abs(diff) <= 3 ? 0 : diff + 1440;
+                }
+                if (diff > maxDiff) maxDiff = diff;
+              }
+              if (maxDiff < 0) continue;
+
+              const awakeDurationMin = maxDiff + 20;
+              fallbackMins.push(awakeDurationMin);
+              if (valid.length >= 6) {
+                strictMins.push(awakeDurationMin);
+              }
+            }
+
+            const list = strictMins.length > 0 ? strictMins : fallbackMins;
+            if (!list.length) return 'Avg: -';
+
+            const avgMin = Math.round(list.reduce((a, b) => a + b, 0) / list.length);
+            const hh = String(Math.floor(avgMin / 60)).padStart(2, '0');
+            const mm = String(avgMin % 60).padStart(2, '0');
+            return `Avg: ${hh}:${mm}`;
+          });
+
           const onTargetSummary = computed(() => {
-            const validDays = chartRangeDays.value.filter(d => d.hasData && d.targetVal > 0);
+            const validDays = mainRangeDays.value.filter(d => d.hasData && d.targetVal > 0);
             if (!validDays.length) return { text: '-', color: '#666' };
-            const tol = activeStatsMetric.value === 'rate' ? 0.015 : 0.15;
+            const tol = 0.15;
             const onCount = validDays.filter(d => d.val <= d.targetVal + tol).length;
             const pct = Math.round((onCount / validDays.length) * 100);
-            const color = pct >= 70 ? '#81c784' : (pct >= 40 ? '#ccc' : '#ef5350');
+            const color = pct >= 70 ? '#81c784' : (pct >= 40 ? '#fff' : '#ef5350');
             return { text: `${onCount}/${validDays.length}d - ${pct}%`, color };
           });
 
           const overLimitAnalysis = computed(() => {
             historyCacheVersion.value;
             settingsVersion.value;
-            const validDays = chartRangeDays.value.filter(d => d.hasData);
-            if (!validDays.length) return { text: '-', color: '#666' };
+            const validDays = mainRangeDays.value.filter(d => d.hasData);
+            if (!validDays.length) return { text: '-' };
 
             let totalOver = 0;
-            const byDoseNum = {};
-            const byTimeOfDay = { Morning: 0, Afternoon: 0, Evening: 0 };
 
             for (const day of validDays) {
-              const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${day.date}`, true);
+              const cached = (day.date === doseDate.value && stats.value && stats.value.found)
+                ? stats.value
+                : safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${day.date}`, true);
               if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
               const baseWake = getBaseWakeForStats(cached);
               if (!baseWake) continue;
@@ -4881,22 +4992,12 @@
                 const maxAllowed = Math.round(rec * 100) / 100;
                 if (amtNum > maxAllowed + 0.011) {
                   totalOver++;
-                  const doseNum = idx + 1;
-                  byDoseNum[doseNum] = (byDoseNum[doseNum] || 0) + 1;
-                  const mins = parseTimeToMinutes(d.time);
-                  if (mins < 720) byTimeOfDay.Morning++;
-                  else if (mins < 1080) byTimeOfDay.Afternoon++;
-                  else byTimeOfDay.Evening++;
                 }
                 runningTotal += amtNum;
               });
             }
 
-            if (totalOver === 0) return { text: '0 - Clean', color: '#81c784' };
-
-            const topDose = Object.keys(byDoseNum).sort((a, b) => byDoseNum[b] - byDoseNum[a])[0];
-            const topPeriod = Object.keys(byTimeOfDay).sort((a, b) => byTimeOfDay[b] - byTimeOfDay[a])[0];
-            return { text: `${totalOver} #${topDose} - ${topPeriod}`, color: '#ef5350' };
+            return { text: String(totalOver) };
           });
 
           const chartStats = computed(() => {
@@ -5272,7 +5373,8 @@
 
             loadCloudSettings();
             loadStats();
-            preloadLast30DaysCache();
+            loadHistoryInBackground();
+            preloadDaysCache(Math.max(30, tileRange.value));
 
             window.addEventListener('online', () => {
               if (localWriteQueue.value.length > 0) {
@@ -5320,9 +5422,9 @@
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, onTargetSummary, overLimitAnalysis, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
-            expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost, showOverInsight,
+            expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons,
             showUndoToast, undoTimer, undoToastText, executeUndo,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
