@@ -860,6 +860,39 @@
         font-weight: 600;
         color: #81c784;
       }
+      .chart-legend-row {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .chart-legend-btn {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        padding: 5px 6px;
+        background: #121212;
+        color: #666;
+        border: 1px solid #1e1e1e;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        opacity: 0.45;
+        transition: opacity 0.15s, color 0.15s, border-color 0.15s;
+      }
+      .chart-legend-btn.active {
+        opacity: 1;
+        color: #ddd;
+        border-color: #2e2e2e;
+      }
+      .chart-legend-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
       .chart-container {
         position: relative;
         width: 100%;
@@ -1475,8 +1508,6 @@
           <div class="range-tabs">
             <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'total' }" @click="setStatsMetric('total')">Gram</button>
             <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'rate' }" @click="setStatsMetric('rate')">Rate</button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'interval' }" @click="setStatsMetric('interval')">Interval</button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'delay' }" @click="setStatsMetric('delay')">Delay</button>
           </div>
 
           <div class="range-tabs">
@@ -1525,6 +1556,18 @@
             </div>
           </div>
 
+          <div class="chart-legend-row">
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
+              <span class="chart-legend-dot" :style="{ background: chartTheme.color }"></span>Actual
+            </button>
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
+              <span class="chart-legend-dot" style="background: #64b5f6;"></span>Target
+            </button>
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.ma7 }" @click="toggleChartLine('ma7')">
+              <span class="chart-legend-dot" style="background: #ffb74d;"></span>MA7
+            </button>
+          </div>
+
           <div class="chart-container">
             <div v-if="selectedChartPoint" class="chart-tooltip">
               <span>{{ selectedChartPoint.date }}</span>{{ selectedChartPoint.label }}
@@ -1567,11 +1610,13 @@
               <text v-if="chartData.midDate" x="193" y="168" fill="#666" font-size="9" text-anchor="middle">{{ chartData.midDate }}</text>
               <text x="348" y="168" fill="#666" font-size="9" text-anchor="end">{{ chartData.lastDate }}</text>
 
-              <polygon v-if="chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
-              <polyline v-if="chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#64b5f6" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4,3" />
-              <polyline v-if="chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" :stroke-opacity="chartData.ma7Points ? 0.55 : 1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-              <polyline v-if="chartData.ma7Points" :points="chartData.ma7Points" fill="none" stroke="#ffb74d" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
-              <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="chartTheme.color" />
+              <polygon v-if="chartLines.actual && chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
+              <polyline v-if="chartLines.target && chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#64b5f6" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4,3" />
+              <polyline v-if="chartLines.actual && chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" :stroke-opacity="(chartLines.ma7 && chartData.ma7Points) ? 0.55 : 1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+              <polyline v-if="chartLines.ma7 && chartData.ma7Points" :points="chartData.ma7Points" fill="none" stroke="#ffb74d" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
+              <template v-if="chartLines.actual">
+                <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="chartTheme.color" />
+              </template>
 
               <line
                 v-if="selectedChartPoint"
@@ -1584,7 +1629,7 @@
                 stroke-dasharray="2,2"
               />
               <circle
-                v-if="selectedChartPoint && selectedChartPoint.hasData"
+                v-if="chartLines.actual && selectedChartPoint && selectedChartPoint.hasData"
                 :cx="selectedChartPoint.x"
                 :cy="selectedChartPoint.y"
                 r="4.5"
@@ -1593,7 +1638,7 @@
                 stroke-width="1.5"
               />
               <circle
-                v-else-if="selectedChartPoint && selectedChartPoint.targetY !== null"
+                v-else-if="chartLines.target && selectedChartPoint && selectedChartPoint.targetY !== null"
                 :cx="selectedChartPoint.x"
                 :cy="selectedChartPoint.targetY"
                 r="4"
@@ -1615,7 +1660,7 @@
             </div>
           </div>
 
-          <div v-if="activeStatsMetric === 'total' || activeStatsMetric === 'rate'" class="stats-compare-box">
+          <div class="stats-compare-box">
             <div class="compare-item">
               <div class="compare-row" @click="toggleCompare('daily')">
                 <span class="compare-label">{{ comparisons.daily.label }}</span>
@@ -1962,39 +2007,6 @@
         return { avgDose, avgInterval: `${h}:${m}` };
       }
 
-      function computeTimingMetrics(dayStats) {
-        if (!dayStats || !Array.isArray(dayStats.allDoses)) return { avgIntervalMin: null, firstDelayMin: null };
-        const valid = dayStats.allDoses
-          .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
-          .slice()
-          .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
-        if (!valid.length) return { avgIntervalMin: null, firstDelayMin: null };
-
-        let avgIntervalMin = null;
-        if (valid.length >= 2) {
-          let totalDiff = 0;
-          let count = 0;
-          for (let i = 1; i < valid.length; i++) {
-            let diff = parseTimeToMinutes(valid[i].time) - parseTimeToMinutes(valid[i - 1].time);
-            if (diff < 0) diff += 1440;
-            totalDiff += diff;
-            count++;
-          }
-          if (count > 0) avgIntervalMin = totalDiff / count;
-        }
-
-        let firstDelayMin = null;
-        const wakeM = parseTimeToMinutes(String(dayStats.wakeTime || '').trim());
-        const firstM = parseTimeToMinutes(valid[0].time);
-        if (wakeM !== null && firstM !== null) {
-          let d = firstM - wakeM;
-          if (d < 0) d = Math.abs(d) <= 3 ? 0 : d + 1440;
-          if (d >= 0 && d <= 720) firstDelayMin = d;
-        }
-
-        return { avgIntervalMin, firstDelayMin };
-      }
-
       function callApi(params, onSuccess, onError, attempt = 1, silent = false) {
         const maxAttempts = 2;
         const controller = new AbortController();
@@ -2235,6 +2247,11 @@
           const activeStatsRange = ref(7);
           const activeStatsDayType = ref('all');
           const statsPeriodOffset = ref(0);
+          const chartLines = reactive({
+            actual: true,
+            target: true,
+            ma7: true
+          });
           const fullHistoryPoints = ref([]);
           const historyLoading = ref(false);
           const todayDayStats = ref(null);
@@ -2244,6 +2261,18 @@
           const expandedCompare = ref(null);
           const expandedCompareCost = ref(null);
           const showSummaryCost = ref(false);
+
+          const toggleChartLine = (key) => {
+            const keys = ['actual', 'target', 'ma7'];
+            const activeCount = keys.filter(k => chartLines[k]).length;
+            if (chartLines[key] && activeCount === 1) {
+              chartLines[key] = false;
+              const fallback = keys.find(k => k !== key);
+              chartLines[fallback] = true;
+            } else {
+              chartLines[key] = !chartLines[key];
+            }
+          };
 
           const shiftStatsPeriod = (dir) => {
             if (dir < 0) {
@@ -4648,13 +4677,11 @@
             for (const p of fullHistoryPoints.value) {
               let totalVal = p.total;
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${p.date}`, true);
-              let timing = { avgIntervalMin: null, firstDelayMin: null };
               if (cached && cached.found) {
                 const snap = getFullDaySnapshot(cached, p.date);
                 if (snap && snap.total > 0) {
                   totalVal = snap.total;
                 }
-                timing = computeTimingMetrics(cached);
               }
 
               const dayTypeRaw = (cached && cached.dayType) ? cached.dayType : p.dayType;
@@ -4667,8 +4694,6 @@
                 ...p,
                 total: totalVal,
                 rate: avgDayRate,
-                avgIntervalMin: timing.avgIntervalMin,
-                firstDelayMin: timing.firstDelayMin,
                 dayType: effectiveDayType
               });
             }
@@ -4677,7 +4702,6 @@
               const existing = map.get(todayStr) || { date: todayStr, count: tCount };
               const effectiveDayType = normalizeDayType(sheetName.value, todayStr, tStats.dayType);
               const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
-              const timing = computeTimingMetrics(tStats);
 
               let todayRate = null;
               if (doseDate.value === todayStr && actualDayRate.value !== '-') {
@@ -4705,8 +4729,6 @@
                 date: todayStr,
                 total: estTotal,
                 rate: todayRate,
-                avgIntervalMin: timing.avgIntervalMin,
-                firstDelayMin: timing.firstDelayMin,
                 count: tCount,
                 dayType: effectiveDayType
               });
@@ -4718,7 +4740,7 @@
           const buildPeriodDays = (periodOffset) => {
             settingsVersion.value;
             const totalDays = activeStatsRange.value;
-            const metric = activeStatsMetric.value;
+            const isRate = activeStatsMetric.value === 'rate';
             const filterDt = activeStatsDayType.value;
             const byDate = new Map();
             for (const p of normalizedHistoryPoints.value) {
@@ -4732,25 +4754,16 @@
               const dStr = getDateStrOffset(offset);
               const rec = byDate.get(dStr);
               const matchesDayType = filterDt === 'all' || (rec && rec.dayType === filterDt);
-              let val = null;
-              if (rec && matchesDayType) {
-                if (metric === 'rate') val = rec.rate;
-                else if (metric === 'interval') val = rec.avgIntervalMin;
-                else if (metric === 'delay') val = rec.firstDelayMin;
-                else val = rec.total;
-              }
-              const hasData = val !== null && !isNaN(val) && (metric === 'delay' ? val >= 0 : val > 0);
+              const val = (rec && matchesDayType) ? (isRate ? rec.rate : rec.total) : null;
+              const hasData = val !== null && !isNaN(val) && val > 0;
 
               const dayTypeForTarget = (rec && rec.dayType)
                 ? rec.dayType
                 : (filterDt !== 'all' ? filterDt : normalizeDayType(sheetName.value, dStr, ''));
 
-              let targetVal = null;
-              if (metric === 'rate' || metric === 'total') {
-                const targetRate = getRecommendationRate(dStr, sheetName.value, dayTypeForTarget);
-                const targetBuf = getBufferHoursForDay(sheetName.value, dayTypeForTarget);
-                targetVal = metric === 'rate' ? targetRate : (targetRate * (16 + targetBuf));
-              }
+              const targetRate = getRecommendationRate(dStr, sheetName.value, dayTypeForTarget);
+              const targetBuf = getBufferHoursForDay(sheetName.value, dayTypeForTarget);
+              const targetVal = isRate ? targetRate : (targetRate * (16 + targetBuf));
 
               days.push({
                 date: dStr,
@@ -4785,35 +4798,26 @@
             pricePerGram.value;
             const curDays = chartRangeDays.value;
             const prevDays = buildPeriodDays(statsPeriodOffset.value + 1);
-            const metric = activeStatsMetric.value;
+            const isRate = activeStatsMetric.value === 'rate';
 
             const curValid = curDays.filter(d => d.hasData);
             const prevValid = prevDays.filter(d => d.hasData);
             if (!curValid.length || !prevValid.length) return { text: '', color: '#777' };
 
-            if (metric === 'total') {
-              const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
-              const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
+            const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
+            const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
+
+            if (!isRate) {
               const diff = (curAvg - prevAvg) * activeStatsRange.value;
               const sign = diff > 0 ? '+' : '';
               const color = diff > 0.05 ? '#ef5350' : (diff < -0.05 ? '#81c784' : '#aaa');
               const hufDiff = formatHufDiff(diff).text;
               return { text: `vs prev: ${sign}${diff.toFixed(1)} g (${hufDiff})`, color };
             }
-            if (metric === 'rate') {
-              const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
-              const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
-              const diff = curAvg - prevAvg;
-              const sign = diff > 0 ? '+' : '';
-              const color = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
-              return { text: `vs prev: ${sign}${diff.toFixed(2)} g/h`, color };
-            }
-            const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
-            const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
-            const diff = Math.round(curAvg - prevAvg);
+            const diff = curAvg - prevAvg;
             const sign = diff > 0 ? '+' : '';
-            const color = diff > 2 ? '#81c784' : (diff < -2 ? '#ef5350' : '#aaa');
-            return { text: `vs prev: ${sign}${diff}m`, color };
+            const color = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
+            return { text: `vs prev: ${sign}${diff.toFixed(2)} g/h`, color };
           });
 
           const onTargetSummary = computed(() => {
@@ -4882,14 +4886,14 @@
 
           const chartStats = computed(() => {
             pricePerGram.value;
-            const metric = activeStatsMetric.value;
+            const isRate = activeStatsMetric.value === 'rate';
             const days = chartRangeDays.value;
             const validDays = days.filter(d => d.hasData);
 
             let sourceVals = validDays.map(d => d.val);
             let isEst = false;
 
-            if (!sourceVals.length && (metric === 'total' || metric === 'rate')) {
+            if (!sourceVals.length) {
               const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0);
               if (targetVals.length) {
                 sourceVals = targetVals;
@@ -4905,23 +4909,8 @@
             const avg = sum / sourceVals.length;
             const minVal = Math.min(...sourceVals);
             const maxVal = Math.max(...sourceVals);
-
-            if (metric === 'interval' || metric === 'delay') {
-              return {
-                isEst: false,
-                total: '-',
-                avg: formatMinutesToHM(avg),
-                min: formatMinutesToHM(minVal),
-                max: formatMinutesToHM(maxVal),
-                totalCost: '-',
-                avgCost: '-',
-                minCost: '-',
-                maxCost: '-'
-              };
-            }
-
-            const isRate = metric === 'rate';
             const unit = isRate ? 'g/h' : 'g';
+
             return {
               isEst,
               total: isRate ? '-' : `${sum.toFixed(2)} g`,
@@ -4943,9 +4932,7 @@
               return { hasAnyData: false, coords: [], dots: [], polyPoints: '', targetPoints: '', ma7Points: '', areaPoints: '' };
             }
 
-            const metric = activeStatsMetric.value;
-            const isRate = metric === 'rate';
-            const isTiming = metric === 'interval' || metric === 'delay';
+            const isRate = activeStatsMetric.value === 'rate';
             const vals = validDays.map(d => d.val);
             const allY = [...vals, ...targetVals];
             const minVal = Math.min(...allY);
@@ -4956,7 +4943,7 @@
 
             let yMin = minVal, yMax = maxVal;
             if (yMax === yMin) {
-              const s = isRate ? 0.1 : (isTiming ? 15 : 1);
+              const s = isRate ? 0.1 : 1;
               yMin = Math.max(0, yMin - s);
               yMax += s;
             } else {
@@ -5007,7 +4994,6 @@
               ? [...polyArr, `${validCoords[validCoords.length - 1].x},${baseY}`, `${validCoords[0].x},${baseY}`]
               : [];
             const dec = isRate ? 2 : 1;
-            const fmtAxis = (v) => isTiming ? `${Math.round(v)}m` : v.toFixed(dec);
 
             return {
               hasAnyData: true,
@@ -5017,9 +5003,9 @@
               ma7Points,
               areaPoints: areaArr.join(' '),
               dots: days.length <= 31 ? validCoords : [],
-              yMaxLabel: fmtAxis(yMax),
-              yMidLabel: fmtAxis((yMin + yMax) / 2),
-              yMinLabel: fmtAxis(yMin),
+              yMaxLabel: yMax.toFixed(dec),
+              yMidLabel: ((yMin + yMax) / 2).toFixed(dec),
+              yMinLabel: yMin.toFixed(dec),
               firstDate: days[0].date.substring(5),
               midDate: days.length > 2 ? days[Math.floor(days.length / 2)].date.substring(5) : '',
               lastDate: days[days.length - 1].date.substring(5)
@@ -5031,18 +5017,7 @@
             const coords = chartData.value.coords || [];
             if (idx === null || idx < 0 || idx >= coords.length) return null;
             const pt = coords[idx];
-            const metric = activeStatsMetric.value;
-            if (metric === 'interval' || metric === 'delay') {
-              return {
-                x: pt.x,
-                y: pt.y,
-                targetY: null,
-                date: pt.date,
-                hasData: pt.hasData,
-                label: pt.hasData ? formatMinutesToHM(pt.val) : '-'
-              };
-            }
-            const unit = metric === 'rate' ? 'g/h' : 'g';
+            const unit = activeStatsMetric.value === 'rate' ? 'g/h' : 'g';
             const tStr = pt.targetVal > 0 ? ` / ${pt.targetVal.toFixed(2)}` : '';
             return {
               x: pt.x,
@@ -5255,9 +5230,6 @@
           }));
 
           const chartTheme = computed(() => {
-            if (activeStatsMetric.value === 'interval' || activeStatsMetric.value === 'delay') {
-              return { color: '#81c784', grad: 'url(#gradGreen)' };
-            }
             const weekObj = activeStatsMetric.value === 'rate'
               ? comparisons.value.week.rate
               : comparisons.value.week.dose;
@@ -5333,7 +5305,7 @@
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, onTargetSummary, overLimitAnalysis, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, onTargetSummary, overLimitAnalysis, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons,
