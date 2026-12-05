@@ -797,7 +797,6 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 1px;
       }
       .stats-period-label {
         font-size: 11px;
@@ -805,32 +804,28 @@
         color: #ccc;
         letter-spacing: 0.2px;
       }
-      .stats-period-delta {
-        font-size: 9.5px;
-        font-weight: 600;
-      }
       .stats-summary-bar {
         background: #121212;
         border-radius: 8px;
-        padding: 8px 10px;
+        padding: 8px 6px;
         margin-bottom: 10px;
-        font-size: 11px;
+        font-size: clamp(9.5px, 2.65vw, 11px);
       }
       .stats-summary-bar.clickable {
         cursor: pointer;
         user-select: none;
       }
       .stats-summary-row {
-        display: flex;
-        justify-content: space-between;
-        gap: 6px;
-      }
-      .stats-summary-row.grid-4 {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
         text-align: center;
+        gap: 4px;
+      }
+      .stats-summary-row.grid-5 {
+        grid-template-columns: repeat(5, 1fr);
       }
       .stats-summary-item {
+        min-width: 0;
         white-space: nowrap;
         display: flex;
         flex-direction: column;
@@ -850,15 +845,16 @@
       }
       .stats-cost-row {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 6px;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
         margin-top: 6px;
         padding-top: 6px;
         border-top: 1px solid #1e1e1e;
         text-align: center;
-        font-size: 10px;
+        font-size: clamp(8.5px, 2.4vw, 10px);
         font-weight: 600;
         color: #81c784;
+        white-space: nowrap;
       }
       .chart-legend-row {
         display: flex;
@@ -1532,7 +1528,6 @@
             <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)"><</button>
             <div class="stats-period-center">
               <span class="stats-period-label">{{ statsPeriodLabel }}</span>
-              <span v-if="periodDelta.text" class="stats-period-delta" :style="{ color: periodDelta.color }">{{ periodDelta.text }}</span>
             </div>
             <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(1)">></button>
           </div>
@@ -1542,17 +1537,19 @@
             :class="{ clickable: activeStatsMetric === 'total' }"
             @click="toggleSummaryCost"
           >
-            <div class="stats-summary-row" :class="{ 'grid-4': activeStatsMetric === 'total' }">
+            <div class="stats-summary-row" :class="{ 'grid-5': activeStatsMetric === 'total' }">
               <div v-if="activeStatsMetric === 'total'" class="stats-summary-item"><span>{{ chartStats.isEst ? 'Est Total' : 'Total' }}</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.total }}</strong></div>
               <div class="stats-summary-item"><span>{{ chartStats.isEst ? 'Est Avg' : 'Avg' }}</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.avg }}</strong></div>
               <div class="stats-summary-item"><span>Min</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.min }}</strong></div>
               <div class="stats-summary-item"><span>Max</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.max }}</strong></div>
+              <div class="stats-summary-item"><span>Diff</span><strong :style="{ color: periodDelta.color }">{{ periodDelta.text }}</strong></div>
             </div>
             <div v-if="showSummaryCost && activeStatsMetric === 'total'" class="stats-cost-row">
               <span>{{ chartStats.totalCost }}</span>
               <span>{{ chartStats.avgCost }}</span>
               <span>{{ chartStats.minCost }}</span>
               <span>{{ chartStats.maxCost }}</span>
+              <span :style="{ color: periodDelta.costColor }">{{ periodDelta.costText }}</span>
             </div>
           </div>
 
@@ -4802,22 +4799,36 @@
 
             const curValid = curDays.filter(d => d.hasData);
             const prevValid = prevDays.filter(d => d.hasData);
-            if (!curValid.length || !prevValid.length) return { text: '', color: '#777' };
+            if (!curValid.length || !prevValid.length) {
+              return { text: '-', color: '#666', costText: '-', costColor: '#666' };
+            }
 
             const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
             const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
 
             if (!isRate) {
-              const diff = (curAvg - prevAvg) * activeStatsRange.value;
+              const rawDiff = (curAvg - prevAvg) * activeStatsRange.value;
+              const diff = Math.abs(rawDiff) < 0.005 ? 0 : rawDiff;
               const sign = diff > 0 ? '+' : '';
-              const color = diff > 0.05 ? '#ef5350' : (diff < -0.05 ? '#81c784' : '#aaa');
-              const hufDiff = formatHufDiff(diff).text;
-              return { text: `vs prev: ${sign}${diff.toFixed(1)} g (${hufDiff})`, color };
+              const color = diff > 0 ? '#ef5350' : (diff < 0 ? '#81c784' : '#aaa');
+              const hufDiff = formatHufDiff(diff);
+              return {
+                text: `${sign}${diff.toFixed(2)} g`,
+                color,
+                costText: hufDiff.text,
+                costColor: hufDiff.color
+              };
             }
-            const diff = curAvg - prevAvg;
+            const rawDiff = curAvg - prevAvg;
+            const diff = Math.abs(rawDiff) < 0.005 ? 0 : rawDiff;
             const sign = diff > 0 ? '+' : '';
-            const color = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
-            return { text: `vs prev: ${sign}${diff.toFixed(2)} g/h`, color };
+            const color = diff > 0 ? '#ef5350' : (diff < 0 ? '#81c784' : '#aaa');
+            return {
+              text: `${sign}${diff.toFixed(2)} g/h`,
+              color,
+              costText: '-',
+              costColor: '#666'
+            };
           });
 
           const onTargetSummary = computed(() => {
