@@ -548,20 +548,6 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .main-stats-btn {
-        width: 100%;
-        padding: clamp(6px, 1.1dvh, 9px) 12px;
-        background: #181818;
-        color: #64b5f6;
-        border: 1px solid #242424;
-        border-radius: 10px;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      .main-stats-btn:active {
-        background: #222;
-      }
       .card {
         background: #181818;
         border: none;
@@ -1223,7 +1209,7 @@
 
       <!-- Statistics Tile Grid (Compact) -->
       <div class="stats-grid">
-        <div class="stat-tile">
+        <div class="stat-tile clickable" @click="openStatsModal('rate')">
           <span class="stat-tile-label">Rate</span>
           <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
           <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
@@ -1238,7 +1224,7 @@
           <span class="stat-tile-value">{{ liveAwake }}</span>
           <span class="stat-tile-sub">{{ avgAwakeText }}</span>
         </div>
-        <div class="stat-tile">
+        <div class="stat-tile clickable" @click="openStatsModal('total')">
           <span class="stat-tile-label">Today</span>
           <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.dailyTotal : '0.00') }}</span>
           <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
@@ -1254,8 +1240,6 @@
           <span class="stat-tile-sub">Over: {{ overLimitAnalysis.text }}</span>
         </div>
       </div>
-
-      <button type="button" class="main-stats-btn" @click="openStatsModal">Statistics</button>
 
       <!-- Compact Doses Table Card -->
       <div class="card">
@@ -1887,10 +1871,7 @@
       }
 
       function getBufferHoursForDay(profileName, dayTypeStr) {
-        if (profileName === 'Zoli') {
-          const dt = String(dayTypeStr || '').toLowerCase();
-          if (dt === 'exercise' || dt === 'edzés') return 0;
-        }
+        if (profileName === 'Zoli') return 0;
         return VIRTUAL_BUFFER_HOURS;
       }
 
@@ -4724,7 +4705,10 @@
             runNext();
           };
 
-          const openStatsModal = () => {
+          const openStatsModal = (initialMetric = 'total') => {
+            if (initialMetric === 'rate' || initialMetric === 'total') {
+              activeStatsMetric.value = initialMetric;
+            }
             showSettingsModal.value = false;
             showStatsModal.value = true;
             selectedChartIdx.value = null;
