@@ -668,7 +668,7 @@
         height: auto;
         background: #1c1c1c;
         color: #fff;
-        font-size: 17px;
+        font-size: 16px;
         font-weight: 600;
         text-align: center;
         padding: 7px 4px;
@@ -852,9 +852,6 @@
         font-size: 12px;
         cursor: pointer;
         user-select: none;
-      }
-      .compare-row.static-row {
-        cursor: default;
       }
       .compare-label {
         color: #888;
@@ -1198,6 +1195,23 @@
 
           <div class="modal-section">
             <div class="slider-header">
+              <label for="settingsQuitDaysSlider" style="margin: 0;">Quit in</label>
+              <span class="slider-value">{{ settingsForm.quitDays }} days</span>
+            </div>
+            <input
+              type="range"
+              id="settingsQuitDaysSlider"
+              class="settings-slider"
+              min="7"
+              :max="maxQuitDays"
+              step="1"
+              v-model.number="settingsForm.quitDays"
+              @input="onQuitDaysInput"
+            >
+          </div>
+
+          <div class="modal-section">
+            <div class="slider-header">
               <label for="settingsDaysSlider" style="margin: 0;">Step through</label>
               <span class="slider-value">{{ settingsForm.days }} days</span>
             </div>
@@ -1209,6 +1223,7 @@
               max="10"
               step="1"
               v-model.number="settingsForm.days"
+              @input="syncQuitDaysFromStep"
             >
           </div>
 
@@ -1235,7 +1250,20 @@
                 inputmode="numeric"
                 enterkeyhint="done"
                 :value="settingsForm.rate"
-                @input="settingsForm.rate = formatAmountStr($event.target.value)"
+                @input="settingsForm.rate = formatAmountStr($event.target.value); syncQuitDaysFromStep()"
+                @keydown.enter.prevent="saveSettingsModal"
+              >
+            </div>
+            <div class="modal-input-block">
+              <label for="settingsDropInput">Drop (g/h)</label>
+              <input
+                type="text"
+                id="settingsDropInput"
+                class="modal-num-input"
+                inputmode="numeric"
+                enterkeyhint="done"
+                :value="settingsForm.stepDrop"
+                @input="settingsForm.stepDrop = formatAmountStr($event.target.value); syncQuitDaysFromStep()"
                 @keydown.enter.prevent="saveSettingsModal"
               >
             </div>
@@ -1515,13 +1543,6 @@
               <div v-if="expandedCompare === 'month' && expandedCompareCost === 'month' && activeStatsMetric === 'total'" class="compare-cost-detail">
                 <span>{{ comparisons.month.todayCost }}</span>
                 <span>{{ comparisons.month.avgCost }}</span>
-              </div>
-            </div>
-
-            <div class="compare-item">
-              <div class="compare-row static-row">
-                <span class="compare-label">Taper ETA (0 g)</span>
-                <span class="compare-vals" style="color: #64b5f6;">{{ taperEtaText }}</span>
               </div>
             </div>
           </div>
@@ -1966,8 +1987,10 @@
           const showSettingsModal = ref(false);
           const settingsForm = reactive({
             days: 2,
+            quitDays: 240,
             max: '3.67',
             rate: '1.19',
+            stepDrop: '0.01',
             morning: '',
             morningDelay: '',
             notifications: false,
@@ -2190,6 +2213,12 @@
             return (isNaN(legacyDays) || legacyDays < 1 || legacyDays > 10) ? 2 : legacyDays;
           };
 
+          const getStepDrop = (profile = sheetName.value, dayType = activeDayType.value) => {
+            const mode = getModeSettings(profile, dayType);
+            const val = mode && mode.stepDrop ? parseFloat(mode.stepDrop) : 0.01;
+            return (!isNaN(val) && val >= 0.01) ? parseFloat(val.toFixed(2)) : 0.01;
+          };
+
           const getMorningDose = (profile = sheetName.value, dayType = activeDayType.value, dateStr = doseDate.value) => {
             const mode = getModeSettings(profile, dayType);
             const val = mode && mode.morning ? parseFloat(mode.morning) : 0;
@@ -2265,6 +2294,7 @@
 
           const getRecommendationRate = (dateStr, profile = sheetName.value, dayType = activeDayType.value, doseNumber = null) => {
             const stepDays = getStepDays(profile, dayType);
+            const stepDrop = getStepDrop(profile, dayType);
             let baseDate = new Date(2026, 10, 18);
             let baseRate = 1.19;
 
@@ -2282,14 +2312,14 @@
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
               const diffDays = Math.floor((cur.getTime() - baseDate.getTime()) / 86400000);
               const fullSteps = Math.floor(diffDays / stepDays);
-              let rate = Math.max(0.1, parseFloat((baseRate - fullSteps * 0.01).toFixed(2)));
+              let rate = Math.max(0.1, parseFloat((baseRate - fullSteps * stepDrop).toFixed(2)));
 
               if (doseNumber !== null && stepDays > 1) {
                 const dayInCycle = ((diffDays % stepDays) + stepDays) % stepDays;
                 if (dayInCycle > 0) {
                   const loweredCount = Math.min(7, Math.max(1, Math.round((dayInCycle * 8) / stepDays)));
                   if (STEP_DOSE_ORDER.slice(0, loweredCount).includes(Number(doseNumber))) {
-                    rate = Math.max(0.1, parseFloat((rate - 0.01).toFixed(2)));
+                    rate = Math.max(0.1, parseFloat((rate - stepDrop).toFixed(2)));
                   }
                 }
               }
@@ -2315,18 +2345,6 @@
           });
           const currentBufferHours = computed(() => getBufferHoursForDay(sheetName.value, activeDayType.value));
           const isAmountNegative = computed(() => !isPastDate.value && String(amount.value || '').trim().startsWith('-'));
-
-          const taperEtaText = computed(() => {
-            settingsVersion.value;
-            const rate = getRecommendationRate(getTodayDateStr(), sheetName.value, activeDayType.value);
-            const stepDays = getStepDays(sheetName.value, activeDayType.value);
-            if (!rate || rate <= 0 || !stepDays || stepDays <= 0) return '-';
-            const daysLeft = Math.ceil(rate / 0.01) * stepDays;
-            const target = new Date();
-            target.setDate(target.getDate() + daysLeft);
-            const dateStr = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
-            return `${dateStr} (${daysLeft}d)`;
-          });
 
           const getBaseWakeTime = (data) => {
             const w = (wakeTime.value || (data && data.wakeTime) || '').trim();
@@ -3865,6 +3883,29 @@
           };
 
           /* --- SETTINGS MODAL --- */
+          const maxQuitDays = computed(() => {
+            const rate = Math.max(0.1, getParsedAmount(settingsForm.rate) || 1.19);
+            const days = Math.max(1, Number(settingsForm.days) || 2);
+            return Math.max(365, Math.ceil(rate / 0.01) * days);
+          });
+
+          const onQuitDaysInput = () => {
+            const rate = getParsedAmount(settingsForm.rate);
+            const days = Math.max(1, Number(settingsForm.days) || 2);
+            const quit = Math.max(7, Number(settingsForm.quitDays) || 7);
+            if (rate <= 0) return;
+            const neededDrop = Math.max(0.01, Math.ceil(((rate * days) / quit) * 100) / 100);
+            settingsForm.stepDrop = neededDrop.toFixed(2);
+          };
+
+          const syncQuitDaysFromStep = () => {
+            const rate = getParsedAmount(settingsForm.rate);
+            const days = Math.max(1, Number(settingsForm.days) || 2);
+            const drop = Math.max(0.01, getParsedAmount(settingsForm.stepDrop) || 0.01);
+            if (rate <= 0) return;
+            settingsForm.quitDays = Math.max(7, Math.ceil(rate / drop) * days);
+          };
+
           const toggleSettingsNotifications = async () => {
             if (!settingsForm.notifications) {
               if (typeof Notification === 'undefined') return;
@@ -3884,6 +3925,8 @@
             settingsForm.days = getStepDays(sheetName.value, activeDayType.value);
             settingsForm.max = getDoseCap(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
             settingsForm.rate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
+            settingsForm.stepDrop = getStepDrop(sheetName.value, activeDayType.value).toFixed(2);
+            syncQuitDaysFromStep();
             const m = getMorningDose(sheetName.value, activeDayType.value, doseDate.value);
             settingsForm.morning = m !== null ? m.toFixed(2) : '';
             settingsForm.priceFt = String(pricing.priceFt);
@@ -3924,6 +3967,9 @@
               ? { dateStr: doseDate.value, rate: parseFloat(rateVal.toFixed(2)) }
               : existing.rateAnchor;
 
+            const dropVal = getParsedAmount(settingsForm.stepDrop);
+            const stepDrop = dropVal >= 0.01 ? parseFloat(dropVal.toFixed(2)) : 0.01;
+
             const morningVal = getParsedAmount(settingsForm.morning);
             const morning = morningVal > 0 ? parseFloat(morningVal.toFixed(2)) : null;
 
@@ -3939,7 +3985,7 @@
             if (!isNaN(pGr) && pGr > 0) pricing.priceGrams = pGr;
             safeStorageSet(PRICING_CACHE_KEY, { priceFt: pricing.priceFt, priceGrams: pricing.priceGrams });
 
-            const modeObj = { days, capAnchor, rateAnchor, morning, morningAnchorDate: doseDate.value, morningDelay, notifications };
+            const modeObj = { days, stepDrop, capAnchor, rateAnchor, morning, morningAnchorDate: doseDate.value, morningDelay, notifications };
             cloudSettings.value = { ...cloudSettings.value, [key]: modeObj };
             safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
 
@@ -4642,7 +4688,7 @@
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, loading, isSaving, isPastDate,
-            currentCap, currentMorningDose, currentRecRate, taperEtaText, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
+            currentCap, currentMorningDose, currentRecRate, maxQuitDays, onQuitDaysInput, syncQuitDaysFromStep, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
