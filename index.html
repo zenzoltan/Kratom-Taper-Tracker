@@ -2499,7 +2499,13 @@
             const awakeHours = getEffectiveHours(baseWake, targetTimeStr, 0, liveSec);
             if (awakeHours === null || awakeHours < 3) return '-';
 
-            const totalForRate = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            const targetM = parseTimeToMinutes(targetTimeStr);
+            const consumedDoses = (!isPastDate.value && doseDate.value === getTodayDateStr() && targetM !== null)
+              ? valid.filter(d => parseTimeToMinutes(d.time) <= targetM)
+              : valid;
+            if (consumedDoses.length === 0) return '-';
+
+            const totalForRate = consumedDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
             return `${(totalForRate / awakeHours).toFixed(2)} g/h`;
           });
 
@@ -2555,15 +2561,15 @@
           const eodProjectionText = computed(() => {
             nowTick.value;
             if (!stats.value || !stats.value.found) return '';
-            const validCount = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0).length;
-            if (validCount >= 8) return '';
+            const valid = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0);
+            if (valid.length >= 8) return '';
             const rawRateStr = actualDayRate.value;
             if (rawRateStr === '-') return 'Est: -';
             const rVal = parseFloat(rawRateStr);
             if (isNaN(rVal)) return 'Est: -';
 
-            const estHours = 16 + currentBufferHours.value;
-            const projVal = rVal * estHours;
+            const enteredTotal = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            const projVal = Math.max(enteredTotal, rVal * 16);
             return `Est: ${projVal.toFixed(2)} g`;
           });
 
