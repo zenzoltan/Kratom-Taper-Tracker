@@ -3915,6 +3915,11 @@
             const dropVal = getParsedAmount(settingsForm.stepDrop);
             const stepDrop = dropVal >= 0.01 ? parseFloat(dropVal.toFixed(2)) : 0.01;
 
+            const quitAnchor = {
+              dateStr: doseDate.value,
+              quitDays: Math.max(0, Math.round(Number(settingsForm.quitDays) || 0))
+            };
+
             const morningVal = getParsedAmount(settingsForm.morning);
             const morning = morningVal > 0 ? parseFloat(morningVal.toFixed(2)) : null;
 
@@ -3930,7 +3935,7 @@
             if (!isNaN(pGr) && pGr > 0) pricing.priceGrams = pGr;
             safeStorageSet(PRICING_CACHE_KEY, { priceFt: pricing.priceFt, priceGrams: pricing.priceGrams });
 
-            const modeObj = { days, stepDrop, capAnchor, rateAnchor, morning, morningAnchorDate: doseDate.value, morningDelay, notifications };
+            const modeObj = { days, stepDrop, quitAnchor, capAnchor, rateAnchor, morning, morningAnchorDate: doseDate.value, morningDelay, notifications };
             cloudSettings.value = { ...cloudSettings.value, [key]: modeObj };
             safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
 
@@ -3969,13 +3974,28 @@
             settingsForm.max = getDoseCap(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
             settingsForm.rate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
             settingsForm.stepDrop = getStepDrop(sheetName.value, activeDayType.value).toFixed(2);
-            syncQuitDaysFromStep();
+
+            const mode = getModeSettings(sheetName.value, activeDayType.value);
+            if (mode && mode.quitAnchor && mode.quitAnchor.dateStr && !isNaN(Number(mode.quitAnchor.quitDays))) {
+              const bp = mode.quitAnchor.dateStr.split('-');
+              const cp = String(doseDate.value || getTodayDateStr()).split('-');
+              if (bp.length === 3 && cp.length === 3) {
+                const baseDate = new Date(parseInt(bp[0], 10), parseInt(bp[1], 10) - 1, parseInt(bp[2], 10));
+                const curDate = new Date(parseInt(cp[0], 10), parseInt(cp[1], 10) - 1, parseInt(cp[2], 10));
+                const diffDays = Math.floor((curDate.getTime() - baseDate.getTime()) / 86400000);
+                settingsForm.quitDays = Math.max(0, Number(mode.quitAnchor.quitDays) - diffDays);
+              } else {
+                syncQuitDaysFromStep();
+              }
+            } else {
+              syncQuitDaysFromStep();
+            }
+
             const m = getMorningDose(sheetName.value, activeDayType.value, doseDate.value);
             settingsForm.morning = m !== null ? m.toFixed(2) : '';
             settingsForm.priceFt = String(pricing.priceFt);
             settingsForm.priceGrams = String(pricing.priceGrams);
 
-            const mode = getModeSettings(sheetName.value, activeDayType.value);
             const rawDelay = mode ? mode.morningDelay : null;
             if (typeof rawDelay === 'string' && rawDelay.indexOf(':') !== -1) {
               settingsForm.morningDelay = normalizeTimeStr(rawDelay);
