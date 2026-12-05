@@ -717,20 +717,6 @@
       .modal-secondary-btn:active {
         background: #1f1f1f;
       }
-      .modal-save-btn {
-        width: 100%;
-        padding: 10px;
-        background: #282828;
-        color: #fff;
-        border: none;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      .modal-save-btn:active {
-        background: #333;
-      }
       .range-tabs {
         display: flex;
         background: #121212;
@@ -1211,7 +1197,7 @@
               :max="maxQuitDays"
               step="1"
               v-model.number="settingsForm.quitDays"
-              @input="onQuitDaysInput"
+              @input="onQuitDaysInput(); autoSaveSettings()"
             >
           </div>
 
@@ -1228,7 +1214,7 @@
               max="10"
               step="1"
               v-model.number="settingsForm.days"
-              @input="syncQuitDaysFromStep"
+              @input="syncQuitDaysFromStep(); autoSaveSettings()"
             >
           </div>
 
@@ -1242,8 +1228,8 @@
                 inputmode="numeric"
                 enterkeyhint="done"
                 :value="settingsForm.max"
-                @input="settingsForm.max = formatAmountStr($event.target.value)"
-                @keydown.enter.prevent="saveSettingsModal"
+                @input="settingsForm.max = formatAmountStr($event.target.value); autoSaveSettings()"
+                @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
             <div class="modal-input-block">
@@ -1255,8 +1241,8 @@
                 inputmode="numeric"
                 enterkeyhint="done"
                 :value="settingsForm.rate"
-                @input="settingsForm.rate = formatAmountStr($event.target.value); syncQuitDaysFromStep()"
-                @keydown.enter.prevent="saveSettingsModal"
+                @input="settingsForm.rate = formatAmountStr($event.target.value); syncQuitDaysFromStep(); autoSaveSettings()"
+                @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
             <div class="modal-input-block">
@@ -1268,8 +1254,8 @@
                 inputmode="numeric"
                 enterkeyhint="done"
                 :value="settingsForm.stepDrop"
-                @input="settingsForm.stepDrop = formatAmountStr($event.target.value); syncQuitDaysFromStep()"
-                @keydown.enter.prevent="saveSettingsModal"
+                @input="settingsForm.stepDrop = formatAmountStr($event.target.value); syncQuitDaysFromStep(); autoSaveSettings()"
+                @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
             <div class="modal-input-block">
@@ -1282,8 +1268,8 @@
                 enterkeyhint="done"
                 placeholder="Auto"
                 :value="settingsForm.morning"
-                @input="settingsForm.morning = formatAmountStr($event.target.value)"
-                @keydown.enter.prevent="saveSettingsModal"
+                @input="settingsForm.morning = formatAmountStr($event.target.value); autoSaveSettings()"
+                @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
           </div>
@@ -1299,8 +1285,8 @@
                 inputmode="numeric"
                 enterkeyhint="done"
                 :value="settingsForm.priceFt"
-                @input="settingsForm.priceFt = String($event.target.value || '').replace(/[^0-9]/g, '')"
-                @keydown.enter.prevent="saveSettingsModal"
+                @input="settingsForm.priceFt = String($event.target.value || '').replace(/[^0-9]/g, ''); autoSaveSettings()"
+                @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
             <div class="modal-input-block">
@@ -1313,8 +1299,8 @@
                 inputmode="numeric"
                 enterkeyhint="done"
                 :value="settingsForm.priceGrams"
-                @input="settingsForm.priceGrams = String($event.target.value || '').replace(/[^0-9]/g, '')"
-                @keydown.enter.prevent="saveSettingsModal"
+                @input="settingsForm.priceGrams = String($event.target.value || '').replace(/[^0-9]/g, ''); autoSaveSettings()"
+                @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
           </div>
@@ -1332,8 +1318,8 @@
               enterkeyhint="done"
               :value="settingsForm.morningDelay"
               @input="settingsForm.morningDelay = formatTimeStr($event.target.value)"
-              @blur="settingsForm.morningDelay = normalizeTimeStr(settingsForm.morningDelay)"
-              @keydown.enter.prevent="settingsForm.morningDelay = normalizeTimeStr(settingsForm.morningDelay); saveSettingsModal()"
+              @blur="settingsForm.morningDelay = normalizeTimeStr(settingsForm.morningDelay); autoSaveSettings()"
+              @keydown.enter.prevent="$event.target.blur()"
             >
           </div>
 
@@ -1349,8 +1335,7 @@
             </button>
           </div>
 
-          <button type="button" class="modal-secondary-btn" @click="openStatsModal">Statistics</button>
-          <button type="button" class="modal-save-btn" @click="saveSettingsModal">Save</button>
+          <button type="button" class="modal-secondary-btn" style="margin-bottom: 0;" @click="openStatsModal">Statistics</button>
         </div>
       </div>
 
@@ -1947,6 +1932,7 @@
           let doseDidDrag = false;
           let suppressDoseClick = false;
           let doseResetTimer = null;
+          let settingsSyncTimer = null;
           const nowTick = ref(Date.now());
           const settingsVersion = ref(0);
           const historyCacheVersion = ref(0);
@@ -3911,53 +3897,7 @@
             settingsForm.quitDays = Math.max(7, Math.ceil(rate / drop) * days);
           };
 
-          const toggleSettingsNotifications = async () => {
-            if (!settingsForm.notifications) {
-              if (typeof Notification === 'undefined') return;
-              if (Notification.permission === 'default') {
-                const perm = await Notification.requestPermission();
-                if (perm !== 'granted') return;
-              } else if (Notification.permission !== 'granted') {
-                return;
-              }
-              settingsForm.notifications = true;
-            } else {
-              settingsForm.notifications = false;
-            }
-          };
-
-          const openSettingsModal = () => {
-            settingsForm.days = getStepDays(sheetName.value, activeDayType.value);
-            settingsForm.max = getDoseCap(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
-            settingsForm.rate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
-            settingsForm.stepDrop = getStepDrop(sheetName.value, activeDayType.value).toFixed(2);
-            syncQuitDaysFromStep();
-            const m = getMorningDose(sheetName.value, activeDayType.value, doseDate.value);
-            settingsForm.morning = m !== null ? m.toFixed(2) : '';
-            settingsForm.priceFt = String(pricing.priceFt);
-            settingsForm.priceGrams = String(pricing.priceGrams);
-
-            const mode = getModeSettings(sheetName.value, activeDayType.value);
-            const rawDelay = mode ? mode.morningDelay : null;
-            if (typeof rawDelay === 'string' && rawDelay.indexOf(':') !== -1) {
-              settingsForm.morningDelay = normalizeTimeStr(rawDelay);
-            } else {
-              const mdH = getMorningDelayHours(sheetName.value, activeDayType.value);
-              if (mdH > 0) {
-                const totalMins = Math.round(mdH * 60);
-                const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
-                const mm = String(totalMins % 60).padStart(2, '0');
-                settingsForm.morningDelay = `${hh}:${mm}`;
-              } else {
-                settingsForm.morningDelay = '';
-              }
-            }
-
-            settingsForm.notifications = getNotificationsEnabledForMode(sheetName.value, activeDayType.value);
-            showSettingsModal.value = true;
-          };
-
-          const saveSettingsModal = () => {
+          const autoSaveSettings = () => {
             const key = getSettingsKey(sheetName.value, activeDayType.value);
             const days = Math.min(10, Math.max(1, Math.round(settingsForm.days || 2)));
             const existing = getModeSettings(sheetName.value, activeDayType.value) || {};
@@ -3996,14 +3936,63 @@
 
             settingsVersion.value++;
             checkAndScheduleDoseNotifications();
-            showSettingsModal.value = false;
             if (stats.value && !isUserModified.value) applyDoseRecommendation(stats.value);
 
-            enqueueWrite({
-              action: 'saveSettings',
-              key,
-              payload: JSON.stringify(modeObj)
-            });
+            if (settingsSyncTimer) clearTimeout(settingsSyncTimer);
+            settingsSyncTimer = setTimeout(() => {
+              enqueueWrite({
+                action: 'saveSettings',
+                key,
+                payload: JSON.stringify(modeObj)
+              });
+            }, 500);
+          };
+
+          const toggleSettingsNotifications = async () => {
+            if (!settingsForm.notifications) {
+              if (typeof Notification === 'undefined') return;
+              if (Notification.permission === 'default') {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') return;
+              } else if (Notification.permission !== 'granted') {
+                return;
+              }
+              settingsForm.notifications = true;
+            } else {
+              settingsForm.notifications = false;
+            }
+            autoSaveSettings();
+          };
+
+          const openSettingsModal = () => {
+            settingsForm.days = getStepDays(sheetName.value, activeDayType.value);
+            settingsForm.max = getDoseCap(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
+            settingsForm.rate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
+            settingsForm.stepDrop = getStepDrop(sheetName.value, activeDayType.value).toFixed(2);
+            syncQuitDaysFromStep();
+            const m = getMorningDose(sheetName.value, activeDayType.value, doseDate.value);
+            settingsForm.morning = m !== null ? m.toFixed(2) : '';
+            settingsForm.priceFt = String(pricing.priceFt);
+            settingsForm.priceGrams = String(pricing.priceGrams);
+
+            const mode = getModeSettings(sheetName.value, activeDayType.value);
+            const rawDelay = mode ? mode.morningDelay : null;
+            if (typeof rawDelay === 'string' && rawDelay.indexOf(':') !== -1) {
+              settingsForm.morningDelay = normalizeTimeStr(rawDelay);
+            } else {
+              const mdH = getMorningDelayHours(sheetName.value, activeDayType.value);
+              if (mdH > 0) {
+                const totalMins = Math.round(mdH * 60);
+                const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+                const mm = String(totalMins % 60).padStart(2, '0');
+                settingsForm.morningDelay = `${hh}:${mm}`;
+              } else {
+                settingsForm.morningDelay = '';
+              }
+            }
+
+            settingsForm.notifications = getNotificationsEnabledForMode(sheetName.value, activeDayType.value);
+            showSettingsModal.value = true;
           };
 
           /* --- STATISTICS MODAL --- */
@@ -4710,7 +4699,7 @@
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime,
-            openSettingsModal, saveSettingsModal, openStatsModal
+            openSettingsModal, autoSaveSettings, openStatsModal
           };
         }
       });
