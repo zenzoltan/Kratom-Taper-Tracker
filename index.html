@@ -2563,13 +2563,19 @@
             if (!stats.value || !stats.value.found) return '';
             const valid = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0);
             if (valid.length >= 8) return '';
-            const rawRateStr = actualDayRate.value;
-            if (rawRateStr === '-') return 'Est: -';
-            const rVal = parseFloat(rawRateStr);
-            if (isNaN(rVal)) return 'Est: -';
+            const baseWake = getBaseWakeTime(stats.value);
+            if (!baseWake) return 'Est: -';
 
-            const enteredTotal = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
-            const projVal = Math.max(enteredTotal, rVal * 16);
+            const recRate = currentRecRate.value;
+            const cap = currentCap.value;
+            if (!recRate || recRate <= 0) return 'Est: -';
+
+            const consumedTotal = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            const remainingSlots = Math.max(0, 8 - valid.length);
+            const effH = 16 + currentBufferHours.value;
+            const rawNet = (effH * recRate) - consumedTotal;
+            const addable = rawNet > 0 ? Math.min(rawNet, remainingSlots * cap) : 0;
+            const projVal = consumedTotal + addable;
             return `Est: ${projVal.toFixed(2)} g`;
           });
 
