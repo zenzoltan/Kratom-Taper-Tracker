@@ -740,6 +740,43 @@
         background: #282828;
         color: #fff;
       }
+      .stats-period-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #121212;
+        border-radius: 8px;
+        padding: 4px 6px;
+        margin-bottom: 10px;
+      }
+      .stats-period-btn {
+        background: transparent;
+        color: #888;
+        border: none;
+        width: 28px;
+        height: 24px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .stats-period-btn:active {
+        background: #282828;
+        color: #fff;
+      }
+      .stats-period-btn:disabled {
+        opacity: 0.25;
+        cursor: default;
+      }
+      .stats-period-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #ccc;
+        letter-spacing: 0.2px;
+      }
       .stats-summary-bar {
         background: #121212;
         border-radius: 8px;
@@ -1352,10 +1389,16 @@
             <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'rate' }" @click="setStatsMetric('rate')">Rate</button>
           </div>
 
-          <div class="range-tabs" style="margin-bottom: 12px;">
+          <div class="range-tabs">
             <button type="button" class="range-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
             <button type="button" class="range-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
             <button type="button" class="range-tab" :class="{ active: activeStatsRange === 90 }" @click="setStatsRange(90)">Quarter</button>
+          </div>
+
+          <div class="stats-period-nav">
+            <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)">&lt;</button>
+            <span class="stats-period-label">{{ statsPeriodLabel }}</span>
+            <button type="button" class="stats-period-btn" :disabled="statsPeriodOffset === 0" @click="shiftStatsPeriod(1)">&gt;</button>
           </div>
 
           <div
@@ -1992,6 +2035,7 @@
           const showStatsModal = ref(false);
           const activeStatsMetric = ref('total');
           const activeStatsRange = ref(7);
+          const statsPeriodOffset = ref(0);
           const fullHistoryPoints = ref([]);
           const historyLoading = ref(false);
           const todayDayStats = ref(null);
@@ -2001,6 +2045,15 @@
           const expandedCompare = ref(null);
           const expandedCompareCost = ref(null);
           const showSummaryCost = ref(false);
+
+          const shiftStatsPeriod = (dir) => {
+            if (dir < 0) {
+              statsPeriodOffset.value++;
+            } else if (statsPeriodOffset.value > 0) {
+              statsPeriodOffset.value--;
+            }
+            selectedChartIdx.value = null;
+          };
 
           const toggleSummaryCost = () => {
             if (activeStatsMetric.value !== 'total') return;
@@ -2171,6 +2224,7 @@
 
           const setStatsRange = (r) => {
             activeStatsRange.value = r;
+            statsPeriodOffset.value = 0;
             selectedChartIdx.value = null;
           };
 
@@ -4090,7 +4144,7 @@
 
           const getLocalCachedHistory = () => {
             const todayStr = getTodayDateStr();
-            const cutoffStr = getDateStrOffset(95);
+            const cutoffStr = getDateStrOffset(370);
             const prefix = `taper_fast_cache_v24_${sheetName.value}_`;
             const results = [];
             try {
@@ -4178,6 +4232,7 @@
             showSettingsModal.value = false;
             showStatsModal.value = true;
             selectedChartIdx.value = null;
+            statsPeriodOffset.value = 0;
             expandedCompare.value = null;
             expandedCompareCost.value = null;
             showSummaryCost.value = false;
@@ -4206,7 +4261,7 @@
               dailyCompareLoading.value = false;
             });
 
-            callApi({ action: 'getHistory', sheetName: sheetName.value, days: 90 }, (res) => {
+            callApi({ action: 'getHistory', sheetName: sheetName.value, days: 365 }, (res) => {
               historyLoading.value = false;
               if (res && res.success && Array.isArray(res.history)) {
                 const filtered = res.history
@@ -4321,8 +4376,10 @@
               byDate.set(p.date, p);
             }
 
+            const endOffset = statsPeriodOffset.value * totalDays;
+            const startOffset = endOffset + totalDays - 1;
             const days = [];
-            for (let offset = totalDays - 1; offset >= 0; offset--) {
+            for (let offset = startOffset; offset >= endOffset; offset--) {
               const dStr = getDateStrOffset(offset);
               const rec = byDate.get(dStr);
               const val = rec ? (isRate ? rec.rate : rec.total) : null;
@@ -4334,6 +4391,12 @@
               });
             }
             return days;
+          });
+
+          const statsPeriodLabel = computed(() => {
+            const days = chartRangeDays.value;
+            if (!days.length) return '-';
+            return `${days[0].date.substring(5)} – ${days[days.length - 1].date.substring(5)}`;
           });
 
           const formatHuf = (grams) => `${Math.round(grams * pricePerGram.value).toLocaleString('hu-HU')} Ft`;
@@ -4707,7 +4770,7 @@
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsRange, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsRange, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons,
