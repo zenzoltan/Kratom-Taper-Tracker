@@ -560,12 +560,20 @@
         align-items: center;
         margin-top: 6px;
       }
+      .footer-left-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
       .auto-plan-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         background: #121212;
         color: #64b5f6;
         border: 1px solid #242424;
         border-radius: 6px;
-        padding: 4px 10px;
+        padding: 5px 9px;
         font-size: 11px;
         font-weight: 600;
         cursor: pointer;
@@ -1285,8 +1293,27 @@
             </tbody>
           </table>
           <div class="card-footer-actions">
-            <button type="button" class="auto-plan-btn" :disabled="!canUndo" @click="executeUndo">Undo</button>
-            <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay">Auto-plan rest</button>
+            <div class="footer-left-actions">
+              <button type="button" class="auto-plan-btn" :disabled="!canUndo" @click="executeUndo" title="Undo">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 14L4 9l5-5"></path>
+                  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+                </svg>
+              </button>
+              <button type="button" class="auto-plan-btn" :disabled="!canRedo" @click="executeRedo" title="Redo">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 14l5-5-5-5"></path>
+                  <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
+                </svg>
+              </button>
+            </div>
+            <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="6" x2="20" y2="6"></line>
+                <line x1="4" y1="12" x2="20" y2="12"></line>
+                <line x1="4" y1="18" x2="20" y2="18"></line>
+              </svg>
+            </button>
           </div>
         </template>
       </div>
@@ -2375,16 +2402,21 @@
           };
 
           let initialUndoStacks = {};
+          let initialRedoStacks = {};
           try {
             const rawUndo = sessionStorage.getItem('taper_undo_v1');
             if (rawUndo) initialUndoStacks = JSON.parse(rawUndo) || {};
+            const rawRedo = sessionStorage.getItem('taper_redo_v1');
+            if (rawRedo) initialRedoStacks = JSON.parse(rawRedo) || {};
           } catch (_) {}
           const undoStacks = reactive(initialUndoStacks);
+          const redoStacks = reactive(initialRedoStacks);
           let tableBlurTimer = null;
 
           const persistUndoStacks = () => {
             try {
               sessionStorage.setItem('taper_undo_v1', JSON.stringify(undoStacks));
+              sessionStorage.setItem('taper_redo_v1', JSON.stringify(redoStacks));
             } catch (_) {}
           };
 
@@ -2408,7 +2440,12 @@
             return isTableDirty.value || (Array.isArray(stack) && stack.length > 0);
           });
 
-          const pushUndoSnapshot = () => {
+          const canRedo = computed(() => {
+            const stack = redoStacks[getUndoKey()];
+            return !isTableDirty.value && Array.isArray(stack) && stack.length > 0;
+          });
+
+          const captureCurrentSavedRows = () => {
             const rows = [];
             for (let k = 1; k <= 8; k++) {
               const existing = (tableDoses.value || []).find(d => Number(d.doseNumber) === k);
@@ -2418,6 +2455,11 @@
                 amount: existing ? (existing.savedAmount || '') : ''
               });
             }
+            return rows;
+          };
+
+          const pushUndoSnapshot = () => {
+            const rows = captureCurrentSavedRows();
             const key = getUndoKey();
             if (!Array.isArray(undoStacks[key])) {
               undoStacks[key] = [];
@@ -2426,6 +2468,7 @@
             if (undoStacks[key].length > 30) {
               undoStacks[key].shift();
             }
+            redoStacks[key] = [];
             persistUndoStacks();
           };
 
@@ -4123,35 +4166,8 @@
             });
           };
 
-          const executeUndo = () => {
-            if (isTableDirty.value) {
-              if (tableBlurTimer) {
-                clearTimeout(tableBlurTimer);
-                tableBlurTimer = null;
-              }
-              for (const row of tableDoses.value) {
-                row.time = row.savedTime || '';
-                row.amount = row.savedAmount || '';
-              }
-              if (document.activeElement && typeof document.activeElement.blur === 'function') {
-                document.activeElement.blur();
-              }
-              return;
-            }
-
-            if (tableBlurTimer) {
-              clearTimeout(tableBlurTimer);
-              tableBlurTimer = null;
-            }
-
-            const key = getUndoKey();
-            const stack = undoStacks[key];
-            if (!Array.isArray(stack) || stack.length === 0) return;
-
-            const snapshot = stack.pop();
-            persistUndoStacks();
+          const applyRowsSnapshot = (snapshot) => {
             ensureLocalStatsObj();
-
             for (let k = 1; k <= 8; k++) {
               const snapRow = snapshot.find(r => Number(r.doseNumber) === k) || { time: '', amount: '' };
               let row = tableDoses.value.find(d => Number(d.doseNumber) === k);
@@ -4179,8 +4195,84 @@
                 });
               }
             }
-
             recomputeLocalTableSummary();
+          };
+
+          const executeUndo = () => {
+            const key = getUndoKey();
+            if (isTableDirty.value) {
+              if (tableBlurTimer) {
+                clearTimeout(tableBlurTimer);
+                tableBlurTimer = null;
+              }
+              const dirtyRows = [];
+              const validTyped = (tableDoses.value || [])
+                .map(d => {
+                  const t = normalizeTimeStr(d.time);
+                  const a = getParsedAmount(d.amount);
+                  const m = parseTimeToMinutes(t);
+                  return { time: t, mins: m !== null ? m : 9999, amount: a };
+                })
+                .filter(d => d.amount > 0)
+                .sort((a, b) => a.mins - b.mins);
+              for (let k = 1; k <= 8; k++) {
+                const v = validTyped[k - 1];
+                dirtyRows.push({
+                  doseNumber: k,
+                  time: v ? v.time : '',
+                  amount: v ? v.amount.toFixed(2) : ''
+                });
+              }
+              if (!Array.isArray(redoStacks[key])) redoStacks[key] = [];
+              redoStacks[key].push(dirtyRows);
+              if (redoStacks[key].length > 30) redoStacks[key].shift();
+              persistUndoStacks();
+
+              for (const row of tableDoses.value) {
+                row.time = row.savedTime || '';
+                row.amount = row.savedAmount || '';
+              }
+              if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+              }
+              return;
+            }
+
+            if (tableBlurTimer) {
+              clearTimeout(tableBlurTimer);
+              tableBlurTimer = null;
+            }
+
+            const stack = undoStacks[key];
+            if (!Array.isArray(stack) || stack.length === 0) return;
+
+            const currentRows = captureCurrentSavedRows();
+            if (!Array.isArray(redoStacks[key])) redoStacks[key] = [];
+            redoStacks[key].push(currentRows);
+            if (redoStacks[key].length > 30) redoStacks[key].shift();
+
+            const snapshot = stack.pop();
+            persistUndoStacks();
+            applyRowsSnapshot(snapshot);
+          };
+
+          const executeRedo = () => {
+            if (tableBlurTimer) {
+              clearTimeout(tableBlurTimer);
+              tableBlurTimer = null;
+            }
+            const key = getUndoKey();
+            const rStack = redoStacks[key];
+            if (!Array.isArray(rStack) || rStack.length === 0) return;
+
+            const currentRows = captureCurrentSavedRows();
+            if (!Array.isArray(undoStacks[key])) undoStacks[key] = [];
+            undoStacks[key].push(currentRows);
+            if (undoStacks[key].length > 30) undoStacks[key].shift();
+
+            const snapshot = rStack.pop();
+            persistUndoStacks();
+            applyRowsSnapshot(snapshot);
           };
 
           const stepDeleteTableAmount = (item) => {
@@ -5664,7 +5756,7 @@
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons,
-            canUndo, executeUndo,
+            canUndo, canRedo, executeUndo, executeRedo,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
