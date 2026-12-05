@@ -548,6 +548,20 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      .main-stats-btn {
+        width: 100%;
+        padding: clamp(6px, 1.1dvh, 9px) 12px;
+        background: #181818;
+        color: #64b5f6;
+        border: 1px solid #242424;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .main-stats-btn:active {
+        background: #222;
+      }
       .card {
         background: #181818;
         border: none;
@@ -556,7 +570,8 @@
       }
       .card-footer-actions {
         display: flex;
-        justify-content: flex-end;
+        justify-content: space-between;
+        align-items: center;
         margin-top: 6px;
       }
       .auto-plan-btn {
@@ -569,8 +584,12 @@
         font-weight: 600;
         cursor: pointer;
       }
-      .auto-plan-btn:active {
+      .auto-plan-btn:active:not(:disabled) {
         background: #222;
+      }
+      .auto-plan-btn:disabled {
+        opacity: 0.35;
+        cursor: default;
       }
       .doses-table {
         width: 100%;
@@ -1004,39 +1023,6 @@
       .compare-cost-detail span:nth-child(3) {
         text-align: right;
       }
-      .undo-toast {
-        position: fixed;
-        bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-        left: 50%;
-        transform: translateX(-50%);
-        background: #1e1e1e;
-        border: 1px solid #2e2e2e;
-        color: #fff;
-        padding: 10px 16px;
-        border-radius: 10px;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        z-index: 1100;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.6);
-        min-width: 260px;
-        font-size: 13px;
-        justify-content: space-between;
-      }
-      .undo-btn {
-        background: transparent;
-        color: #ef5350;
-        border: none;
-        font-weight: 700;
-        cursor: pointer;
-        font-size: 13px;
-        padding: 4px 8px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-      .undo-btn:active {
-        color: #f44336;
-      }
     </style>
   </head>
   <body>
@@ -1269,6 +1255,8 @@
         </div>
       </div>
 
+      <button type="button" class="main-stats-btn" @click="openStatsModal">Statistics</button>
+
       <!-- Compact Doses Table Card -->
       <div class="card">
         <div v-if="loading && !stats" class="loading">Loading...</div>
@@ -1312,8 +1300,9 @@
               </tr>
             </tbody>
           </table>
-          <div v-if="canAutoPlan" class="card-footer-actions">
-            <button type="button" class="auto-plan-btn" @click="autoPlanRemainingDay">Auto-plan rest</button>
+          <div class="card-footer-actions">
+            <button type="button" class="auto-plan-btn" :disabled="!canUndo" @click="executeUndo">Undo</button>
+            <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay">Auto-plan rest</button>
           </div>
         </template>
       </div>
@@ -1477,7 +1466,7 @@
             </button>
           </div>
 
-          <div class="settings-toggle-row">
+          <div class="settings-toggle-row" style="margin-bottom: 0;">
             <label style="margin: 0;">Notifications</label>
             <button
               type="button"
@@ -1488,8 +1477,6 @@
               {{ settingsForm.notifications ? 'ON' : 'OFF' }}
             </button>
           </div>
-
-          <button type="button" class="modal-secondary-btn" style="margin-bottom: 0;" @click="openStatsModal">Statistics</button>
         </div>
       </div>
 
@@ -1762,12 +1749,6 @@
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- 5s Undo Banner -->
-      <div v-if="showUndoToast" class="undo-toast" @click.stop>
-        <span>{{ undoToastText }} ({{ undoTimer }}s)</span>
-        <button type="button" class="undo-btn" @click="executeUndo">Undo</button>
       </div>
     </div>
 
@@ -2320,11 +2301,60 @@
             selectedTimelineDot.value = dot;
           };
 
-          const showUndoToast = ref(false);
-          const undoTimer = ref(5);
-          const undoToastText = ref('');
-          let undoCountdownInterval = null;
-          let lastInsertedDoseNumber = null;
+          let initialUndoStacks = {};
+          try {
+            const rawUndo = sessionStorage.getItem('taper_undo_v1');
+            if (rawUndo) initialUndoStacks = JSON.parse(rawUndo) || {};
+          } catch (_) {}
+          const undoStacks = reactive(initialUndoStacks);
+          let tableBlurTimer = null;
+
+          const persistUndoStacks = () => {
+            try {
+              sessionStorage.setItem('taper_undo_v1', JSON.stringify(undoStacks));
+            } catch (_) {}
+          };
+
+          const getUndoKey = () => `${sheetName.value}_${doseDate.value}`;
+
+          const isTableDirty = computed(() => {
+            for (const row of (tableDoses.value || [])) {
+              const normT = normalizeTimeStr(row.time);
+              const cleanA = getParsedAmount(row.amount);
+              const normA = cleanA > 0 ? cleanA.toFixed(2) : '';
+              if (normT !== (row.savedTime || '') || normA !== (row.savedAmount || '')) {
+                if (cleanA <= 0 && !(row.savedAmount && getParsedAmount(row.savedAmount) > 0)) continue;
+                return true;
+              }
+            }
+            return false;
+          });
+
+          const canUndo = computed(() => {
+            const stack = undoStacks[getUndoKey()];
+            return isTableDirty.value || (Array.isArray(stack) && stack.length > 0);
+          });
+
+          const pushUndoSnapshot = () => {
+            const rows = [];
+            for (let k = 1; k <= 8; k++) {
+              const existing = (tableDoses.value || []).find(d => Number(d.doseNumber) === k);
+              rows.push({
+                doseNumber: k,
+                time: existing ? (existing.savedTime || '') : '',
+                amount: existing ? (existing.savedAmount || '') : ''
+              });
+            }
+            const key = getUndoKey();
+            if (!Array.isArray(undoStacks[key])) {
+              undoStacks[key] = [];
+            }
+            undoStacks[key].push(rows);
+            if (undoStacks[key].length > 30) {
+              undoStacks[key].shift();
+            }
+            persistUndoStacks();
+          };
 
           const toggleCompare = (key) => {
             expandedCompare.value = expandedCompare.value === key ? null : key;
@@ -3587,6 +3617,21 @@
               if (targetMin >= endWindowMin) break;
             }
 
+            let planWillChange = false;
+            for (let k = 1; k <= 8; k++) {
+              const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
+              if (!row) continue;
+              const v = planned[k - 1];
+              const newTime = v ? v.time : '';
+              const newAmtStr = v ? v.amount.toFixed(2) : '';
+              if (newTime !== (row.savedTime || '') || newAmtStr !== (row.savedAmount || '')) {
+                planWillChange = true;
+                break;
+              }
+            }
+            if (!planWillChange) return;
+            pushUndoSnapshot();
+
             for (let k = 1; k <= 8; k++) {
               const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
               if (!row) continue;
@@ -3919,6 +3964,7 @@
 
             isUserModified.value = false;
             isManualTimeSet.value = false;
+            pushUndoSnapshot();
             ensureLocalStatsObj();
 
             const submitTime = time.value.trim();
@@ -3927,9 +3973,6 @@
               .map(d => ({ time: d.time, amount: getParsedAmount(d.amount) }));
             valid.push({ time: submitTime, amount: amountVal });
             valid.sort((a, b) => a.time.localeCompare(b.time));
-
-            const localIndex = valid.findIndex(v => v.time === submitTime && Math.abs(v.amount - amountVal) < 0.005) + 1;
-            lastInsertedDoseNumber = localIndex;
 
             const updatedDoses = [];
             for (let k = 1; k <= 8; k++) {
@@ -3970,18 +4013,6 @@
             applyDoseRecommendation(stats.value);
             checkAndScheduleDoseNotifications();
 
-            undoToastText.value = `Dose saved: ${amountVal.toFixed(2)} g`;
-            showUndoToast.value = true;
-            undoTimer.value = 5;
-            if (undoCountdownInterval) clearInterval(undoCountdownInterval);
-            undoCountdownInterval = setInterval(() => {
-              undoTimer.value--;
-              if (undoTimer.value <= 0) {
-                showUndoToast.value = false;
-                clearInterval(undoCountdownInterval);
-              }
-            }, 1000);
-
             enqueueWrite({
               action: 'saveDose',
               sheetName: sheetName.value,
@@ -3994,29 +4025,63 @@
           };
 
           const executeUndo = () => {
-            if (undoCountdownInterval) clearInterval(undoCountdownInterval);
-            showUndoToast.value = false;
-
-            const targetNum = lastInsertedDoseNumber;
-            if (!targetNum || !stats.value) return;
-
-            const item = tableDoses.value.find(it => Number(it.doseNumber) === Number(targetNum));
-            if (item) {
-              item.amount = '';
-              item.time = '';
-              item.savedTime = '';
-              item.savedAmount = '';
-              recomputeLocalTableSummary();
-
-              enqueueWrite({
-                action: 'saveSingleDoseSilent',
-                sheetName: sheetName.value,
-                dateStr: doseDate.value,
-                doseNumber: targetNum,
-                time: '',
-                amount: 0
-              });
+            if (isTableDirty.value) {
+              if (tableBlurTimer) {
+                clearTimeout(tableBlurTimer);
+                tableBlurTimer = null;
+              }
+              for (const row of tableDoses.value) {
+                row.time = row.savedTime || '';
+                row.amount = row.savedAmount || '';
+              }
+              if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+              }
+              return;
             }
+
+            if (tableBlurTimer) {
+              clearTimeout(tableBlurTimer);
+              tableBlurTimer = null;
+            }
+
+            const key = getUndoKey();
+            const stack = undoStacks[key];
+            if (!Array.isArray(stack) || stack.length === 0) return;
+
+            const snapshot = stack.pop();
+            persistUndoStacks();
+            ensureLocalStatsObj();
+
+            for (let k = 1; k <= 8; k++) {
+              const snapRow = snapshot.find(r => Number(r.doseNumber) === k) || { time: '', amount: '' };
+              let row = tableDoses.value.find(d => Number(d.doseNumber) === k);
+              if (!row) {
+                row = { doseNumber: k, time: '', amount: '', savedTime: '', savedAmount: '', hasData: false };
+                tableDoses.value.push(row);
+              }
+              const newTime = snapRow.time || '';
+              const newAmtNum = getParsedAmount(snapRow.amount);
+              const newAmtStr = newAmtNum > 0 ? newAmtNum.toFixed(2) : '';
+
+              if (newTime !== (row.savedTime || '') || newAmtStr !== (row.savedAmount || '') || newTime !== (row.time || '') || newAmtStr !== (row.amount || '')) {
+                row.time = newTime;
+                row.amount = newAmtStr;
+                row.savedTime = newTime;
+                row.savedAmount = newAmtStr;
+                row.hasData = newAmtNum > 0;
+                enqueueWrite({
+                  action: 'saveSingleDoseSilent',
+                  sheetName: sheetName.value,
+                  dateStr: doseDate.value,
+                  doseNumber: k,
+                  time: newTime,
+                  amount: newAmtNum
+                });
+              }
+            }
+
+            recomputeLocalTableSummary();
           };
 
           const stepDeleteTableAmount = (item) => {
@@ -4096,7 +4161,9 @@
 
           const onTableTimeBlur = (item) => {
             item.time = normalizeTimeStr(item.time);
-            setTimeout(() => {
+            if (tableBlurTimer) clearTimeout(tableBlurTimer);
+            tableBlurTimer = setTimeout(() => {
+              tableBlurTimer = null;
               const activeId = document.activeElement ? document.activeElement.id : '';
               if (activeId === 't_amount_' + item.doseNumber) return;
               if (item.time && item.time.trim() && getParsedAmount(item.amount) <= 0) {
@@ -4138,7 +4205,9 @@
           };
 
           const onTableAmountBlur = (item) => {
-            setTimeout(() => {
+            if (tableBlurTimer) clearTimeout(tableBlurTimer);
+            tableBlurTimer = setTimeout(() => {
+              tableBlurTimer = null;
               const activeId = document.activeElement ? document.activeElement.id : '';
               if (activeId === 't_time_' + item.doseNumber) return;
               if (getParsedAmount(item.amount) > 0 && (!item.time || !item.time.trim())) {
@@ -4299,6 +4368,21 @@
                 return { time: t, mins: m !== null ? m : 9999, amount: getParsedAmount(d.amount) };
               })
               .sort((a, b) => a.mins - b.mins);
+
+            let rowWillChange = false;
+            for (let k = 1; k <= 8; k++) {
+              const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
+              if (!row) continue;
+              const v = validSorted[k - 1];
+              const newTime = v ? v.time : '';
+              const newAmtStr = v ? v.amount.toFixed(2) : '';
+              if (newTime !== (row.savedTime || '') || newAmtStr !== (row.savedAmount || '')) {
+                rowWillChange = true;
+                break;
+              }
+            }
+            if (!rowWillChange) return;
+            pushUndoSnapshot();
 
             for (let k = 1; k <= 8; k++) {
               const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
@@ -4849,18 +4933,28 @@
 
           const periodDelta = computed(() => {
             pricePerGram.value;
+            const todayStr = getTodayDateStr();
             const curDays = chartRangeDays.value;
             const prevDays = buildPeriodDays(statsPeriodOffset.value + 1);
             const isRate = activeStatsMetric.value === 'rate';
 
-            const curValid = curDays.filter(d => d.hasData);
-            const prevValid = prevDays.filter(d => d.hasData);
-            if (!curValid.length || !prevValid.length) {
+            const curActuals = curDays.filter(d => d.hasData).map(d => d.val);
+            const prevActuals = prevDays.filter(d => d.hasData).map(d => d.val);
+            const allowEstFallback = curActuals.length === 0 && curDays.some(d => d.date >= todayStr);
+
+            const curVals = curActuals.length > 0
+              ? curActuals
+              : (allowEstFallback ? curDays.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0) : []);
+            const prevVals = prevActuals.length > 0
+              ? prevActuals
+              : (allowEstFallback ? prevDays.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0) : []);
+
+            if (!curVals.length || !prevVals.length) {
               return { text: '-', color: '#666', costText: '-', costColor: '#666' };
             }
 
-            const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
-            const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
+            const curAvg = curVals.reduce((a, b) => a + b, 0) / curVals.length;
+            const prevAvg = prevVals.reduce((a, b) => a + b, 0) / prevVals.length;
 
             if (!isRate) {
               const rawDiff = (curAvg - prevAvg) * activeStatsRange.value;
@@ -5426,7 +5520,7 @@
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons,
-            showUndoToast, undoTimer, undoToastText, executeUndo,
+            canUndo, executeUndo,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
