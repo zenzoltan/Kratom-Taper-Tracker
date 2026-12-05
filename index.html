@@ -2156,10 +2156,102 @@
             return `${profile}_${dayType}`;
           };
 
-          const getModeSettings = (profile = sheetName.value, dayType = activeDayType.value) => {
+          const extractModeSnapshot = (m, fromDate) => ({
+            fromDate,
+            days: (m && m.days >= 1 && m.days <= 10) ? m.days : 2,
+            stepDrop: (m && m.stepDrop && !isNaN(parseFloat(m.stepDrop))) ? parseFloat(m.stepDrop) : 0.01,
+            capAnchor: (m && m.capAnchor) ? { ...m.capAnchor } : null,
+            rateAnchor: (m && m.rateAnchor) ? { ...m.rateAnchor } : null,
+            morning: (m && m.morning !== undefined) ? m.morning : null,
+            morningAnchorDate: (m && m.morningAnchorDate) ? m.morningAnchorDate : fromDate,
+            morningDelay: (m && m.morningDelay) ? m.morningDelay : '',
+            hold: !!(m && m.hold),
+            holdDate: (m && m.holdDate) ? m.holdDate : null
+          });
+
+          const getNormalizedModeHistory = (profile, rawMode) => {
+            if (!rawMode || typeof rawMode !== 'object') return [];
+            if (Array.isArray(rawMode.history) && rawMode.history.length > 0) {
+              return rawMode.history
+                .filter(e => e && e.fromDate)
+                .slice()
+                .sort((a, b) => String(a.fromDate).localeCompare(String(b.fromDate)));
+            }
+
+            let curFrom = (rawMode.rateAnchor && rawMode.rateAnchor.dateStr) ? rawMode.rateAnchor.dateStr : '2026-11-18';
+            if (curFrom === '2026-12-05') {
+              const cachedDec5 = safeStorageGet(`taper_fast_cache_v24_${profile}_2026-12-05`, true);
+              const dec5Count = (cachedDec5 && Array.isArray(cachedDec5.allDoses))
+                ? cachedDec5.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0).length
+                : 0;
+              if (dec5Count >= 6) {
+                curFrom = '2026-12-06';
+              }
+            }
+
+            const hist = [];
+            if (profile === 'Zoli' && curFrom >= '2026-12-05' && rawMode.rateAnchor && parseFloat(rawMode.rateAnchor.rate) < 1.19) {
+              hist.push({
+                fromDate: '2026-01-01',
+                days: (rawMode.days >= 1 && rawMode.days <= 10) ? rawMode.days : 3,
+                stepDrop: (rawMode.stepDrop && !isNaN(parseFloat(rawMode.stepDrop))) ? parseFloat(rawMode.stepDrop) : 0.01,
+                capAnchor: rawMode.capAnchor ? { ...rawMode.capAnchor } : { dateStr: '2026-11-10', cap: 3.67 },
+                rateAnchor: { dateStr: '2026-01-01', rate: 1.19 },
+                morning: rawMode.morning !== undefined ? rawMode.morning : null,
+                morningAnchorDate: '2026-01-01',
+                morningDelay: rawMode.morningDelay || '',
+                hold: true,
+                holdDate: '2026-01-01'
+              });
+            }
+
+            hist.push(extractModeSnapshot(rawMode, curFrom));
+            return hist.sort((a, b) => String(a.fromDate).localeCompare(String(b.fromDate)));
+          };
+
+          const migrateSettingsMap = (settingsObj, syncToCloud = false) => {
+            if (!settingsObj || typeof settingsObj !== 'object') return settingsObj;
+            const out = { ...settingsObj };
+            for (const key of Object.keys(out)) {
+              const rawMode = out[key];
+              if (!rawMode || typeof rawMode !== 'object') continue;
+              if (!Array.isArray(rawMode.history) || rawMode.history.length === 0) {
+                const profile = key.split('_')[0];
+                const hist = getNormalizedModeHistory(profile, rawMode);
+                const updated = { ...rawMode, history: hist };
+                out[key] = updated;
+                if (syncToCloud) {
+                  enqueueWrite({
+                    action: 'saveSettings',
+                    key,
+                    payload: JSON.stringify(updated)
+                  });
+                }
+              }
+            }
+            return out;
+          };
+
+          cloudSettings.value = migrateSettingsMap(cloudSettings.value, false);
+
+          const getModeSettings = (profile = sheetName.value, dayType = activeDayType.value, forDateStr = null) => {
             settingsVersion.value;
             const key = getSettingsKey(profile, dayType);
-            return (cloudSettings.value && cloudSettings.value[key]) ? cloudSettings.value[key] : null;
+            const rawMode = (cloudSettings.value && cloudSettings.value[key]) ? cloudSettings.value[key] : null;
+            if (!rawMode || !forDateStr) return rawMode;
+
+            const hist = getNormalizedModeHistory(profile, rawMode);
+            if (!hist.length) return rawMode;
+
+            let matched = hist[0];
+            for (const entry of hist) {
+              if (entry.fromDate <= forDateStr) {
+                matched = entry;
+              } else {
+                break;
+              }
+            }
+            return { ...rawMode, ...matched };
           };
 
           const getEffectiveDateForMode = (dateStr, mode) => {
@@ -2453,8 +2545,9 @@
             if (hasPendingSettings) return;
             callApi({ action: 'getSettings' }, (res) => {
               if (res && res.success && res.settings && typeof res.settings === 'object') {
-                cloudSettings.value = res.settings;
-                safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, res.settings);
+                const migrated = migrateSettingsMap(res.settings, true);
+                cloudSettings.value = migrated;
+                safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, migrated);
                 settingsVersion.value++;
                 checkAndScheduleDoseNotifications();
                 if (stats.value && !isUserModified.value) applyDoseRecommendation(stats.value);
@@ -2498,25 +2591,25 @@
             }
           };
 
-          const getStepDays = (profile = sheetName.value, dayType = activeDayType.value) => {
-            const mode = getModeSettings(profile, dayType);
+          const getStepDays = (profile = sheetName.value, dayType = activeDayType.value, dateStr = null) => {
+            const mode = getModeSettings(profile, dayType, dateStr);
             if (mode && mode.days >= 1 && mode.days <= 10) return mode.days;
             const legacyDays = parseInt(safeStorageGet('taper_step_days_v1_' + profile), 10);
             return (isNaN(legacyDays) || legacyDays < 1 || legacyDays > 10) ? 2 : legacyDays;
           };
 
-          const getStepDrop = (profile = sheetName.value, dayType = activeDayType.value) => {
-            const mode = getModeSettings(profile, dayType);
+          const getStepDrop = (profile = sheetName.value, dayType = activeDayType.value, dateStr = null) => {
+            const mode = getModeSettings(profile, dayType, dateStr);
             const val = mode && mode.stepDrop ? parseFloat(mode.stepDrop) : 0.01;
             return (!isNaN(val) && val >= 0.01) ? parseFloat(val.toFixed(2)) : 0.01;
           };
 
           const getMorningDose = (profile = sheetName.value, dayType = activeDayType.value, dateStr = doseDate.value) => {
-            const mode = getModeSettings(profile, dayType);
+            const mode = getModeSettings(profile, dayType, dateStr);
             const val = mode && mode.morning ? parseFloat(mode.morning) : 0;
             if (isNaN(val) || val <= 0) return null;
 
-            const stepDays = getStepDays(profile, dayType);
+            const stepDays = getStepDays(profile, dayType, dateStr);
             const effDateStr = getEffectiveDateForMode(dateStr, mode);
             const anchorDateStr = (mode && mode.morningAnchorDate)
               ? mode.morningAnchorDate
@@ -2538,8 +2631,8 @@
             return parseFloat(val.toFixed(2));
           };
 
-          const getMorningDelayHours = (profile = sheetName.value, dayType = activeDayType.value) => {
-            const mode = getModeSettings(profile, dayType);
+          const getMorningDelayHours = (profile = sheetName.value, dayType = activeDayType.value, dateStr = doseDate.value) => {
+            const mode = getModeSettings(profile, dayType, dateStr);
             const raw = mode ? mode.morningDelay : null;
             if (raw === undefined || raw === null || raw === '') return 0;
             if (typeof raw === 'string' && raw.indexOf(':') !== -1) {
@@ -2551,11 +2644,11 @@
           };
 
           const getDoseCap = (dateStr, profile = sheetName.value, dayType = activeDayType.value, doseNumber = null) => {
-            const stepDays = getStepDays(profile, dayType);
+            const stepDays = getStepDays(profile, dayType, dateStr);
             let baseDate = new Date(2026, 10, 10);
             let baseCap = 3.67;
 
-            const mode = getModeSettings(profile, dayType);
+            const mode = getModeSettings(profile, dayType, dateStr);
             const effDateStr = getEffectiveDateForMode(dateStr, mode);
             const anchor = (mode && mode.capAnchor) ? mode.capAnchor : safeStorageGet('taper_custom_cap_anchor_v1_' + profile, true);
             if (anchor && anchor.dateStr && !isNaN(parseFloat(anchor.cap))) {
@@ -2568,7 +2661,7 @@
             const parts = (effDateStr || '').split('-');
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-              const diffDays = Math.floor((cur.getTime() - baseDate.getTime()) / 86400000);
+              const diffDays = Math.max(0, Math.floor((cur.getTime() - baseDate.getTime()) / 86400000));
               const fullSteps = Math.floor(diffDays / stepDays);
               let cap = Math.max(0.1, parseFloat((baseCap - fullSteps * 0.01).toFixed(2)));
 
@@ -2587,12 +2680,12 @@
           };
 
           const getRecommendationRate = (dateStr, profile = sheetName.value, dayType = activeDayType.value, doseNumber = null) => {
-            const stepDays = getStepDays(profile, dayType);
-            const stepDrop = getStepDrop(profile, dayType);
+            const stepDays = getStepDays(profile, dayType, dateStr);
+            const stepDrop = getStepDrop(profile, dayType, dateStr);
             let baseDate = new Date(2026, 10, 18);
             let baseRate = 1.19;
 
-            const mode = getModeSettings(profile, dayType);
+            const mode = getModeSettings(profile, dayType, dateStr);
             const effDateStr = getEffectiveDateForMode(dateStr, mode);
             const anchor = (mode && mode.rateAnchor) ? mode.rateAnchor : safeStorageGet('taper_custom_rate_anchor_v1_' + profile, true);
             if (anchor && anchor.dateStr && !isNaN(parseFloat(anchor.rate))) {
@@ -2605,7 +2698,7 @@
             const parts = (effDateStr || '').split('-');
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-              const diffDays = Math.floor((cur.getTime() - baseDate.getTime()) / 86400000);
+              const diffDays = Math.max(0, Math.floor((cur.getTime() - baseDate.getTime()) / 86400000));
               const fullSteps = Math.floor(diffDays / stepDays);
               let rate = Math.max(0.1, parseFloat((baseRate - fullSteps * stepDrop).toFixed(2)));
 
@@ -2619,6 +2712,31 @@
                 }
               }
               return rate;
+            }
+            return baseRate;
+          };
+
+          const getDailyTargetRate = (dateStr, profile = sheetName.value, dayType = activeDayType.value) => {
+            const stepDays = getStepDays(profile, dayType, dateStr);
+            const stepDrop = getStepDrop(profile, dayType, dateStr);
+            let baseDate = new Date(2026, 10, 18);
+            let baseRate = 1.19;
+
+            const mode = getModeSettings(profile, dayType, dateStr);
+            const effDateStr = getEffectiveDateForMode(dateStr, mode);
+            const anchor = (mode && mode.rateAnchor) ? mode.rateAnchor : safeStorageGet('taper_custom_rate_anchor_v1_' + profile, true);
+            if (anchor && anchor.dateStr && !isNaN(parseFloat(anchor.rate))) {
+              const bp = anchor.dateStr.split('-');
+              if (bp.length === 3) {
+                baseDate = new Date(parseInt(bp[0], 10), parseInt(bp[1], 10) - 1, parseInt(bp[2], 10));
+                baseRate = parseFloat(anchor.rate);
+              }
+            }
+            const parts = (effDateStr || '').split('-');
+            if (parts.length === 3) {
+              const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+              const diffDays = Math.max(0, Math.floor((cur.getTime() - baseDate.getTime()) / 86400000));
+              return Math.max(0.1, baseRate - (diffDays / stepDays) * stepDrop);
             }
             return baseRate;
           };
@@ -3008,7 +3126,7 @@
             const baseWake = getBaseWakeTime(stats.value);
             if (!baseWake) return 'Est: -';
 
-            const recRate = currentRecRate.value;
+            const recRate = getDailyTargetRate(doseDate.value, sheetName.value, activeDayType.value);
             const cap = currentCap.value;
             if (!recRate || recRate <= 0) return 'Est: -';
 
@@ -4421,22 +4539,32 @@
             const key = getSettingsKey(sheetName.value, activeDayType.value);
             const days = Math.min(10, Math.max(1, Math.round(settingsForm.days || 2)));
             const existing = getModeSettings(sheetName.value, activeDayType.value) || {};
+            const prevHistory = getNormalizedModeHistory(sheetName.value, existing);
+
+            const todayStr = getTodayDateStr();
+            let effFromDate = doseDate.value || todayStr;
+            if (effFromDate === todayStr && stats.value && Array.isArray(stats.value.allDoses)) {
+              const validToday = stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0).length;
+              if (validToday >= 8) {
+                effFromDate = getDateStrOffset(-1, todayStr);
+              }
+            }
 
             const maxVal = getParsedAmount(settingsForm.max);
             const capAnchor = maxVal > 0
-              ? { dateStr: doseDate.value, cap: parseFloat(maxVal.toFixed(2)) }
+              ? { dateStr: effFromDate, cap: parseFloat(maxVal.toFixed(2)) }
               : existing.capAnchor;
 
             const rateVal = getParsedAmount(settingsForm.rate);
             const rateAnchor = rateVal > 0
-              ? { dateStr: doseDate.value, rate: parseFloat(rateVal.toFixed(2)) }
+              ? { dateStr: effFromDate, rate: parseFloat(rateVal.toFixed(2)) }
               : existing.rateAnchor;
 
             const dropVal = getParsedAmount(settingsForm.stepDrop);
             const stepDrop = dropVal >= 0.01 ? parseFloat(dropVal.toFixed(2)) : 0.01;
 
             const quitAnchor = {
-              dateStr: doseDate.value,
+              dateStr: effFromDate,
               quitDays: Math.max(0, Math.round(Number(settingsForm.quitDays) || 0))
             };
 
@@ -4448,7 +4576,7 @@
             const morningDelay = (delayMins !== null && delayMins > 0) ? normDelay : '';
 
             const hold = !!settingsForm.hold;
-            const holdDate = hold ? (existing.hold && existing.holdDate ? existing.holdDate : doseDate.value) : null;
+            const holdDate = hold ? (existing.hold && existing.holdDate ? existing.holdDate : effFromDate) : null;
             const notifications = !!settingsForm.notifications;
 
             const pFt = parseInt(settingsForm.priceFt, 10);
@@ -4457,7 +4585,29 @@
             if (!isNaN(pGr) && pGr > 0) pricing.priceGrams = pGr;
             safeStorageSet(PRICING_CACHE_KEY, { priceFt: pricing.priceFt, priceGrams: pricing.priceGrams });
 
-            const modeObj = { days, stepDrop, quitAnchor, capAnchor, rateAnchor, morning, morningAnchorDate: doseDate.value, morningDelay, hold, holdDate, notifications };
+            const newSnapshot = extractModeSnapshot(
+              { days, stepDrop, capAnchor, rateAnchor, morning, morningAnchorDate: effFromDate, morningDelay, hold, holdDate },
+              effFromDate
+            );
+            const updatedHistory = [
+              ...prevHistory.filter(e => e.fromDate < effFromDate),
+              newSnapshot
+            ].sort((a, b) => String(a.fromDate).localeCompare(String(b.fromDate)));
+
+            const modeObj = {
+              days,
+              stepDrop,
+              quitAnchor,
+              capAnchor,
+              rateAnchor,
+              morning,
+              morningAnchorDate: effFromDate,
+              morningDelay,
+              hold,
+              holdDate,
+              notifications,
+              history: updatedHistory
+            };
             cloudSettings.value = { ...cloudSettings.value, [key]: modeObj };
             safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
 
@@ -4497,14 +4647,18 @@
           };
 
           const openSettingsModal = () => {
+            const mode = getModeSettings(sheetName.value, activeDayType.value);
+            const lookupDate = (mode && mode.rateAnchor && mode.rateAnchor.dateStr && mode.rateAnchor.dateStr > doseDate.value)
+              ? mode.rateAnchor.dateStr
+              : doseDate.value;
+
             settingsForm.days = getStepDays(sheetName.value, activeDayType.value);
-            settingsForm.max = getDoseCap(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
-            settingsForm.rate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value).toFixed(2);
+            settingsForm.max = getDoseCap(lookupDate, sheetName.value, activeDayType.value).toFixed(2);
+            settingsForm.rate = getRecommendationRate(lookupDate, sheetName.value, activeDayType.value).toFixed(2);
             settingsForm.stepDrop = getStepDrop(sheetName.value, activeDayType.value).toFixed(2);
 
-            const mode = getModeSettings(sheetName.value, activeDayType.value);
             settingsForm.hold = !!(mode && mode.hold);
-            const effDateStr = getEffectiveDateForMode(doseDate.value || getTodayDateStr(), mode);
+            const effDateStr = getEffectiveDateForMode(lookupDate || getTodayDateStr(), mode);
 
             if (mode && mode.quitAnchor && mode.quitAnchor.dateStr && !isNaN(Number(mode.quitAnchor.quitDays))) {
               const bp = mode.quitAnchor.dateStr.split('-');
@@ -4874,7 +5028,7 @@
                 ? rec.dayType
                 : (filterDt !== 'all' ? filterDt : normalizeDayType(sheetName.value, dStr, ''));
 
-              const targetRate = getRecommendationRate(dStr, sheetName.value, dayTypeForTarget);
+              const targetRate = getDailyTargetRate(dStr, sheetName.value, dayTypeForTarget);
               const targetBuf = getBufferHoursForDay(sheetName.value, dayTypeForTarget);
               const targetVal = isRate ? targetRate : (targetRate * (16 + targetBuf));
 
@@ -5211,15 +5365,21 @@
             const coords = chartData.value.coords || [];
             if (idx === null || idx < 0 || idx >= coords.length) return null;
             const pt = coords[idx];
-            const unit = activeStatsMetric.value === 'rate' ? 'g/h' : 'g';
-            const tStr = pt.targetVal > 0 ? ` / ${pt.targetVal.toFixed(2)}` : '';
+            const isRate = activeStatsMetric.value === 'rate';
+            const unit = isRate ? 'g/h' : 'g';
+            const fmtTarget = (v) => {
+              if (!isRate) return v.toFixed(2);
+              const r3 = Math.round(v * 1000) / 1000;
+              return Math.abs(r3 * 100 - Math.round(r3 * 100)) < 0.001 ? r3.toFixed(2) : r3.toFixed(3);
+            };
+            const tStr = pt.targetVal > 0 ? ` / ${fmtTarget(pt.targetVal)}` : '';
             return {
               x: pt.x,
               y: pt.y,
               targetY: pt.targetY,
               date: pt.date,
               hasData: pt.hasData,
-              label: pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : (pt.targetVal > 0 ? `${pt.targetVal.toFixed(2)} ${unit}` : '-')
+              label: pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : (pt.targetVal > 0 ? `${fmtTarget(pt.targetVal)} ${unit}` : '-')
             };
           });
 
