@@ -532,12 +532,33 @@
         font-size: 9.45px;
         color: #787878;
         margin-top: 1px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .card {
         background: #181818;
         border: none;
         border-radius: 12px;
         padding: clamp(8px, 1.5dvh, 13px) 14px;
+      }
+      .card-footer-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 6px;
+      }
+      .auto-plan-btn {
+        background: #121212;
+        color: #64b5f6;
+        border: 1px solid #242424;
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .auto-plan-btn:active {
+        background: #222;
       }
       .doses-table {
         width: 100%;
@@ -702,6 +723,10 @@
         background: rgba(129, 199, 132, 0.22);
         color: #81c784;
       }
+      .settings-toggle-btn.hold-active {
+        background: rgba(255, 183, 77, 0.22);
+        color: #ffb74d;
+      }
       .modal-secondary-btn {
         width: 100%;
         margin-bottom: 8px;
@@ -727,14 +752,15 @@
       }
       .range-tab {
         flex: 1;
-        padding: 6px 8px;
+        padding: 6px 4px;
         background: transparent;
         color: #777;
         border: none;
         border-radius: 6px;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
+        white-space: nowrap;
       }
       .range-tab.active {
         background: #282828;
@@ -767,15 +793,21 @@
         background: #282828;
         color: #fff;
       }
-      .stats-period-btn:disabled {
-        opacity: 0.25;
-        cursor: default;
+      .stats-period-center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
       }
       .stats-period-label {
         font-size: 11px;
         font-weight: 600;
         color: #ccc;
         letter-spacing: 0.2px;
+      }
+      .stats-period-delta {
+        font-size: 9.5px;
+        font-weight: 600;
       }
       .stats-summary-bar {
         background: #121212;
@@ -812,6 +844,9 @@
       }
       .stats-summary-item strong {
         color: #fff;
+      }
+      .stats-summary-item strong.est-val {
+        color: #64b5f6;
       }
       .stats-cost-row {
         display: grid;
@@ -1054,7 +1089,7 @@
             required
           >
         </div>
-        <button type="button" class="settings-btn" @click="openSettingsModal" aria-label="Settings">
+        <button type="button" class="settings-btn" @click="openSettingsModal" aria-label="Settings" :style="isCurrentModeOnHold ? { color: '#ffb74d' } : {}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -1186,12 +1221,12 @@
         <div class="stat-tile">
           <span class="stat-tile-label">Rate</span>
           <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
-          <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h</span>
+          <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
         </div>
         <div class="stat-tile">
           <span class="stat-tile-label">Elapsed</span>
           <span class="stat-tile-value">{{ liveElapsed }}</span>
-          <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
+          <span class="stat-tile-sub">Awake: {{ liveAwake }}<template v-if="elapsedCountdown"> · <span :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></template></span>
         </div>
         <div class="stat-tile">
           <span class="stat-tile-label">Today</span>
@@ -1209,44 +1244,49 @@
       <div class="card">
         <div v-if="loading && !stats" class="loading">Loading...</div>
         <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
-        <table v-else class="doses-table">
-          <tbody>
-            <tr v-for="item in activeTableDoses" :key="item.doseNumber">
-              <td class="dose-num-cell">{{ item.doseNumber }}</td>
-              <td class="dose-time-cell">
-                <input
-                  type="text"
-                  :id="'t_time_' + item.doseNumber"
-                  class="table-input"
-                  maxlength="5"
-                  inputmode="numeric"
-                  enterkeyhint="done"
-                  :placeholder="getTableSuggestedTime(item) || '00:00'"
-                  :value="item.time"
-                  @input="onTableTimeInput($event, item)"
-                  @beforeinput="handleTableTimeBeforeInput($event, item)"
-                  @keydown="handleTableTimeKeydown($event, item)"
-                  @blur="onTableTimeBlur(item)"
-                >
-              </td>
-              <td class="dose-amt-cell">
-                <input
-                  type="text"
-                  :id="'t_amount_' + item.doseNumber"
-                  class="table-input"
-                  inputmode="numeric"
-                  enterkeyhint="done"
-                  :placeholder="getTableSuggestedAmount(item) || '0.00'"
-                  :value="item.amount"
-                  @input="onTableAmountInput($event, item)"
-                  @beforeinput="handleTableAmountBeforeInput($event, item)"
-                  @keydown="handleTableAmountKeydown($event, item)"
-                  @blur="onTableAmountBlur(item)"
-                >
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <template v-else>
+          <table class="doses-table">
+            <tbody>
+              <tr v-for="item in activeTableDoses" :key="item.doseNumber">
+                <td class="dose-num-cell">{{ item.doseNumber }}</td>
+                <td class="dose-time-cell">
+                  <input
+                    type="text"
+                    :id="'t_time_' + item.doseNumber"
+                    class="table-input"
+                    maxlength="5"
+                    inputmode="numeric"
+                    enterkeyhint="done"
+                    :placeholder="getTableSuggestedTime(item) || '00:00'"
+                    :value="item.time"
+                    @input="onTableTimeInput($event, item)"
+                    @beforeinput="handleTableTimeBeforeInput($event, item)"
+                    @keydown="handleTableTimeKeydown($event, item)"
+                    @blur="onTableTimeBlur(item)"
+                  >
+                </td>
+                <td class="dose-amt-cell">
+                  <input
+                    type="text"
+                    :id="'t_amount_' + item.doseNumber"
+                    class="table-input"
+                    inputmode="numeric"
+                    enterkeyhint="done"
+                    :placeholder="getTableSuggestedAmount(item) || '0.00'"
+                    :value="item.amount"
+                    @input="onTableAmountInput($event, item)"
+                    @beforeinput="handleTableAmountBeforeInput($event, item)"
+                    @keydown="handleTableAmountKeydown($event, item)"
+                    @blur="onTableAmountBlur(item)"
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="canAutoPlan" class="card-footer-actions">
+            <button type="button" class="auto-plan-btn" @click="autoPlanRemainingDay">Auto-plan rest</button>
+          </div>
+        </template>
       </div>
 
       <!-- Settings Modal -->
@@ -1397,6 +1437,18 @@
           </div>
 
           <div class="settings-toggle-row">
+            <label style="margin: 0;">Taper hold</label>
+            <button
+              type="button"
+              class="settings-toggle-btn"
+              :class="{ 'hold-active': settingsForm.hold }"
+              @click="toggleSettingsHold"
+            >
+              {{ settingsForm.hold ? 'ON' : 'OFF' }}
+            </button>
+          </div>
+
+          <div class="settings-toggle-row">
             <label style="margin: 0;">Notifications</label>
             <button
               type="button"
@@ -1423,6 +1475,8 @@
           <div class="range-tabs">
             <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'total' }" @click="setStatsMetric('total')">Gram</button>
             <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'rate' }" @click="setStatsMetric('rate')">Rate</button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'interval' }" @click="setStatsMetric('interval')">Interval</button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'delay' }" @click="setStatsMetric('delay')">Delay</button>
           </div>
 
           <div class="range-tabs">
@@ -1445,7 +1499,10 @@
 
           <div class="stats-period-nav">
             <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)"><</button>
-            <span class="stats-period-label">{{ statsPeriodLabel }}</span>
+            <div class="stats-period-center">
+              <span class="stats-period-label">{{ statsPeriodLabel }}</span>
+              <span v-if="periodDelta.text" class="stats-period-delta" :style="{ color: periodDelta.color }">{{ periodDelta.text }}</span>
+            </div>
             <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(1)">></button>
           </div>
 
@@ -1455,10 +1512,10 @@
             @click="toggleSummaryCost"
           >
             <div class="stats-summary-row" :class="{ 'grid-4': activeStatsMetric === 'total' }">
-              <div v-if="activeStatsMetric === 'total'" class="stats-summary-item"><span>Total</span><strong>{{ chartStats.total }}</strong></div>
-              <div class="stats-summary-item"><span>Avg</span><strong>{{ chartStats.avg }}</strong></div>
-              <div class="stats-summary-item"><span>Min</span><strong>{{ chartStats.min }}</strong></div>
-              <div class="stats-summary-item"><span>Max</span><strong>{{ chartStats.max }}</strong></div>
+              <div v-if="activeStatsMetric === 'total'" class="stats-summary-item"><span>{{ chartStats.isEst ? 'Est Total' : 'Total' }}</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.total }}</strong></div>
+              <div class="stats-summary-item"><span>{{ chartStats.isEst ? 'Est Avg' : 'Avg' }}</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.avg }}</strong></div>
+              <div class="stats-summary-item"><span>Min</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.min }}</strong></div>
+              <div class="stats-summary-item"><span>Max</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.max }}</strong></div>
             </div>
             <div v-if="showSummaryCost && activeStatsMetric === 'total'" class="stats-cost-row">
               <span>{{ chartStats.totalCost }}</span>
@@ -1512,7 +1569,8 @@
 
               <polygon v-if="chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
               <polyline v-if="chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#64b5f6" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4,3" />
-              <polyline v-if="chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+              <polyline v-if="chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" :stroke-opacity="chartData.ma7Points ? 0.55 : 1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+              <polyline v-if="chartData.ma7Points" :points="chartData.ma7Points" fill="none" stroke="#ffb74d" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
               <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="chartTheme.color" />
 
               <line
@@ -1557,7 +1615,7 @@
             </div>
           </div>
 
-          <div class="stats-compare-box">
+          <div v-if="activeStatsMetric === 'total' || activeStatsMetric === 'rate'" class="stats-compare-box">
             <div class="compare-item">
               <div class="compare-row" @click="toggleCompare('daily')">
                 <span class="compare-label">{{ comparisons.daily.label }}</span>
@@ -1793,6 +1851,14 @@
         return (isNaN(h) || isNaN(m)) ? null : h * 60 + m;
       }
 
+      function formatMinutesToHM(min) {
+        if (min === null || isNaN(min) || min < 0) return '-';
+        const rounded = Math.round(min);
+        const h = Math.floor(rounded / 60);
+        const m = rounded % 60;
+        return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, '0')}m`;
+      }
+
       function getBufferHoursForDay(profileName, dayTypeStr) {
         if (profileName === 'Zoli') {
           const dt = String(dayTypeStr || '').toLowerCase();
@@ -1894,6 +1960,39 @@
         const h = Math.floor(avgMin / 60);
         const m = String(avgMin % 60).padStart(2, '0');
         return { avgDose, avgInterval: `${h}:${m}` };
+      }
+
+      function computeTimingMetrics(dayStats) {
+        if (!dayStats || !Array.isArray(dayStats.allDoses)) return { avgIntervalMin: null, firstDelayMin: null };
+        const valid = dayStats.allDoses
+          .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+          .slice()
+          .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+        if (!valid.length) return { avgIntervalMin: null, firstDelayMin: null };
+
+        let avgIntervalMin = null;
+        if (valid.length >= 2) {
+          let totalDiff = 0;
+          let count = 0;
+          for (let i = 1; i < valid.length; i++) {
+            let diff = parseTimeToMinutes(valid[i].time) - parseTimeToMinutes(valid[i - 1].time);
+            if (diff < 0) diff += 1440;
+            totalDiff += diff;
+            count++;
+          }
+          if (count > 0) avgIntervalMin = totalDiff / count;
+        }
+
+        let firstDelayMin = null;
+        const wakeM = parseTimeToMinutes(String(dayStats.wakeTime || '').trim());
+        const firstM = parseTimeToMinutes(valid[0].time);
+        if (wakeM !== null && firstM !== null) {
+          let d = firstM - wakeM;
+          if (d < 0) d = Math.abs(d) <= 3 ? 0 : d + 1440;
+          if (d >= 0 && d <= 720) firstDelayMin = d;
+        }
+
+        return { avgIntervalMin, firstDelayMin };
       }
 
       function callApi(params, onSuccess, onError, attempt = 1, silent = false) {
@@ -2088,6 +2187,18 @@
             return (cloudSettings.value && cloudSettings.value[key]) ? cloudSettings.value[key] : null;
           };
 
+          const getEffectiveDateForMode = (dateStr, mode) => {
+            if (mode && mode.hold && mode.holdDate && dateStr && dateStr > mode.holdDate) {
+              return mode.holdDate;
+            }
+            return dateStr;
+          };
+
+          const isCurrentModeOnHold = computed(() => {
+            const mode = getModeSettings(sheetName.value, activeDayType.value);
+            return !!(mode && mode.hold);
+          });
+
           const getNotificationsEnabledForMode = (profile = sheetName.value, dayType = activeDayType.value) => {
             const mode = getModeSettings(profile, dayType);
             if (mode && typeof mode.notifications === 'boolean') {
@@ -2113,6 +2224,7 @@
             stepDrop: '0.01',
             morning: '',
             morningDelay: '',
+            hold: false,
             notifications: false,
             priceFt: '16500',
             priceGrams: '250'
@@ -2362,13 +2474,14 @@
             if (isNaN(val) || val <= 0) return null;
 
             const stepDays = getStepDays(profile, dayType);
+            const effDateStr = getEffectiveDateForMode(dateStr, mode);
             const anchorDateStr = (mode && mode.morningAnchorDate)
               ? mode.morningAnchorDate
               : ((mode && mode.rateAnchor && mode.rateAnchor.dateStr) ? mode.rateAnchor.dateStr : null);
 
-            if (anchorDateStr && dateStr) {
+            if (anchorDateStr && effDateStr) {
               const bp = anchorDateStr.split('-');
-              const cp = String(dateStr).split('-');
+              const cp = String(effDateStr).split('-');
               if (bp.length === 3 && cp.length === 3) {
                 const baseDate = new Date(parseInt(bp[0], 10), parseInt(bp[1], 10) - 1, parseInt(bp[2], 10));
                 const cur = new Date(parseInt(cp[0], 10), parseInt(cp[1], 10) - 1, parseInt(cp[2], 10));
@@ -2400,6 +2513,7 @@
             let baseCap = 3.67;
 
             const mode = getModeSettings(profile, dayType);
+            const effDateStr = getEffectiveDateForMode(dateStr, mode);
             const anchor = (mode && mode.capAnchor) ? mode.capAnchor : safeStorageGet('taper_custom_cap_anchor_v1_' + profile, true);
             if (anchor && anchor.dateStr && !isNaN(parseFloat(anchor.cap))) {
               const bp = anchor.dateStr.split('-');
@@ -2408,7 +2522,7 @@
                 baseCap = parseFloat(anchor.cap);
               }
             }
-            const parts = (dateStr || '').split('-');
+            const parts = (effDateStr || '').split('-');
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
               const diffDays = Math.floor((cur.getTime() - baseDate.getTime()) / 86400000);
@@ -2436,6 +2550,7 @@
             let baseRate = 1.19;
 
             const mode = getModeSettings(profile, dayType);
+            const effDateStr = getEffectiveDateForMode(dateStr, mode);
             const anchor = (mode && mode.rateAnchor) ? mode.rateAnchor : safeStorageGet('taper_custom_rate_anchor_v1_' + profile, true);
             if (anchor && anchor.dateStr && !isNaN(parseFloat(anchor.rate))) {
               const bp = anchor.dateStr.split('-');
@@ -2444,7 +2559,7 @@
                 baseRate = parseFloat(anchor.rate);
               }
             }
-            const parts = (dateStr || '').split('-');
+            const parts = (effDateStr || '').split('-');
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
               const diffDays = Math.floor((cur.getTime() - baseDate.getTime()) / 86400000);
@@ -2813,6 +2928,33 @@
             const h = Math.floor(totalMinutes / 60);
             const m = totalMinutes % 60;
             return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, '0')} min`;
+          });
+
+          const elapsedCountdown = computed(() => {
+            nowTick.value;
+            if (isPastDate.value || doseDate.value !== getTodayDateStr() || !stats.value || !stats.value.found) return null;
+            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            if (validDoses.length >= 8) return null;
+
+            const recRate = currentRecRate.value;
+            if (!recRate || recRate <= 0) return null;
+
+            const rawNet = getCurrentRawNetNeeded(stats.value);
+            if (rawNet === null) return null;
+
+            if (rawNet < -0.005) {
+              const minsToZero = Math.ceil((Math.abs(rawNet) / recRate) * 60);
+              return { text: `Zero in ${formatMinutesToHM(minsToZero)}`, color: '#ef5350' };
+            }
+
+            const nextCap = (validDoses.length === 0 && currentMorningDose.value !== null)
+              ? currentMorningDose.value
+              : currentCap.value;
+            if (nextCap > 0 && rawNet < nextCap - 0.005) {
+              const minsToMax = Math.ceil(((nextCap - rawNet) / recRate) * 60);
+              return { text: `Max in ${formatMinutesToHM(minsToMax)}`, color: '#81c784' };
+            }
+            return null;
           });
 
           const eodProjectionText = computed(() => {
@@ -3343,6 +3485,101 @@
             }
             return active;
           });
+
+          const canAutoPlan = computed(() => {
+            if (isPastDate.value || !stats.value || !stats.value.found) return false;
+            const baseWake = getBaseWakeTime(stats.value);
+            if (!baseWake) return false;
+            const filledCount = (tableDoses.value || []).filter(d => getParsedAmount(d.amount) > 0).length;
+            return filledCount < 8;
+          });
+
+          const autoPlanRemainingDay = () => {
+            if (!canAutoPlan.value) return;
+            const baseWake = getBaseWakeTime(stats.value);
+            const wakeM = parseTimeToMinutes(baseWake);
+            if (wakeM === null) return;
+
+            const bufH = currentBufferHours.value;
+            const recRate = currentRecRate.value;
+            if (!recRate || recRate <= 0) return;
+
+            const existing = (tableDoses.value || [])
+              .filter(d => getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(normalizeTimeStr(d.time)) !== null)
+              .map(d => ({
+                time: normalizeTimeStr(d.time),
+                mins: parseTimeToMinutes(normalizeTimeStr(d.time)),
+                amount: getParsedAmount(d.amount)
+              }))
+              .sort((a, b) => a.mins - b.mins);
+
+            const endWindowMin = wakeM + 960;
+            const consumed = existing.reduce((s, d) => s + d.amount, 0);
+            const targetTotal = (16 + bufH) * recRate;
+            const remainingBudget = Math.max(0, targetTotal - consumed);
+            const slotsLeft = Math.max(0, 8 - existing.length);
+            if (remainingBudget < 0.05 || slotsLeft <= 0) return;
+
+            const planned = [...existing];
+            let runningTotal = consumed;
+
+            for (let s = 0; s < slotsLeft; s++) {
+              const doseNum = existing.length + s + 1;
+              const cap = (doseNum === 1 && currentMorningDose.value !== null)
+                ? currentMorningDose.value
+                : getDoseCap(doseDate.value, sheetName.value, activeDayType.value, doseNum);
+              const leftBudget = targetTotal - runningTotal;
+              if (leftBudget < 0.05) break;
+
+              const amt = Math.round(Math.min(cap, leftBudget) * 100) / 100;
+              if (amt <= 0) break;
+
+              const neededEffH = (runningTotal + amt) / recRate;
+              let targetMin = wakeM + ((neededEffH - bufH) * 60);
+              if (doseNum === 1) {
+                const mdH = getMorningDelayHours(sheetName.value, activeDayType.value);
+                if (mdH > 0) targetMin = Math.max(targetMin, wakeM + mdH * 60);
+              }
+              if (planned.length > 0) {
+                const prevM = planned[planned.length - 1].mins;
+                let adjTarget = targetMin;
+                if (adjTarget < prevM + 30) adjTarget = prevM + 30;
+                targetMin = adjTarget;
+              }
+              if (targetMin > endWindowMin) targetMin = endWindowMin;
+
+              const wrappedMin = ((Math.round(targetMin) % 1440) + 1440) % 1440;
+              const tStr = `${String(Math.floor(wrappedMin / 60)).padStart(2, '0')}:${String(wrappedMin % 60).padStart(2, '0')}`;
+              planned.push({ time: tStr, mins: Math.round(targetMin), amount: amt });
+              runningTotal += amt;
+              if (targetMin >= endWindowMin) break;
+            }
+
+            for (let k = 1; k <= 8; k++) {
+              const row = tableDoses.value.find(d => Number(d.doseNumber) === k);
+              if (!row) continue;
+              const v = planned[k - 1];
+              const newTime = v ? v.time : '';
+              const newAmtNum = v ? v.amount : 0;
+              const newAmtStr = v ? newAmtNum.toFixed(2) : '';
+              if (newTime !== (row.savedTime || '') || newAmtStr !== (row.savedAmount || '')) {
+                row.time = newTime;
+                row.amount = newAmtStr;
+                row.savedTime = newTime;
+                row.savedAmount = newAmtStr;
+                row.hasData = newAmtNum > 0;
+                enqueueWrite({
+                  action: 'saveSingleDoseSilent',
+                  sheetName: sheetName.value,
+                  dateStr: doseDate.value,
+                  doseNumber: k,
+                  time: newTime,
+                  amount: newAmtNum
+                });
+              }
+            }
+            recomputeLocalTableSummary();
+          };
 
           const shiftDate = (offset) => {
             const currentParts = doseDate.value.split('-');
@@ -4069,6 +4306,8 @@
             const delayMins = parseTimeToMinutes(normDelay);
             const morningDelay = (delayMins !== null && delayMins > 0) ? normDelay : '';
 
+            const hold = !!settingsForm.hold;
+            const holdDate = hold ? (existing.hold && existing.holdDate ? existing.holdDate : doseDate.value) : null;
             const notifications = !!settingsForm.notifications;
 
             const pFt = parseInt(settingsForm.priceFt, 10);
@@ -4077,7 +4316,7 @@
             if (!isNaN(pGr) && pGr > 0) pricing.priceGrams = pGr;
             safeStorageSet(PRICING_CACHE_KEY, { priceFt: pricing.priceFt, priceGrams: pricing.priceGrams });
 
-            const modeObj = { days, stepDrop, quitAnchor, capAnchor, rateAnchor, morning, morningAnchorDate: doseDate.value, morningDelay, notifications };
+            const modeObj = { days, stepDrop, quitAnchor, capAnchor, rateAnchor, morning, morningAnchorDate: doseDate.value, morningDelay, hold, holdDate, notifications };
             cloudSettings.value = { ...cloudSettings.value, [key]: modeObj };
             safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
 
@@ -4093,6 +4332,11 @@
                 payload: JSON.stringify(modeObj)
               });
             }, 500);
+          };
+
+          const toggleSettingsHold = () => {
+            settingsForm.hold = !settingsForm.hold;
+            autoSaveSettings();
           };
 
           const toggleSettingsNotifications = async () => {
@@ -4118,9 +4362,12 @@
             settingsForm.stepDrop = getStepDrop(sheetName.value, activeDayType.value).toFixed(2);
 
             const mode = getModeSettings(sheetName.value, activeDayType.value);
+            settingsForm.hold = !!(mode && mode.hold);
+            const effDateStr = getEffectiveDateForMode(doseDate.value || getTodayDateStr(), mode);
+
             if (mode && mode.quitAnchor && mode.quitAnchor.dateStr && !isNaN(Number(mode.quitAnchor.quitDays))) {
               const bp = mode.quitAnchor.dateStr.split('-');
-              const cp = String(doseDate.value || getTodayDateStr()).split('-');
+              const cp = String(effDateStr).split('-');
               if (bp.length === 3 && cp.length === 3) {
                 const baseDate = new Date(parseInt(bp[0], 10), parseInt(bp[1], 10) - 1, parseInt(bp[2], 10));
                 const curDate = new Date(parseInt(cp[0], 10), parseInt(cp[1], 10) - 1, parseInt(cp[2], 10));
@@ -4401,11 +4648,13 @@
             for (const p of fullHistoryPoints.value) {
               let totalVal = p.total;
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${p.date}`, true);
+              let timing = { avgIntervalMin: null, firstDelayMin: null };
               if (cached && cached.found) {
                 const snap = getFullDaySnapshot(cached, p.date);
                 if (snap && snap.total > 0) {
                   totalVal = snap.total;
                 }
+                timing = computeTimingMetrics(cached);
               }
 
               const dayTypeRaw = (cached && cached.dayType) ? cached.dayType : p.dayType;
@@ -4414,13 +4663,21 @@
               const fullDayHours = 16 + bufH;
               const avgDayRate = (totalVal > 0 && fullDayHours > 0) ? (totalVal / fullDayHours) : null;
 
-              map.set(p.date, { ...p, total: totalVal, rate: avgDayRate, dayType: effectiveDayType });
+              map.set(p.date, {
+                ...p,
+                total: totalVal,
+                rate: avgDayRate,
+                avgIntervalMin: timing.avgIntervalMin,
+                firstDelayMin: timing.firstDelayMin,
+                dayType: effectiveDayType
+              });
             }
 
             if (tSnap && tSnap.total > 0) {
               const existing = map.get(todayStr) || { date: todayStr, count: tCount };
               const effectiveDayType = normalizeDayType(sheetName.value, todayStr, tStats.dayType);
               const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
+              const timing = computeTimingMetrics(tStats);
 
               let todayRate = null;
               if (doseDate.value === todayStr && actualDayRate.value !== '-') {
@@ -4448,6 +4705,8 @@
                 date: todayStr,
                 total: estTotal,
                 rate: todayRate,
+                avgIntervalMin: timing.avgIntervalMin,
+                firstDelayMin: timing.firstDelayMin,
                 count: tCount,
                 dayType: effectiveDayType
               });
@@ -4456,32 +4715,42 @@
             return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
           });
 
-          const chartRangeDays = computed(() => {
+          const buildPeriodDays = (periodOffset) => {
             settingsVersion.value;
             const totalDays = activeStatsRange.value;
-            const isRate = activeStatsMetric.value === 'rate';
+            const metric = activeStatsMetric.value;
             const filterDt = activeStatsDayType.value;
             const byDate = new Map();
             for (const p of normalizedHistoryPoints.value) {
               byDate.set(p.date, p);
             }
 
-            const endOffset = statsPeriodOffset.value * totalDays;
+            const endOffset = periodOffset * totalDays;
             const startOffset = endOffset + totalDays - 1;
             const days = [];
             for (let offset = startOffset; offset >= endOffset; offset--) {
               const dStr = getDateStrOffset(offset);
               const rec = byDate.get(dStr);
               const matchesDayType = filterDt === 'all' || (rec && rec.dayType === filterDt);
-              const val = (rec && matchesDayType) ? (isRate ? rec.rate : rec.total) : null;
-              const hasData = val !== null && !isNaN(val) && val > 0;
+              let val = null;
+              if (rec && matchesDayType) {
+                if (metric === 'rate') val = rec.rate;
+                else if (metric === 'interval') val = rec.avgIntervalMin;
+                else if (metric === 'delay') val = rec.firstDelayMin;
+                else val = rec.total;
+              }
+              const hasData = val !== null && !isNaN(val) && (metric === 'delay' ? val >= 0 : val > 0);
 
               const dayTypeForTarget = (rec && rec.dayType)
                 ? rec.dayType
                 : (filterDt !== 'all' ? filterDt : normalizeDayType(sheetName.value, dStr, ''));
-              const targetRate = getRecommendationRate(dStr, sheetName.value, dayTypeForTarget);
-              const targetBuf = getBufferHoursForDay(sheetName.value, dayTypeForTarget);
-              const targetVal = isRate ? targetRate : (targetRate * (16 + targetBuf));
+
+              let targetVal = null;
+              if (metric === 'rate' || metric === 'total') {
+                const targetRate = getRecommendationRate(dStr, sheetName.value, dayTypeForTarget);
+                const targetBuf = getBufferHoursForDay(sheetName.value, dayTypeForTarget);
+                targetVal = metric === 'rate' ? targetRate : (targetRate * (16 + targetBuf));
+              }
 
               days.push({
                 date: dStr,
@@ -4492,12 +4761,59 @@
               });
             }
             return days;
-          });
+          };
+
+          const chartRangeDays = computed(() => buildPeriodDays(statsPeriodOffset.value));
 
           const statsPeriodLabel = computed(() => {
             const days = chartRangeDays.value;
             if (!days.length) return '-';
             return `${days[0].date.substring(5)} – ${days[days.length - 1].date.substring(5)}`;
+          });
+
+          const formatHuf = (grams) => `${Math.round(grams * pricePerGram.value).toLocaleString('hu-HU')} Ft`;
+
+          const formatHufDiff = (diffGrams) => {
+            if (diffGrams === null || isNaN(diffGrams)) return { text: '-', color: '#666' };
+            const huf = Math.round(diffGrams * pricePerGram.value);
+            const sign = huf > 0 ? '+' : '';
+            const color = huf > 0 ? '#ef5350' : (huf < 0 ? '#81c784' : '#aaa');
+            return { text: `${sign}${huf.toLocaleString('hu-HU')} Ft`, color };
+          };
+
+          const periodDelta = computed(() => {
+            pricePerGram.value;
+            const curDays = chartRangeDays.value;
+            const prevDays = buildPeriodDays(statsPeriodOffset.value + 1);
+            const metric = activeStatsMetric.value;
+
+            const curValid = curDays.filter(d => d.hasData);
+            const prevValid = prevDays.filter(d => d.hasData);
+            if (!curValid.length || !prevValid.length) return { text: '', color: '#777' };
+
+            if (metric === 'total') {
+              const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
+              const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
+              const diff = (curAvg - prevAvg) * activeStatsRange.value;
+              const sign = diff > 0 ? '+' : '';
+              const color = diff > 0.05 ? '#ef5350' : (diff < -0.05 ? '#81c784' : '#aaa');
+              const hufDiff = formatHufDiff(diff).text;
+              return { text: `vs prev: ${sign}${diff.toFixed(1)} g (${hufDiff})`, color };
+            }
+            if (metric === 'rate') {
+              const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
+              const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
+              const diff = curAvg - prevAvg;
+              const sign = diff > 0 ? '+' : '';
+              const color = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
+              return { text: `vs prev: ${sign}${diff.toFixed(2)} g/h`, color };
+            }
+            const curAvg = curValid.reduce((a, b) => a + b.val, 0) / curValid.length;
+            const prevAvg = prevValid.reduce((a, b) => a + b.val, 0) / prevValid.length;
+            const diff = Math.round(curAvg - prevAvg);
+            const sign = diff > 0 ? '+' : '';
+            const color = diff > 2 ? '#81c784' : (diff < -2 ? '#ef5350' : '#aaa');
+            return { text: `vs prev: ${sign}${diff}m`, color };
           });
 
           const onTargetSummary = computed(() => {
@@ -4564,30 +4880,50 @@
             return { text: `${totalOver} · #${topDose} (${topPeriod})`, color: '#ef5350' };
           });
 
-          const formatHuf = (grams) => `${Math.round(grams * pricePerGram.value).toLocaleString('hu-HU')} Ft`;
-
-          const formatHufDiff = (diffGrams) => {
-            if (diffGrams === null || isNaN(diffGrams)) return { text: '-', color: '#666' };
-            const huf = Math.round(diffGrams * pricePerGram.value);
-            const sign = huf > 0 ? '+' : '';
-            const color = huf > 0 ? '#ef5350' : (huf < 0 ? '#81c784' : '#aaa');
-            return { text: `${sign}${huf.toLocaleString('hu-HU')} Ft`, color };
-          };
-
           const chartStats = computed(() => {
             pricePerGram.value;
-            const validDays = chartRangeDays.value.filter(d => d.hasData);
-            if (!validDays.length) {
-              return { total: '-', avg: '-', min: '-', max: '-', totalCost: '-', avgCost: '-', minCost: '-', maxCost: '-' };
+            const metric = activeStatsMetric.value;
+            const days = chartRangeDays.value;
+            const validDays = days.filter(d => d.hasData);
+
+            let sourceVals = validDays.map(d => d.val);
+            let isEst = false;
+
+            if (!sourceVals.length && (metric === 'total' || metric === 'rate')) {
+              const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0);
+              if (targetVals.length) {
+                sourceVals = targetVals;
+                isEst = true;
+              }
             }
-            const isRate = activeStatsMetric.value === 'rate';
+
+            if (!sourceVals.length) {
+              return { isEst: false, total: '-', avg: '-', min: '-', max: '-', totalCost: '-', avgCost: '-', minCost: '-', maxCost: '-' };
+            }
+
+            const sum = sourceVals.reduce((a, b) => a + b, 0);
+            const avg = sum / sourceVals.length;
+            const minVal = Math.min(...sourceVals);
+            const maxVal = Math.max(...sourceVals);
+
+            if (metric === 'interval' || metric === 'delay') {
+              return {
+                isEst: false,
+                total: '-',
+                avg: formatMinutesToHM(avg),
+                min: formatMinutesToHM(minVal),
+                max: formatMinutesToHM(maxVal),
+                totalCost: '-',
+                avgCost: '-',
+                minCost: '-',
+                maxCost: '-'
+              };
+            }
+
+            const isRate = metric === 'rate';
             const unit = isRate ? 'g/h' : 'g';
-            const vals = validDays.map(d => d.val);
-            const sum = vals.reduce((a, b) => a + b, 0);
-            const avg = sum / vals.length;
-            const minVal = Math.min(...vals);
-            const maxVal = Math.max(...vals);
             return {
+              isEst,
               total: isRate ? '-' : `${sum.toFixed(2)} g`,
               avg: `${avg.toFixed(2)} ${unit}`,
               min: `${minVal.toFixed(2)} ${unit}`,
@@ -4604,10 +4940,12 @@
             const validDays = days.filter(d => d.hasData);
             const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0);
             if (!validDays.length && !targetVals.length) {
-              return { hasAnyData: false, coords: [], dots: [], polyPoints: '', targetPoints: '', areaPoints: '' };
+              return { hasAnyData: false, coords: [], dots: [], polyPoints: '', targetPoints: '', ma7Points: '', areaPoints: '' };
             }
 
-            const isRate = activeStatsMetric.value === 'rate';
+            const metric = activeStatsMetric.value;
+            const isRate = metric === 'rate';
+            const isTiming = metric === 'interval' || metric === 'delay';
             const vals = validDays.map(d => d.val);
             const allY = [...vals, ...targetVals];
             const minVal = Math.min(...allY);
@@ -4618,7 +4956,7 @@
 
             let yMin = minVal, yMax = maxVal;
             if (yMax === yMin) {
-              const s = isRate ? 0.1 : 1;
+              const s = isRate ? 0.1 : (isTiming ? 15 : 1);
               yMin = Math.max(0, yMin - s);
               yMax += s;
             } else {
@@ -4644,22 +4982,44 @@
             const validCoords = coords.filter(c => c.hasData);
             const polyArr = validCoords.map(c => `${c.x},${c.y}`);
             const targetArr = coords.filter(c => c.targetY !== null).map(c => `${c.x},${c.targetY}`);
+
+            let ma7Points = '';
+            if (activeStatsRange.value >= 30 && validCoords.length >= 4) {
+              const maArr = [];
+              for (let i = 0; i < days.length; i++) {
+                if (!days[i].hasData) continue;
+                let sum = 0, cnt = 0;
+                for (let j = Math.max(0, i - 6); j <= i; j++) {
+                  if (days[j].hasData) {
+                    sum += days[j].val;
+                    cnt++;
+                  }
+                }
+                if (cnt > 0) {
+                  maArr.push(`${coords[i].x},${getY(sum / cnt).toFixed(1)}`);
+                }
+              }
+              if (maArr.length > 1) ma7Points = maArr.join(' ');
+            }
+
             const baseY = (padT + plotH).toFixed(1);
             const areaArr = validCoords.length > 1
               ? [...polyArr, `${validCoords[validCoords.length - 1].x},${baseY}`, `${validCoords[0].x},${baseY}`]
               : [];
             const dec = isRate ? 2 : 1;
+            const fmtAxis = (v) => isTiming ? `${Math.round(v)}m` : v.toFixed(dec);
 
             return {
               hasAnyData: true,
               coords,
               polyPoints: validCoords.length > 1 ? polyArr.join(' ') : '',
               targetPoints: targetArr.length > 1 ? targetArr.join(' ') : '',
+              ma7Points,
               areaPoints: areaArr.join(' '),
               dots: days.length <= 31 ? validCoords : [],
-              yMaxLabel: yMax.toFixed(dec),
-              yMidLabel: ((yMin + yMax) / 2).toFixed(dec),
-              yMinLabel: yMin.toFixed(dec),
+              yMaxLabel: fmtAxis(yMax),
+              yMidLabel: fmtAxis((yMin + yMax) / 2),
+              yMinLabel: fmtAxis(yMin),
               firstDate: days[0].date.substring(5),
               midDate: days.length > 2 ? days[Math.floor(days.length / 2)].date.substring(5) : '',
               lastDate: days[days.length - 1].date.substring(5)
@@ -4671,7 +5031,18 @@
             const coords = chartData.value.coords || [];
             if (idx === null || idx < 0 || idx >= coords.length) return null;
             const pt = coords[idx];
-            const unit = activeStatsMetric.value === 'rate' ? 'g/h' : 'g';
+            const metric = activeStatsMetric.value;
+            if (metric === 'interval' || metric === 'delay') {
+              return {
+                x: pt.x,
+                y: pt.y,
+                targetY: null,
+                date: pt.date,
+                hasData: pt.hasData,
+                label: pt.hasData ? formatMinutesToHM(pt.val) : '-'
+              };
+            }
+            const unit = metric === 'rate' ? 'g/h' : 'g';
             const tStr = pt.targetVal > 0 ? ` / ${pt.targetVal.toFixed(2)}` : '';
             return {
               x: pt.x,
@@ -4884,6 +5255,9 @@
           }));
 
           const chartTheme = computed(() => {
+            if (activeStatsMetric.value === 'interval' || activeStatsMetric.value === 'delay') {
+              return { color: '#81c784', grad: 'url(#gradGreen)' };
+            }
             const weekObj = activeStatsMetric.value === 'rate'
               ? comparisons.value.week.rate
               : comparisons.value.week.dose;
@@ -4953,13 +5327,13 @@
           return {
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
-            stats, tableDoses, activeTableDoses, loading, isSaving, isPastDate,
-            currentCap, currentMorningDose, currentRecRate, maxQuitDays, onQuitDaysInput, syncQuitDaysFromStep, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, preview,
+            stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
+            currentCap, currentMorningDose, currentRecRate, maxQuitDays, onQuitDaysInput, syncQuitDaysFromStep, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
-            showSettingsModal, settingsForm, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, onTargetSummary, overLimitAnalysis, historyLoading, dailyCompareLoading,
+            showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
+            showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, onTargetSummary, overLimitAnalysis, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons,
