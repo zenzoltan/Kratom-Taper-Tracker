@@ -861,6 +861,28 @@
         font-size: 12px;
         text-align: center;
       }
+      .stats-insights-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        background: #121212;
+        border-radius: 8px;
+        padding: 7px 10px;
+        margin-bottom: 10px;
+        font-size: 11px;
+      }
+      .stats-insight-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: #888;
+        white-space: nowrap;
+      }
+      .stats-insight-item strong {
+        color: #ccc;
+        font-weight: 600;
+      }
       .stats-compare-box {
         background: #121212;
         border-radius: 10px;
@@ -971,7 +993,7 @@
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
             <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
-            <button type="button" class="error-btn" @click="dismissError">×</button>
+            <button type="button" class="error-btn" @click="dismissError">&times;</button>
           </div>
         </div>
         <div class="error-msg-text">{{ activeError.message }}</div>
@@ -991,12 +1013,12 @@
         <div class="form-group fg-date">
           <label for="doseDate">Date</label>
           <div class="date-picker-container">
-            <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(-1)">&lt;</button>
             <div class="date-display-wrap">
               <span class="date-display-text">{{ doseDate }}</span>
               <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @change="onDateChange" required>
             </div>
-            <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
+            <button type="button" class="date-nav-btn" @click="shiftDate(1)">&gt;</button>
           </div>
         </div>
         <div class="form-group fg-wake">
@@ -1105,7 +1127,7 @@
             class="timeline-selected-readout"
             :style="{ color: getTimelineDotReadoutColor(activeSelectedDot) }"
           >
-            {{ activeSelectedDot.time }} · {{ activeSelectedDot.amount }} g<template v-if="activeSelectedDot.isOver"> - +{{ activeSelectedDot.overAmount.toFixed(2) }} g</template>
+            {{ activeSelectedDot.time }} &middot; {{ activeSelectedDot.amount }} g<template v-if="activeSelectedDot.isOver"> - +{{ activeSelectedDot.overAmount.toFixed(2) }} g</template>
           </span>
           <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
             {{ timelineScrubTime }}
@@ -1231,8 +1253,8 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
+            <span class="modal-title">Settings &middot; {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <button type="button" class="modal-close" @click="showSettingsModal = false">&times;</button>
           </div>
 
           <div class="modal-section">
@@ -1395,7 +1417,7 @@
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
             <span class="modal-title">Statistics</span>
-            <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
+            <button type="button" class="modal-close" @click="showStatsModal = false">&times;</button>
           </div>
 
           <div class="range-tabs">
@@ -1409,10 +1431,22 @@
             <button type="button" class="range-tab" :class="{ active: activeStatsRange === 90 }" @click="setStatsRange(90)">Quarter</button>
           </div>
 
+          <div class="range-tabs">
+            <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'all' }" @click="setStatsDayType('all')">All</button>
+            <template v-if="sheetName === 'Kori'">
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Munkanap' }" @click="setStatsDayType('Munkanap')">Work</button>
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Szabadnap' }" @click="setStatsDayType('Szabadnap')">Off</button>
+            </template>
+            <template v-else>
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Exercise' }" @click="setStatsDayType('Exercise')">Exercise</button>
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Rest' }" @click="setStatsDayType('Rest')">Rest</button>
+            </template>
+          </div>
+
           <div class="stats-period-nav">
-            <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)"><</button>
+            <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)">&lt;</button>
             <span class="stats-period-label">{{ statsPeriodLabel }}</span>
-            <button type="button" class="stats-period-btn" :disabled="statsPeriodOffset === 0" @click="shiftStatsPeriod(1)">></button>
+            <button type="button" class="stats-period-btn" :disabled="statsPeriodOffset === 0" @click="shiftStatsPeriod(1)">&gt;</button>
           </div>
 
           <div
@@ -1477,6 +1511,7 @@
               <text x="348" y="168" fill="#666" font-size="9" text-anchor="end">{{ chartData.lastDate }}</text>
 
               <polygon v-if="chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
+              <polyline v-if="chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#64b5f6" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4,3" />
               <polyline v-if="chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
               <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="chartTheme.color" />
 
@@ -1500,6 +1535,17 @@
                 stroke-width="1.5"
               />
             </svg>
+          </div>
+
+          <div class="stats-insights-row">
+            <div class="stats-insight-item">
+              <span>On-target:</span>
+              <strong :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</strong>
+            </div>
+            <div class="stats-insight-item">
+              <span>Over:</span>
+              <strong :style="{ color: overLimitAnalysis.color }">{{ overLimitAnalysis.text }}</strong>
+            </div>
           </div>
 
           <div class="stats-compare-box">
@@ -1716,6 +1762,14 @@
         if (dt === 'exercise' || dt === 'edzés') return 'Exercise';
         if (dt === 'rest' || dt === 'pihenő') return 'Rest';
         return getDefaultZoliDayType(dateStr);
+      }
+
+      function normalizeDayType(profileName, dateStr, rawDayType) {
+        if (profileName === 'Zoli') {
+          return resolveZoliDayType(dateStr, rawDayType);
+        }
+        const dt = String(rawDayType || '').toLowerCase();
+        return (dt === 'szabadnap' || dt === 'off') ? 'Szabadnap' : 'Munkanap';
       }
 
       function getParsedAmount(rawVal) {
@@ -2058,6 +2112,7 @@
           const showStatsModal = ref(false);
           const activeStatsMetric = ref('total');
           const activeStatsRange = ref(7);
+          const activeStatsDayType = ref('all');
           const statsPeriodOffset = ref(0);
           const fullHistoryPoints = ref([]);
           const historyLoading = ref(false);
@@ -2075,6 +2130,11 @@
             } else if (statsPeriodOffset.value > 0) {
               statsPeriodOffset.value--;
             }
+            selectedChartIdx.value = null;
+          };
+
+          const setStatsDayType = (dt) => {
+            activeStatsDayType.value = dt;
             selectedChartIdx.value = null;
           };
 
@@ -3367,12 +3427,7 @@
             stats.value = data;
             selectedTimelineDot.value = null;
             if (data.wakeTime) wakeTime.value = data.wakeTime;
-            if (sheetName.value === 'Zoli') {
-              activeDayType.value = resolveZoliDayType(doseDate.value, data.dayType);
-            } else {
-              const dt = String(data.dayType || '').toLowerCase();
-              activeDayType.value = (dt === 'szabadnap' || dt === 'off') ? 'Szabadnap' : 'Munkanap';
-            }
+            activeDayType.value = normalizeDayType(sheetName.value, doseDate.value, data.dayType);
 
             const activeEl = document.activeElement;
             const isEditingTable = activeEl && activeEl.id && (activeEl.id.startsWith('t_time_') || activeEl.id.startsWith('t_amount_'));
@@ -3453,6 +3508,7 @@
             clearDoseResetTimer();
             safeStorageSet('taper_active_profile', sheetName.value);
             activeDayType.value = sheetName.value === 'Zoli' ? resolveZoliDayType(doseDate.value, null) : 'Munkanap';
+            activeStatsDayType.value = 'all';
             stats.value = null;
             isUserModified.value = false;
             isManualTimeSet.value = false;
@@ -4188,7 +4244,8 @@
                     date: dStr,
                     total: tot,
                     rate: (snap && snap.rate) ? snap.rate : parseRateNumber(parsed.dailyRate || parsed.avgRate || (parsed.lastDose && parsed.lastDose.rate)),
-                    count: cnt
+                    count: cnt,
+                    dayType: parsed.dayType || ''
                   });
                 }
               }
@@ -4256,6 +4313,7 @@
             showStatsModal.value = true;
             selectedChartIdx.value = null;
             statsPeriodOffset.value = 0;
+            activeStatsDayType.value = 'all';
             expandedCompare.value = null;
             expandedCompareCost.value = null;
             showSummaryCost.value = false;
@@ -4298,7 +4356,8 @@
                     date: item.date,
                     total: parseFloat(item.total),
                     rate: parseRateNumber(item.rate),
-                    count: parseInt(item.count, 10) || 0
+                    count: parseInt(item.count, 10) || 0,
+                    dayType: item.dayType || ''
                   }))
                   .sort((a, b) => a.date.localeCompare(b.date));
 
@@ -4341,21 +4400,17 @@
               }
 
               const dayTypeRaw = (cached && cached.dayType) ? cached.dayType : p.dayType;
-              const effectiveDayType = sheetName.value === 'Zoli'
-                ? resolveZoliDayType(p.date, dayTypeRaw)
-                : dayTypeRaw;
+              const effectiveDayType = normalizeDayType(sheetName.value, p.date, dayTypeRaw);
               const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
               const fullDayHours = 16 + bufH;
               const avgDayRate = (totalVal > 0 && fullDayHours > 0) ? (totalVal / fullDayHours) : null;
 
-              map.set(p.date, { ...p, total: totalVal, rate: avgDayRate });
+              map.set(p.date, { ...p, total: totalVal, rate: avgDayRate, dayType: effectiveDayType });
             }
 
             if (tSnap && tSnap.total > 0) {
               const existing = map.get(todayStr) || { date: todayStr, count: tCount };
-              const effectiveDayType = sheetName.value === 'Zoli'
-                ? resolveZoliDayType(todayStr, tStats.dayType)
-                : tStats.dayType;
+              const effectiveDayType = normalizeDayType(sheetName.value, todayStr, tStats.dayType);
               const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
 
               let todayRate = null;
@@ -4384,7 +4439,8 @@
                 date: todayStr,
                 total: estTotal,
                 rate: todayRate,
-                count: tCount
+                count: tCount,
+                dayType: effectiveDayType
               });
             }
 
@@ -4392,8 +4448,10 @@
           });
 
           const chartRangeDays = computed(() => {
+            settingsVersion.value;
             const totalDays = activeStatsRange.value;
             const isRate = activeStatsMetric.value === 'rate';
+            const filterDt = activeStatsDayType.value;
             const byDate = new Map();
             for (const p of normalizedHistoryPoints.value) {
               byDate.set(p.date, p);
@@ -4405,11 +4463,22 @@
             for (let offset = startOffset; offset >= endOffset; offset--) {
               const dStr = getDateStrOffset(offset);
               const rec = byDate.get(dStr);
-              const val = rec ? (isRate ? rec.rate : rec.total) : null;
+              const matchesDayType = filterDt === 'all' || (rec && rec.dayType === filterDt);
+              const val = (rec && matchesDayType) ? (isRate ? rec.rate : rec.total) : null;
               const hasData = val !== null && !isNaN(val) && val > 0;
+
+              const dayTypeForTarget = (rec && rec.dayType)
+                ? rec.dayType
+                : (filterDt !== 'all' ? filterDt : normalizeDayType(sheetName.value, dStr, ''));
+              const targetRate = getRecommendationRate(dStr, sheetName.value, dayTypeForTarget);
+              const targetBuf = getBufferHoursForDay(sheetName.value, dayTypeForTarget);
+              const targetVal = isRate ? targetRate : (targetRate * (16 + targetBuf));
+
               days.push({
                 date: dStr,
                 val: hasData ? val : null,
+                targetVal,
+                dayType: dayTypeForTarget,
                 hasData
               });
             }
@@ -4420,6 +4489,70 @@
             const days = chartRangeDays.value;
             if (!days.length) return '-';
             return `${days[0].date.substring(5)} – ${days[days.length - 1].date.substring(5)}`;
+          });
+
+          const onTargetSummary = computed(() => {
+            const validDays = chartRangeDays.value.filter(d => d.hasData && d.targetVal > 0);
+            if (!validDays.length) return { text: '-', color: '#666' };
+            const tol = activeStatsMetric.value === 'rate' ? 0.015 : 0.15;
+            const onCount = validDays.filter(d => d.val <= d.targetVal + tol).length;
+            const pct = Math.round((onCount / validDays.length) * 100);
+            const color = pct >= 70 ? '#81c784' : (pct >= 40 ? '#ccc' : '#ef5350');
+            return { text: `${onCount}/${validDays.length}d (${pct}%)`, color };
+          });
+
+          const overLimitAnalysis = computed(() => {
+            historyCacheVersion.value;
+            settingsVersion.value;
+            const validDays = chartRangeDays.value.filter(d => d.hasData);
+            if (!validDays.length) return { text: '-', color: '#666' };
+
+            let totalOver = 0;
+            const byDoseNum = {};
+            const byTimeOfDay = { Morning: 0, Afternoon: 0, Evening: 0 };
+
+            for (const day of validDays) {
+              const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${day.date}`, true);
+              if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
+              const baseWake = getBaseWakeForStats(cached);
+              if (!baseWake) continue;
+
+              const dt = normalizeDayType(sheetName.value, day.date, cached.dayType);
+              const bufH = getBufferHoursForDay(sheetName.value, dt);
+              const doses = cached.allDoses
+                .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+                .slice()
+                .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+
+              let runningTotal = 0;
+              doses.forEach((d, idx) => {
+                const amtNum = getParsedAmount(d.amount);
+                const effH = getEffectiveHours(baseWake, d.time, bufH, 60);
+                const cap = getDoseCap(day.date, sheetName.value, dt, idx + 1);
+                const recRate = getRecommendationRate(day.date, sheetName.value, dt, idx + 1);
+                let rec = cap;
+                if (effH !== null && effH > 0) {
+                  rec = Math.min(cap, (effH * recRate) - runningTotal);
+                }
+                const maxAllowed = Math.round(rec * 100) / 100;
+                if (amtNum > maxAllowed + 0.011) {
+                  totalOver++;
+                  const doseNum = idx + 1;
+                  byDoseNum[doseNum] = (byDoseNum[doseNum] || 0) + 1;
+                  const mins = parseTimeToMinutes(d.time);
+                  if (mins < 720) byTimeOfDay.Morning++;
+                  else if (mins < 1080) byTimeOfDay.Afternoon++;
+                  else byTimeOfDay.Evening++;
+                }
+                runningTotal += amtNum;
+              });
+            }
+
+            if (totalOver === 0) return { text: '0 (Clean)', color: '#81c784' };
+
+            const topDose = Object.keys(byDoseNum).sort((a, b) => byDoseNum[b] - byDoseNum[a])[0];
+            const topPeriod = Object.keys(byTimeOfDay).sort((a, b) => byTimeOfDay[b] - byTimeOfDay[a])[0];
+            return { text: `${totalOver} · #${topDose} (${topPeriod})`, color: '#ef5350' };
           });
 
           const formatHuf = (grams) => `${Math.round(grams * pricePerGram.value).toLocaleString('hu-HU')} Ft`;
@@ -4461,13 +4594,15 @@
             const days = chartRangeDays.value;
             const validDays = days.filter(d => d.hasData);
             if (!validDays.length) {
-              return { hasAnyData: false, coords: [], dots: [], polyPoints: '', areaPoints: '' };
+              return { hasAnyData: false, coords: [], dots: [], polyPoints: '', targetPoints: '', areaPoints: '' };
             }
 
             const isRate = activeStatsMetric.value === 'rate';
             const vals = validDays.map(d => d.val);
-            const minVal = Math.min(...vals);
-            const maxVal = Math.max(...vals);
+            const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0);
+            const allY = [...vals, ...targetVals];
+            const minVal = Math.min(...allY);
+            const maxVal = Math.max(...allY);
             const padL = 38, padR = 12, padT = 14, padB = 24, W = 360, H = 174;
             const plotW = W - padL - padR;
             const plotH = H - padT - padB;
@@ -4489,14 +4624,17 @@
             const coords = days.map((d, i) => ({
               x: getX(i).toFixed(1),
               y: d.hasData ? getY(d.val).toFixed(1) : null,
+              targetY: (d.targetVal > 0) ? getY(d.targetVal).toFixed(1) : null,
               numX: getX(i),
               date: d.date.substring(5),
               val: d.val,
+              targetVal: d.targetVal,
               hasData: d.hasData
             }));
 
             const validCoords = coords.filter(c => c.hasData);
             const polyArr = validCoords.map(c => `${c.x},${c.y}`);
+            const targetArr = coords.filter(c => c.targetY !== null).map(c => `${c.x},${c.targetY}`);
             const baseY = (padT + plotH).toFixed(1);
             const areaArr = validCoords.length > 1
               ? [...polyArr, `${validCoords[validCoords.length - 1].x},${baseY}`, `${validCoords[0].x},${baseY}`]
@@ -4507,6 +4645,7 @@
               hasAnyData: true,
               coords,
               polyPoints: validCoords.length > 1 ? polyArr.join(' ') : '',
+              targetPoints: targetArr.length > 1 ? targetArr.join(' ') : '',
               areaPoints: areaArr.join(' '),
               dots: days.length <= 31 ? validCoords : [],
               yMaxLabel: yMax.toFixed(dec),
@@ -4524,12 +4663,13 @@
             if (idx === null || idx < 0 || idx >= coords.length) return null;
             const pt = coords[idx];
             const unit = activeStatsMetric.value === 'rate' ? 'g/h' : 'g';
+            const tStr = pt.targetVal > 0 ? ` / ${pt.targetVal.toFixed(2)}` : '';
             return {
               x: pt.x,
               y: pt.y,
               date: pt.date,
               hasData: pt.hasData,
-              label: pt.hasData ? `${pt.val.toFixed(2)} ${unit}` : '-'
+              label: pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : '-'
             };
           });
 
@@ -4644,6 +4784,7 @@
             historyCacheVersion.value;
             pricePerGram.value;
             const todayStr = getTodayDateStr();
+            const filterDt = activeStatsDayType.value;
             const tStats = (doseDate.value === todayStr && stats.value && stats.value.found)
               ? stats.value
               : todayDayStats.value;
@@ -4685,6 +4826,7 @@
               const dStr = getDateStrOffset(offset);
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
               if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
+              if (filterDt !== 'all' && normalizeDayType(sheetName.value, dStr, cached.dayType) !== filterDt) continue;
               const validCount = cached.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time).length;
               if (validCount < 4) continue;
               const snap = getSnapshotAtAwakeMinutes(cached, awakeMinNow, dStr);
@@ -4807,7 +4949,7 @@
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsRange, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, onTargetSummary, overLimitAnalysis, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons,
