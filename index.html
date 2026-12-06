@@ -4027,20 +4027,14 @@
           const tryAutoSetWakeOnFirstOpen = (reqProfile, reqDate) => {
             const todayStr = getTodayDateStr();
             if (reqDate !== todayStr || sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
+            if (document.activeElement && document.activeElement.id === 'wakeTime') return;
             const now = new Date();
             if (now.getHours() < 5) return;
 
-            const guardKey = `taper_autowake_v1_${reqProfile}_${todayStr}`;
-            if (safeStorageGet(guardKey)) return;
-
             const existingWake = (wakeTime.value || (stats.value && stats.value.wakeTime) || '').trim();
-            if (parseTimeToMinutes(existingWake) !== null) {
-              safeStorageSet(guardKey, existingWake);
-              return;
-            }
+            if (parseTimeToMinutes(existingWake) !== null) return;
 
             const nowStr = now.toTimeString().substring(0, 5);
-            safeStorageSet(guardKey, nowStr);
             wakeTime.value = nowStr;
             ensureLocalStatsObj();
             stats.value.wakeTime = nowStr;
@@ -4069,6 +4063,7 @@
 
             if (hasPendingWritesFor(reqProfile, reqDate)) {
               loading.value = false;
+              tryAutoSetWakeOnFirstOpen(reqProfile, reqDate);
               return;
             }
 
