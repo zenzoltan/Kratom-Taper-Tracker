@@ -92,7 +92,7 @@
         min-width: 0;
       }
       .fg-profile {
-        flex: 0.78 1 0;
+        flex: 0.68 1 0;
         position: relative;
       }
       .profile-wrapper {
@@ -101,10 +101,14 @@
         align-items: center;
       }
       .fg-date {
-        flex: 2.1 1 0;
+        flex: 1.72 1 0;
       }
       .fg-wake {
-        flex: 0.9 1 0;
+        flex: 0.72 1 0;
+      }
+      .fg-daytype {
+        flex: 1.65 1 0;
+        min-width: 0;
       }
       .settings-btn {
         background: #1c1c1c;
@@ -236,24 +240,31 @@
       }
       .day-type-container {
         display: flex;
-        background: #181818;
+        align-items: stretch;
+        height: clamp(32px, 4.4dvh, 36px);
+        background: #1c1c1c;
         border: none;
         border-radius: 8px;
-        padding: clamp(3px, 0.5dvh, 4px);
-        gap: 4px;
+        padding: 3px;
+        gap: 2px;
       }
       .day-type-btn {
-        flex: 1;
-        padding: clamp(6px, 0.95dvh, 8px) 10px;
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0 5px;
         background: transparent;
         color: #777;
         border: none;
         border-radius: 6px;
-        font-size: 12px;
+        font-size: clamp(10px, 2.85vw, 11.5px);
         font-weight: 600;
         cursor: pointer;
         transition: all 0.2s;
         text-align: center;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
       .day-type-btn.active {
         background: #282828;
@@ -1070,22 +1081,22 @@
             @blur="onWakeBlur"
           >
         </div>
+        <div class="fg-daytype">
+          <div v-if="sheetName === 'Kori'" class="day-type-container">
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Munkanap' }" @click="setDayType('Munkanap')">Work</button>
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Szabadnap' }" @click="setDayType('Szabadnap')">Off</button>
+          </div>
+          <div v-else class="day-type-container">
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Exercise' }" @click="setDayType('Exercise')">Exercise</button>
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Rest' }" @click="setDayType('Rest')">Rest</button>
+          </div>
+        </div>
         <button type="button" class="settings-btn" @click="openSettingsModal" aria-label="Settings" :style="isCurrentModeOnHold ? { color: '#ffb74d' } : {}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
         </button>
-      </div>
-
-      <!-- Day Type -->
-      <div v-if="sheetName === 'Kori'" class="day-type-container">
-        <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Munkanap' }" @click="setDayType('Munkanap')">Work</button>
-        <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Szabadnap' }" @click="setDayType('Szabadnap')">Off</button>
-      </div>
-      <div v-if="sheetName === 'Zoli'" class="day-type-container">
-        <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Exercise' }" @click="setDayType('Exercise')">Exercise</button>
-        <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Rest' }" @click="setDayType('Rest')">Rest</button>
       </div>
 
       <!-- Main Dose Input (Enhanced Slider) -->
