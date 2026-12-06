@@ -103,8 +103,7 @@
       .fg-date {
         flex: 2.1 1 0;
       }
-      .fg-wake,
-      .fg-time {
+      .fg-wake {
         flex: 0.9 1 0;
       }
       .settings-btn {
@@ -1071,23 +1070,6 @@
             @blur="onWakeBlur"
           >
         </div>
-        <div class="form-group fg-time">
-          <label for="time">Time</label>
-          <input
-            type="text"
-            id="time"
-            class="time-input"
-            placeholder="08:20"
-            maxlength="5"
-            inputmode="numeric"
-            enterkeyhint="done"
-            :value="time"
-            @input="onManualTimeInput"
-            @keydown.enter.prevent="$event.target.blur()"
-            @blur="onTimeBlur"
-            required
-          >
-        </div>
         <button type="button" class="settings-btn" @click="openSettingsModal" aria-label="Settings" :style="isCurrentModeOnHold ? { color: '#ffb74d' } : {}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
@@ -1168,6 +1150,9 @@
           </span>
           <span v-else-if="doseTargetTimeline" class="timeline-selected-readout">
             {{ doseTargetTimeline.time }}
+          </span>
+          <span v-else class="timeline-selected-readout">
+            {{ time }}
           </span>
         </div>
         <div
