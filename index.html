@@ -4024,6 +4024,31 @@
             checkAndScheduleDoseNotifications();
           };
 
+          const tryAutoSetWakeOnFirstOpen = (reqProfile, reqDate) => {
+            const todayStr = getTodayDateStr();
+            if (reqDate !== todayStr || sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
+            const now = new Date();
+            if (now.getHours() < 5) return;
+
+            const guardKey = `taper_autowake_v1_${reqProfile}_${todayStr}`;
+            if (safeStorageGet(guardKey)) return;
+
+            const existingWake = (wakeTime.value || (stats.value && stats.value.wakeTime) || '').trim();
+            if (parseTimeToMinutes(existingWake) !== null) {
+              safeStorageSet(guardKey, existingWake);
+              return;
+            }
+
+            const nowStr = now.toTimeString().substring(0, 5);
+            safeStorageSet(guardKey, nowStr);
+            wakeTime.value = nowStr;
+            ensureLocalStatsObj();
+            stats.value.wakeTime = nowStr;
+            saveToLocalCache(reqProfile, todayStr, stats.value);
+            if (!isUserModified.value) applyDoseRecommendation(stats.value);
+            enqueueWrite({ action: 'saveWakeTime', sheetName: reqProfile, dateStr: todayStr, wakeTime: nowStr });
+          };
+
           const loadStats = () => {
             const reqProfile = sheetName.value;
             const reqDate = doseDate.value;
@@ -4059,10 +4084,12 @@
               if (!data || !data.found) {
                 if (!hasCache) stats.value = { found: false };
                 if (isPastDate.value) amount.value = '0.00';
+                tryAutoSetWakeOnFirstOpen(reqProfile, reqDate);
                 return;
               }
               saveToLocalCache(reqProfile, reqDate, data);
               hydrateStats(data);
+              tryAutoSetWakeOnFirstOpen(reqProfile, reqDate);
             }, () => {
               loading.value = false;
             }, 1, hasCache);
@@ -5784,6 +5811,13 @@
             document.addEventListener('visibilitychange', () => {
               if (document.visibilityState === 'visible') {
                 nowTick.value = Date.now();
+                const todayStr = getTodayDateStr();
+                if (doseDate.value < todayStr) {
+                  doseDate.value = todayStr;
+                  onDateChange();
+                } else if (doseDate.value === todayStr && !loading.value) {
+                  tryAutoSetWakeOnFirstOpen(sheetName.value, todayStr);
+                }
                 checkAndScheduleDoseNotifications();
               }
             });
