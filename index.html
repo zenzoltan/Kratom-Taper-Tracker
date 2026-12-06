@@ -84,30 +84,67 @@
       }
       .top-row {
         display: flex;
-        align-items: flex-end;
-        gap: 5px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        background: #181818;
+        border-radius: 12px;
+        padding: 6px 10px;
       }
       .form-group {
         flex: 1;
         min-width: 0;
       }
       .fg-profile {
-        flex: 0.8 1 0;
+        flex: 0 0 auto;
         position: relative;
       }
       .profile-wrapper {
         position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .profile-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: #2c2d30;
+        color: #e8e8e8;
+        font-size: 13px;
+        font-weight: 600;
         display: flex;
         align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        flex-shrink: 0;
+      }
+      .profile-chevron {
+        color: #888;
+        display: flex;
+        align-items: center;
+        pointer-events: none;
+        flex-shrink: 0;
+      }
+      .profile-native-overlay {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+        margin: 0;
+        padding: 0;
       }
       .fg-date {
-        flex: 2 1 0;
+        flex: 1 1 auto;
+        max-width: 156px;
       }
       .fg-wake {
         flex: 0.72 1 0;
       }
       .fg-daytype {
-        flex: 1.9 1 0;
+        flex: 0 1 auto;
         min-width: 0;
       }
       .tile-wake-input {
@@ -129,12 +166,12 @@
         color: #555;
       }
       .settings-btn {
-        background: #1c1c1c;
+        background: transparent;
         color: #888;
         border: none;
-        border-radius: 8px;
-        width: clamp(32px, 4.4dvh, 36px);
-        height: clamp(32px, 4.4dvh, 36px);
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
         flex-shrink: 0;
         display: flex;
         align-items: center;
@@ -144,7 +181,7 @@
         transition: color 0.15s, background 0.15s;
       }
       .settings-btn:active {
-        background: #282828;
+        background: #242424;
         color: #fff;
       }
       label {
@@ -182,17 +219,17 @@
       .date-picker-container {
         display: flex;
         align-items: center;
-        background: #1c1c1c;
-        border-radius: 8px;
-        height: clamp(32px, 4.4dvh, 36px);
-        padding: 0;
+        background: #26272a;
+        border-radius: 999px;
+        height: 30px;
+        padding: 0 4px;
         overflow: hidden;
       }
       .date-nav-btn {
         background: transparent;
-        color: #666;
+        color: #888;
         border: none;
-        width: clamp(16px, 4.8vw, 22px);
+        width: 20px;
         height: 100%;
         flex-shrink: 0;
         padding: 0;
@@ -217,7 +254,7 @@
         overflow: hidden;
       }
       .date-display-text {
-        color: #fff;
+        color: #dcdcdc;
         font-weight: 500;
         letter-spacing: -0.2px;
         pointer-events: none;
@@ -259,22 +296,22 @@
       .day-type-container {
         display: flex;
         align-items: stretch;
-        height: clamp(32px, 4.4dvh, 36px);
-        background: #1c1c1c;
+        height: 30px;
+        background: #141414;
         border: none;
-        border-radius: 8px;
-        padding: 3px;
+        border-radius: 999px;
+        padding: 2px;
         gap: 2px;
       }
       .day-type-btn {
         flex: 1 1 auto;
         min-width: 0;
-        padding: 0 5px;
+        padding: 0 10px;
         background: transparent;
-        color: #777;
+        color: #6e6e6e;
         border: none;
-        border-radius: 6px;
-        font-size: clamp(10px, 2.85vw, 11.5px);
+        border-radius: 999px;
+        font-size: clamp(10.5px, 2.85vw, 12px);
         font-weight: 600;
         cursor: pointer;
         transition: all 0.2s;
@@ -285,9 +322,9 @@
         justify-content: center;
       }
       .day-type-btn.active {
-        background: #282828;
+        background: #2c2d30;
         color: #ffffff;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+        box-shadow: none;
       }
       .dose-container {
         margin: 0;
@@ -586,31 +623,33 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-top: 6px;
+        margin-top: 8px;
+        padding: 2px 2px 0 2px;
       }
       .footer-left-actions {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 14px;
       }
       .auto-plan-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: #121212;
-        color: #64b5f6;
-        border: 1px solid #242424;
+        background: transparent;
+        color: #9a9a9a;
+        border: none;
         border-radius: 6px;
-        padding: 5px 9px;
+        padding: 4px 5px;
         font-size: 11px;
         font-weight: 600;
         cursor: pointer;
+        transition: color 0.15s, opacity 0.15s;
       }
       .auto-plan-btn:active:not(:disabled) {
-        background: #222;
+        color: #fff;
       }
       .auto-plan-btn:disabled {
-        opacity: 0.35;
+        opacity: 0.28;
         cursor: default;
       }
       .doses-table {
@@ -619,37 +658,43 @@
         margin-top: 0;
       }
       .doses-table td {
-        padding: clamp(2.5px, 0.58dvh, 5px) 0;
+        padding: clamp(3px, 0.6dvh, 5px) 0;
         border: none;
       }
       .doses-table td.dose-num-cell {
-        color: #555;
-        font-size: 11px;
-        font-weight: 600;
-        text-align: center;
-        width: 1%;
+        color: #777;
+        font-size: 13px;
+        font-weight: 500;
+        text-align: left;
+        width: auto;
         white-space: nowrap;
-        padding-left: 0;
+        padding-left: 4px;
         padding-right: 12px;
       }
       .doses-table td.dose-time-cell {
-        width: 47%;
-        padding-right: 4px;
+        width: clamp(74px, 23vw, 96px);
+        padding-right: 5px;
       }
       .doses-table td.dose-amt-cell {
-        width: 47%;
-        padding-left: 4px;
+        width: clamp(74px, 23vw, 96px);
+        padding-left: 5px;
       }
       .table-input {
         width: 100%;
         height: auto;
-        padding: clamp(4px, 0.8dvh, 6.5px) 4px;
-        background: #121212;
-        color: #fff;
-        border: none;
-        border-radius: 6px;
+        padding: clamp(4px, 0.75dvh, 6px) 8px;
+        background: transparent;
+        color: #d8d8d8;
+        border: 1px solid #2b2b2b;
+        border-radius: 999px;
         font-size: 13px;
         text-align: center;
+        transition: border-color 0.15s, background-color 0.15s;
+      }
+      .table-input:focus {
+        border-color: #4a4a4a;
+        background: #141414;
+        color: #fff;
       }
       .modal-overlay {
         position: fixed;
@@ -1132,7 +1177,13 @@
       <div class="top-row">
         <div class="form-group fg-profile">
           <div class="profile-wrapper">
-            <select id="sheetName" v-model="sheetName" @change="onProfileChange">
+            <div class="profile-avatar">{{ sheetName.charAt(0) }}</div>
+            <span class="profile-chevron">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+            <select id="sheetName" class="profile-native-overlay" v-model="sheetName" @change="onProfileChange">
               <option value="Kori">Kori</option>
               <option value="Zoli">Zoli</option>
             </select>
@@ -1335,7 +1386,7 @@
           <table class="doses-table">
             <tbody>
               <tr v-for="item in activeTableDoses" :key="item.doseNumber">
-                <td class="dose-num-cell">{{ item.doseNumber }}</td>
+                <td class="dose-num-cell">{{ item.doseNumber }}.</td>
                 <td class="dose-time-cell">
                   <input
                     type="text"
@@ -1373,20 +1424,20 @@
           <div class="card-footer-actions">
             <div class="footer-left-actions">
               <button type="button" class="auto-plan-btn" :disabled="!canUndo" @click="executeUndo" title="Undo">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M9 14L4 9l5-5"></path>
                   <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
                 </svg>
               </button>
               <button type="button" class="auto-plan-btn" :disabled="!canRedo" @click="executeRedo" title="Redo">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M15 14l5-5-5-5"></path>
                   <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
                 </svg>
               </button>
             </div>
             <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="4" y1="6" x2="20" y2="6"></line>
                 <line x1="4" y1="12" x2="20" y2="12"></line>
                 <line x1="4" y1="18" x2="20" y2="18"></line>
