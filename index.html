@@ -1238,7 +1238,8 @@
             @keydown.enter.prevent="$event.target.blur()"
             @blur="onWakeBlur"
           >
-          <span class="stat-tile-sub">Awake: {{ liveAwake }} · {{ avgAwakeText }}</span>
+          <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
+          <span class="stat-tile-sub" style="margin-top: 0;">{{ avgAwakeText }}</span>
         </div>
         <div class="stat-tile clickable" @click="openStatsModal('total')">
           <span class="stat-tile-label">Today</span>
