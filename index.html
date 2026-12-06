@@ -92,7 +92,7 @@
         min-width: 0;
       }
       .fg-profile {
-        flex: 0.68 1 0;
+        flex: 0.8 1 0;
         position: relative;
       }
       .profile-wrapper {
@@ -101,14 +101,32 @@
         align-items: center;
       }
       .fg-date {
-        flex: 1.72 1 0;
+        flex: 2 1 0;
       }
       .fg-wake {
         flex: 0.72 1 0;
       }
       .fg-daytype {
-        flex: 1.65 1 0;
+        flex: 1.9 1 0;
         min-width: 0;
+      }
+      .tile-wake-input {
+        width: 100%;
+        height: auto;
+        padding: 0;
+        margin: 0;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        color: #fff;
+        font-size: clamp(12.5px, 3.5vw, 15.5px);
+        font-weight: 600;
+        text-align: left;
+        font-family: inherit;
+        line-height: inherit;
+      }
+      .tile-wake-input::placeholder {
+        color: #555;
       }
       .settings-btn {
         background: #1c1c1c;
@@ -1046,7 +1064,6 @@
       <!-- Top Row -->
       <div class="top-row">
         <div class="form-group fg-profile">
-          <label for="sheetName">Profile</label>
           <div class="profile-wrapper">
             <select id="sheetName" v-model="sheetName" @change="onProfileChange">
               <option value="Kori">Kori</option>
@@ -1055,7 +1072,6 @@
           </div>
         </div>
         <div class="form-group fg-date">
-          <label for="doseDate">Date</label>
           <div class="date-picker-container">
             <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
             <div class="date-display-wrap">
@@ -1064,22 +1080,6 @@
             </div>
             <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
-        </div>
-        <div class="form-group fg-wake">
-          <label for="wakeTime">Wake</label>
-          <input
-            type="text"
-            id="wakeTime"
-            class="time-input"
-            placeholder="07:00"
-            maxlength="5"
-            inputmode="numeric"
-            enterkeyhint="done"
-            :value="wakeTime"
-            @input="onWakeInput"
-            @keydown.enter.prevent="$event.target.blur()"
-            @blur="onWakeBlur"
-          >
         </div>
         <div class="fg-daytype">
           <div v-if="sheetName === 'Kori'" class="day-type-container">
@@ -1223,10 +1223,22 @@
           <span class="stat-tile-value">{{ liveElapsed }}</span>
           <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
         </div>
-        <div class="stat-tile clickable" @click="showTileRangeModal = true">
-          <span class="stat-tile-label">Awake</span>
-          <span class="stat-tile-value">{{ liveAwake }}</span>
-          <span class="stat-tile-sub">{{ avgAwakeText }}</span>
+        <div class="stat-tile clickable" @click="focusWakeInput">
+          <span class="stat-tile-label">Wake</span>
+          <input
+            type="text"
+            id="wakeTime"
+            class="tile-wake-input"
+            placeholder="--:--"
+            maxlength="5"
+            inputmode="numeric"
+            enterkeyhint="done"
+            :value="wakeTime"
+            @input="onWakeInput"
+            @keydown.enter.prevent="$event.target.blur()"
+            @blur="onWakeBlur"
+          >
+          <span class="stat-tile-sub">Awake: {{ liveAwake }} · {{ avgAwakeText }}</span>
         </div>
         <div class="stat-tile clickable" @click="openStatsModal('total')">
           <span class="stat-tile-label">Today</span>
@@ -2466,6 +2478,14 @@
             }
             redoStacks[key] = [];
             persistUndoStacks();
+          };
+
+          const focusWakeInput = (e) => {
+            const el = document.getElementById('wakeTime');
+            if (el && e.target !== el) {
+              el.focus();
+              el.select();
+            }
           };
 
           const toggleCompare = (key) => {
@@ -5752,7 +5772,7 @@
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons,
-            canUndo, canRedo, executeUndo, executeRedo,
+            canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
             onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
