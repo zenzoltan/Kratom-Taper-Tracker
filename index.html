@@ -4421,6 +4421,9 @@
               if (getParsedAmount(item.amount) > 0 && (!item.time || !item.time.trim())) {
                 const sugTime = getTableSuggestedTime(item);
                 if (sugTime) item.time = sugTime;
+              } else if (getParsedAmount(item.amount) <= 0 && item.time && item.time.trim() && !(item.savedAmount && getParsedAmount(item.savedAmount) > 0)) {
+                const sugAmt = getTableSuggestedAmount(item);
+                if (sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
               }
               commitTableRowIfChanged(item);
             }, 60);
