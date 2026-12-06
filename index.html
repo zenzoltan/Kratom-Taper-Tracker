@@ -1272,7 +1272,7 @@
           <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
           <span v-if="elapsedCountdown && elapsedCountdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: elapsedCountdown.subColor }">{{ elapsedCountdown.subText }}</span></span>
         </div>
-        <div class="stat-tile clickable" @click="focusWakeInput">
+        <div class="stat-tile clickable" @click="openStatsModal('awake')">
           <span class="stat-tile-label">Wake</span>
           <input
             type="text"
@@ -1283,12 +1283,13 @@
             inputmode="numeric"
             enterkeyhint="done"
             :value="wakeTime"
+            @click.stop
             @input="onWakeInput"
             @keydown.enter.prevent="$event.target.blur()"
             @blur="onWakeBlur"
           >
           <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
-          <span class="stat-tile-sub" style="margin-top: 0;">{{ avgAwakeText }}</span>
+          <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
         </div>
         <div class="stat-tile clickable" @click="openStatsModal('total')">
           <span class="stat-tile-label">Today</span>
@@ -1557,6 +1558,7 @@
           <div class="range-tabs">
             <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'total' }" @click="setStatsMetric('total')">Gram</button>
             <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'rate' }" @click="setStatsMetric('rate')">Rate</button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'awake' }" @click="setStatsMetric('awake')">Awake</button>
           </div>
 
           <div class="range-tabs">
@@ -1699,7 +1701,7 @@
             </svg>
           </div>
 
-          <div class="stats-journey-box">
+          <div v-if="activeStatsMetric !== 'awake'" class="stats-journey-box">
             <div class="journey-top-row">
               <span class="journey-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }} ({{ taperProgress.startRate }} → {{ taperProgress.curRate }})</span>
               <span class="journey-val">
@@ -1722,10 +1724,11 @@
               <div class="compare-row" @click="toggleCompare('daily')">
                 <span class="compare-label">{{ comparisons.daily.label }}</span>
                 <span v-if="expandedCompare !== 'daily'" class="compare-vals">
-                  <span v-if="dailyCompareLoading && (activeStatsMetric === 'total' ? comparisons.daily.dose.text === '-' : comparisons.daily.rate.text === '-')" style="color:#666;">...</span>
+                  <span v-if="dailyCompareLoading && activeStatsMetric !== 'awake' && (activeStatsMetric === 'total' ? comparisons.daily.dose.text === '-' : comparisons.daily.rate.text === '-')" style="color:#666;">...</span>
                   <template v-else>
                     <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.daily.dose.color }">{{ comparisons.daily.dose.text }}</span>
-                    <span v-else :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</span>
+                    <span v-else-if="activeStatsMetric === 'rate'" :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</span>
+                    <span v-else :style="{ color: comparisons.daily.awake.color }">{{ comparisons.daily.awake.text }}</span>
                   </template>
                 </span>
               </div>
@@ -1740,10 +1743,15 @@
                   <span>Prev ({{ comparisons.daily.awakeStr }}): <strong>{{ comparisons.daily.prevDose }}</strong></span>
                   <span>Diff: <strong :style="{ color: comparisons.daily.dose.color }">{{ comparisons.daily.dose.text }}</strong></span>
                 </template>
-                <template v-else>
+                <template v-else-if="activeStatsMetric === 'rate'">
                   <span>Today: <strong>{{ comparisons.daily.todayRate }}</strong></span>
                   <span>Prev ({{ comparisons.daily.awakeStr }}): <strong>{{ comparisons.daily.prevRate }}</strong></span>
                   <span>Diff: <strong :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</strong></span>
+                </template>
+                <template v-else>
+                  <span>Last: <strong>{{ comparisons.daily.lastAwake }}</strong></span>
+                  <span>Prev: <strong>{{ comparisons.daily.prevAwake }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.daily.awake.color }">{{ comparisons.daily.awake.text }}</strong></span>
                 </template>
               </div>
               <div v-if="expandedCompare === 'daily' && expandedCompareCost === 'daily' && activeStatsMetric === 'total'" class="compare-cost-detail">
@@ -1758,7 +1766,8 @@
                 <span class="compare-label">Weekly</span>
                 <span v-if="expandedCompare !== 'week'" class="compare-vals">
                   <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</span>
-                  <span v-else :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</span>
+                  <span v-else-if="activeStatsMetric === 'rate'" :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</span>
+                  <span v-else :style="{ color: comparisons.week.awake.color }">{{ comparisons.week.awake.text }}</span>
                 </span>
               </div>
               <div
@@ -1772,10 +1781,15 @@
                   <span>7d avg ({{ comparisons.week.awakeStr }}): <strong>{{ comparisons.week.avgDose }}</strong></span>
                   <span>Diff: <strong :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</strong></span>
                 </template>
-                <template v-else>
+                <template v-else-if="activeStatsMetric === 'rate'">
                   <span>Today: <strong>{{ comparisons.week.todayRate }}</strong></span>
                   <span>7d avg ({{ comparisons.week.awakeStr }}): <strong>{{ comparisons.week.avgRate }}</strong></span>
                   <span>Diff: <strong :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</strong></span>
+                </template>
+                <template v-else>
+                  <span>Last: <strong>{{ comparisons.week.lastAwake }}</strong></span>
+                  <span>7d avg: <strong>{{ comparisons.week.avgAwake }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.week.awake.color }">{{ comparisons.week.awake.text }}</strong></span>
                 </template>
               </div>
               <div v-if="expandedCompare === 'week' && expandedCompareCost === 'week' && activeStatsMetric === 'total'" class="compare-cost-detail">
@@ -1790,7 +1804,8 @@
                 <span class="compare-label">Monthly</span>
                 <span v-if="expandedCompare !== 'month'" class="compare-vals">
                   <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</span>
-                  <span v-else :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</span>
+                  <span v-else-if="activeStatsMetric === 'rate'" :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</span>
+                  <span v-else :style="{ color: comparisons.month.awake.color }">{{ comparisons.month.awake.text }}</span>
                 </span>
               </div>
               <div
@@ -1804,10 +1819,15 @@
                   <span>30d avg ({{ comparisons.month.awakeStr }}): <strong>{{ comparisons.month.avgDose }}</strong></span>
                   <span>Diff: <strong :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</strong></span>
                 </template>
-                <template v-else>
+                <template v-else-if="activeStatsMetric === 'rate'">
                   <span>Today: <strong>{{ comparisons.month.todayRate }}</strong></span>
                   <span>30d avg ({{ comparisons.month.awakeStr }}): <strong>{{ comparisons.month.avgRate }}</strong></span>
                   <span>Diff: <strong :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</strong></span>
+                </template>
+                <template v-else>
+                  <span>Last: <strong>{{ comparisons.month.lastAwake }}</strong></span>
+                  <span>30d avg: <strong>{{ comparisons.month.avgAwake }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.month.awake.color }">{{ comparisons.month.awake.text }}</strong></span>
                 </template>
               </div>
               <div v-if="expandedCompare === 'month' && expandedCompareCost === 'month' && activeStatsMetric === 'total'" class="compare-cost-detail">
@@ -2710,6 +2730,9 @@
             activeStatsRange.value = r;
             statsPeriodOffset.value = 0;
             selectedChartIdx.value = null;
+            if (activeStatsMetric.value === 'awake' && r > 30) {
+              preloadDaysCache(r);
+            }
           };
 
           const copyErrorReport = async () => {
@@ -3313,6 +3336,16 @@
             let diffMin = (now.getHours() * 60 + now.getMinutes()) - wakeM;
             if (diffMin < 0) diffMin += 1440;
             return `${String(Math.floor(diffMin / 60)).padStart(2, '0')}:${String(diffMin % 60).padStart(2, '0')}`;
+          });
+
+          const targetBedtimeText = computed(() => {
+            const wVal = (wakeTime.value || (stats.value && stats.value.wakeTime) || '').trim();
+            const wakeM = parseTimeToMinutes(wVal);
+            if (wakeM === null) return 'Bed: -';
+            const bedM = (wakeM + 960) % 1440;
+            const hh = String(Math.floor(bedM / 60)).padStart(2, '0');
+            const mm = String(bedM % 60).padStart(2, '0');
+            return `Bed: ${hh}:${mm}`;
           });
 
           const liveElapsed = computed(() => {
@@ -5082,6 +5115,48 @@
             return null;
           };
 
+          const getDayAwakeMinutes = (dayStats) => {
+            if (!dayStats || !dayStats.found || !Array.isArray(dayStats.allDoses)) return null;
+            const valid = dayStats.allDoses
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null);
+            if (valid.length < 4) return null;
+            const baseWake = getBaseWakeForStats(dayStats);
+            const wakeM = parseTimeToMinutes(baseWake);
+            if (wakeM === null) return null;
+            let maxDiff = -1;
+            for (const d of valid) {
+              const dM = parseTimeToMinutes(d.time);
+              if (dM === null) continue;
+              let diff = dM - wakeM;
+              if (diff < 0) {
+                diff = Math.abs(diff) <= 3 ? 0 : diff + 1440;
+              }
+              if (diff > maxDiff) maxDiff = diff;
+            }
+            if (maxDiff < 0) return null;
+            return maxDiff + 20;
+          };
+
+          const formatMinHHMM = (min) => {
+            if (min === null || isNaN(min)) return '-';
+            const rounded = Math.max(0, Math.round(min));
+            const h = Math.floor(rounded / 60);
+            const m = rounded % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+          };
+
+          const formatMinDiff = (diffMin) => {
+            if (diffMin === null || isNaN(diffMin)) return { text: '-', color: '#666', raw: null };
+            const r = Math.round(diffMin);
+            const sign = r > 0 ? '+' : (r < 0 ? '-' : '');
+            const abs = Math.abs(r);
+            const h = Math.floor(abs / 60);
+            const m = abs % 60;
+            const text = `${sign}${h}:${String(m).padStart(2, '0')}`;
+            const color = r > 5 ? '#ef5350' : (r < -5 ? '#81c784' : '#aaa');
+            return { text, color, raw: r };
+          };
+
           const getSnapshotAtAwakeMinutes = (dayStats, maxAwakeMin, dateStr = '') => {
             if (!dayStats || !Array.isArray(dayStats.allDoses)) return null;
             const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
@@ -5227,7 +5302,7 @@
           };
 
           const openStatsModal = (initialMetric = 'total') => {
-            if (initialMetric === 'rate' || initialMetric === 'total') {
+            if (initialMetric === 'rate' || initialMetric === 'total' || initialMetric === 'awake') {
               activeStatsMetric.value = initialMetric;
             }
             showSettingsModal.value = false;
@@ -5315,6 +5390,7 @@
               let totalVal = p.total;
               let realRate = (p.rate !== null && !isNaN(p.rate) && p.rate > 0) ? p.rate : null;
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${p.date}`, true);
+              let awakeMin = null;
               if (cached && cached.found) {
                 const snap = getFullDaySnapshot(cached, p.date);
                 if (snap && snap.total > 0) {
@@ -5322,6 +5398,9 @@
                 }
                 if (snap && snap.rate !== null && !isNaN(snap.rate) && snap.rate > 0) {
                   realRate = snap.rate;
+                }
+                if (p.date < todayStr || getValidDoseCount(cached) >= 8) {
+                  awakeMin = getDayAwakeMinutes(cached);
                 }
               }
 
@@ -5337,6 +5416,7 @@
                 ...p,
                 total: totalVal,
                 rate: avgDayRate,
+                awakeMin,
                 dayType: effectiveDayType
               });
             }
@@ -5367,11 +5447,13 @@
                 ? (todayRate * (16 + bufH))
                 : tSnap.total;
 
+              const todayAwakeMin = tCount >= 8 ? getDayAwakeMinutes(tStats) : null;
               map.set(todayStr, {
                 ...existing,
                 date: todayStr,
                 total: estTotal,
                 rate: todayRate,
+                awakeMin: todayAwakeMin,
                 count: tCount,
                 dayType: effectiveDayType
               });
@@ -5380,7 +5462,7 @@
             return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
           });
 
-          const buildDaysWindow = (totalDays, periodOffset = 0, isRate = false, filterDt = 'all') => {
+          const buildDaysWindow = (totalDays, periodOffset = 0, metric = 'total', filterDt = 'all') => {
             settingsVersion.value;
             const byDate = new Map();
             for (const p of normalizedHistoryPoints.value) {
@@ -5394,16 +5476,26 @@
               const dStr = getDateStrOffset(offset);
               const rec = byDate.get(dStr);
               const matchesDayType = filterDt === 'all' || (rec && rec.dayType === filterDt);
-              const val = (rec && matchesDayType) ? (isRate ? rec.rate : rec.total) : null;
+              let val = null;
+              if (rec && matchesDayType) {
+                if (metric === 'rate') val = rec.rate;
+                else if (metric === 'awake') val = rec.awakeMin;
+                else val = rec.total;
+              }
               const hasData = val !== null && !isNaN(val) && val > 0;
 
               const dayTypeForTarget = (rec && rec.dayType)
                 ? rec.dayType
                 : (filterDt !== 'all' ? filterDt : normalizeDayType(sheetName.value, dStr, ''));
 
-              const targetRate = getDailyTargetRate(dStr, sheetName.value, dayTypeForTarget);
-              const targetBuf = getOvernightBufferHours(dStr, sheetName.value, dayTypeForTarget);
-              const targetVal = isRate ? targetRate : (targetRate * (16 + targetBuf));
+              let targetVal;
+              if (metric === 'awake') {
+                targetVal = 960;
+              } else {
+                const targetRate = getDailyTargetRate(dStr, sheetName.value, dayTypeForTarget);
+                const targetBuf = getOvernightBufferHours(dStr, sheetName.value, dayTypeForTarget);
+                targetVal = metric === 'rate' ? targetRate : (targetRate * (16 + targetBuf));
+              }
 
               days.push({
                 date: dStr,
@@ -5419,12 +5511,12 @@
           const buildPeriodDays = (periodOffset) => buildDaysWindow(
             activeStatsRange.value,
             periodOffset,
-            activeStatsMetric.value === 'rate',
+            activeStatsMetric.value,
             activeStatsDayType.value
           );
 
           const chartRangeDays = computed(() => buildPeriodDays(statsPeriodOffset.value));
-          const mainRangeDays = computed(() => buildDaysWindow(tileRange.value, 0, false, 'all'));
+          const mainRangeDays = computed(() => buildDaysWindow(tileRange.value, 0, 'total', 'all'));
 
           const statsPeriodLabel = computed(() => {
             const days = chartRangeDays.value;
@@ -5467,6 +5559,15 @@
             const curAvg = curVals.reduce((a, b) => a + b, 0) / curVals.length;
             const prevAvg = prevVals.reduce((a, b) => a + b, 0) / prevVals.length;
 
+            if (activeStatsMetric.value === 'awake') {
+              const md = formatMinDiff(curAvg - prevAvg);
+              return {
+                text: md.text,
+                color: md.color,
+                costText: '-',
+                costColor: '#666'
+              };
+            }
             if (!isRate) {
               const rawDiff = (curAvg - prevAvg) * activeStatsRange.value;
               const diff = Math.abs(rawDiff) < 0.005 ? 0 : rawDiff;
@@ -5643,6 +5744,21 @@
             const avg = sum / sourceVals.length;
             const minVal = Math.min(...sourceVals);
             const maxVal = Math.max(...sourceVals);
+
+            if (activeStatsMetric.value === 'awake') {
+              return {
+                isEst,
+                total: '-',
+                avg: formatMinHHMM(avg),
+                min: formatMinHHMM(minVal),
+                max: formatMinHHMM(maxVal),
+                totalCost: '-',
+                avgCost: '-',
+                minCost: '-',
+                maxCost: '-'
+              };
+            }
+
             const unit = isRate ? 'g/h' : 'g';
 
             return {
@@ -5667,6 +5783,7 @@
             }
 
             const isRate = activeStatsMetric.value === 'rate';
+            const isAwake = activeStatsMetric.value === 'awake';
             const vals = validDays.map(d => d.val);
             const allY = [...vals, ...targetVals];
             const minVal = Math.min(...allY);
@@ -5677,7 +5794,7 @@
 
             let yMin = minVal, yMax = maxVal;
             if (yMax === yMin) {
-              const s = isRate ? 0.1 : 1;
+              const s = isAwake ? 30 : (isRate ? 0.1 : 1);
               yMin = Math.max(0, yMin - s);
               yMax += s;
             } else {
@@ -5737,9 +5854,9 @@
               ma7Points,
               areaPoints: areaArr.join(' '),
               dots: days.length <= 31 ? validCoords : [],
-              yMaxLabel: yMax.toFixed(dec),
-              yMidLabel: ((yMin + yMax) / 2).toFixed(dec),
-              yMinLabel: yMin.toFixed(dec),
+              yMaxLabel: isAwake ? formatMinHHMM(yMax) : yMax.toFixed(dec),
+              yMidLabel: isAwake ? formatMinHHMM((yMin + yMax) / 2) : ((yMin + yMax) / 2).toFixed(dec),
+              yMinLabel: isAwake ? formatMinHHMM(yMin) : yMin.toFixed(dec),
               firstDate: days[0].date.substring(5),
               midDate: days.length > 2 ? days[Math.floor(days.length / 2)].date.substring(5) : '',
               lastDate: days[days.length - 1].date.substring(5)
@@ -5751,6 +5868,16 @@
             const coords = chartData.value.coords || [];
             if (idx === null || idx < 0 || idx >= coords.length) return null;
             const pt = coords[idx];
+            if (activeStatsMetric.value === 'awake') {
+              return {
+                x: pt.x,
+                y: pt.y,
+                targetY: pt.targetY,
+                date: pt.date,
+                hasData: pt.hasData,
+                label: pt.hasData ? `${formatMinHHMM(pt.val)} / 16:00` : '16:00'
+              };
+            }
             const isRate = activeStatsMetric.value === 'rate';
             const unit = isRate ? 'g/h' : 'g';
             const fmtTarget = (v) => {
@@ -5963,13 +6090,65 @@
             };
           };
 
-          const comparisons = computed(() => ({
-            daily: calcDaily(),
-            week: calcPeriod(7),
-            month: calcPeriod(30)
-          }));
+          const calcAwakeComparisons = () => {
+            const filterDt = activeStatsDayType.value;
+            const pts = normalizedHistoryPoints.value
+              .filter(p => p.awakeMin !== null && p.awakeMin > 0 && (filterDt === 'all' || p.dayType === filterDt))
+              .sort((a, b) => a.date.localeCompare(b.date));
+
+            if (!pts.length) {
+              return {
+                daily: { awake: formatMinDiff(null), lastAwake: '-', prevAwake: '-' },
+                week: { awake: formatMinDiff(null), lastAwake: '-', avgAwake: '-' },
+                month: { awake: formatMinDiff(null), lastAwake: '-', avgAwake: '-' }
+              };
+            }
+
+            const lastPt = pts[pts.length - 1];
+            const prevPt = pts.length >= 2 ? pts[pts.length - 2] : null;
+            const lastStr = formatMinHHMM(lastPt.awakeMin);
+
+            const calcWin = (winDays) => {
+              const cutoff = getDateStrOffset(winDays, lastPt.date);
+              const winPts = pts.filter(p => p.date < lastPt.date && p.date >= cutoff);
+              if (!winPts.length) return { awake: formatMinDiff(null), lastAwake: lastStr, avgAwake: '-' };
+              const avgM = winPts.reduce((s, p) => s + p.awakeMin, 0) / winPts.length;
+              return {
+                awake: formatMinDiff(lastPt.awakeMin - avgM),
+                lastAwake: lastStr,
+                avgAwake: formatMinHHMM(avgM)
+              };
+            };
+
+            return {
+              daily: {
+                awake: prevPt ? formatMinDiff(lastPt.awakeMin - prevPt.awakeMin) : formatMinDiff(null),
+                lastAwake: lastStr,
+                prevAwake: prevPt ? formatMinHHMM(prevPt.awakeMin) : '-'
+              },
+              week: calcWin(7),
+              month: calcWin(30)
+            };
+          };
+
+          const comparisons = computed(() => {
+            const aw = calcAwakeComparisons();
+            return {
+              daily: { ...calcDaily(), ...aw.daily },
+              week: { ...calcPeriod(7), ...aw.week },
+              month: { ...calcPeriod(30), ...aw.month }
+            };
+          });
 
           const chartTheme = computed(() => {
+            if (activeStatsMetric.value === 'awake') {
+              const validDays = chartRangeDays.value.filter(d => d.hasData);
+              if (!validDays.length) return { color: '#aaaaaa', grad: 'url(#gradFlat)' };
+              const avgM = validDays.reduce((s, d) => s + d.val, 0) / validDays.length;
+              return avgM > 965
+                ? { color: '#ef5350', grad: 'url(#gradRed)' }
+                : { color: '#81c784', grad: 'url(#gradGreen)' };
+            }
             const weekObj = activeStatsMetric.value === 'rate'
               ? comparisons.value.week.rate
               : comparisons.value.week.dose;
@@ -6191,7 +6370,7 @@
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
-            currentCap, currentMorningDose, currentRecRate, maxQuitDays, onQuitDaysInput, syncQuitDaysFromStep, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, liveElapsed, elapsedCountdown, preview,
+            currentCap, currentMorningDose, currentRecRate, maxQuitDays, onQuitDaysInput, syncQuitDaysFromStep, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
