@@ -1222,6 +1222,7 @@
           <span class="stat-tile-label">Elapsed</span>
           <span class="stat-tile-value">{{ liveElapsed }}</span>
           <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
+          <span v-if="elapsedCountdown && elapsedCountdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: elapsedCountdown.subColor }">{{ elapsedCountdown.subText }}</span></span>
         </div>
         <div class="stat-tile clickable" @click="focusWakeInput">
           <span class="stat-tile-label">Wake</span>
@@ -3213,14 +3214,21 @@
             const rawNet = getCurrentRawNetNeeded(stats.value);
             if (rawNet === null) return null;
 
-            if (rawNet < -0.005) {
-              const minsToZero = Math.ceil((Math.abs(rawNet) / recRate) * 60);
-              return { text: `Zero in ${formatMinutesToHM(minsToZero)}`, color: '#ef5350' };
-            }
-
             const nextCap = (validDoses.length === 0 && currentMorningDose.value !== null)
               ? currentMorningDose.value
               : currentCap.value;
+
+            if (rawNet < -0.005) {
+              const minsToZero = Math.ceil((Math.abs(rawNet) / recRate) * 60);
+              const minsToFull = nextCap > 0 ? Math.ceil(((nextCap - rawNet) / recRate) * 60) : null;
+              return {
+                text: `Zero in ${formatMinutesToHM(minsToZero)}`,
+                color: '#ef5350',
+                subText: minsToFull !== null ? `Full in ${formatMinutesToHM(minsToFull)}` : '',
+                subColor: '#81c784'
+              };
+            }
+
             if (nextCap > 0 && rawNet < nextCap - 0.005) {
               const minsToMax = Math.ceil(((nextCap - rawNet) / recRate) * 60);
               return { text: `Max in ${formatMinutesToHM(minsToMax)}`, color: '#81c784' };
