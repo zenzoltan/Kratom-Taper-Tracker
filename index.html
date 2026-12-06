@@ -4944,15 +4944,24 @@
 
           const getDoseSnapshot = (dayStats, n, dateStr = '') => {
             if (!dayStats || !Array.isArray(dayStats.allDoses)) return null;
-            const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0);
+            const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             if (valid.length < n || n < 1) return null;
             let total = 0;
             for (let i = 0; i < n; i++) total += getParsedAmount(valid[i].amount);
             const baseTime = (dayStats.wakeTime && parseTimeToMinutes(dayStats.wakeTime) !== null)
               ? dayStats.wakeTime
               : valid[0].time;
-            const effH = getEffectiveHours(baseTime, valid[n - 1].time, 0);
-            const rate = (effH && effH > 0) ? (total / effH) : parseRateNumber(valid[n - 1].rate);
+            const wakeM = parseTimeToMinutes(baseTime);
+            let maxDiffMin = -1;
+            for (let i = 0; i < n; i++) {
+              const dm = parseTimeToMinutes(valid[i].time);
+              if (dm === null || wakeM === null) continue;
+              let diff = dm - wakeM;
+              if (diff < 0) diff = Math.abs(diff) <= 3 ? 0 : diff + 1440;
+              if (diff > maxDiffMin) maxDiffMin = diff;
+            }
+            const effH = maxDiffMin > 0 ? (maxDiffMin / 60) : getEffectiveHours(baseTime, valid[n - 1].time, 0);
+            const rate = (effH && effH >= 3) ? (total / effH) : parseRateNumber(valid[n - 1].rate);
             return { total, rate };
           };
 
@@ -5137,11 +5146,15 @@
             const combinedPoints = [...getLocalCachedHistory(), ...fullHistoryPoints.value];
             for (const p of combinedPoints) {
               let totalVal = p.total;
+              let realRate = (p.rate !== null && !isNaN(p.rate) && p.rate > 0) ? p.rate : null;
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${p.date}`, true);
               if (cached && cached.found) {
                 const snap = getFullDaySnapshot(cached, p.date);
                 if (snap && snap.total > 0) {
                   totalVal = snap.total;
+                }
+                if (snap && snap.rate !== null && !isNaN(snap.rate) && snap.rate > 0) {
+                  realRate = snap.rate;
                 }
               }
 
@@ -5149,7 +5162,9 @@
               const effectiveDayType = normalizeDayType(sheetName.value, p.date, dayTypeRaw);
               const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
               const fullDayHours = 16 + bufH;
-              const avgDayRate = (totalVal > 0 && fullDayHours > 0) ? (totalVal / fullDayHours) : null;
+              const avgDayRate = realRate !== null
+                ? realRate
+                : ((totalVal > 0 && fullDayHours > 0) ? (totalVal / fullDayHours) : null);
 
               map.set(p.date, {
                 ...p,
