@@ -5238,51 +5238,78 @@
 
           const getSnapshotAtAwakeMinutes = (dayStats, maxAwakeMin, dateStr = '') => {
             if (!dayStats || !Array.isArray(dayStats.allDoses)) return null;
-            const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            const valid = dayStats.allDoses
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+              .slice()
+              .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
             if (valid.length === 0) return null;
 
             const baseWake = getBaseWakeForStats(dayStats);
             const wakeM = parseTimeToMinutes(baseWake);
             if (wakeM === null) return null;
 
-            let total = 0;
-            for (const d of valid) {
+            const effDate = dateStr || getTodayDateStr();
+            const dt = normalizeDayType(sheetName.value, effDate, dayStats.dayType);
+            const recRate = getRecommendationRate(effDate, sheetName.value, dt);
+            const maxTargetM = wakeM + maxAwakeMin;
+
+            const awakeUpToTarget = valid.filter(d => {
               const dM = parseTimeToMinutes(d.time);
-              if (dM === null) continue;
-              let diffMin = dM - wakeM;
-              if (diffMin < 0) {
-                diffMin = Math.abs(diffMin) <= 3 ? 0 : diffMin + 1440;
-              }
-              if (diffMin <= maxAwakeMin) {
-                total += getParsedAmount(d.amount);
+              return dM !== null && dM >= wakeM && dM <= maxTargetM;
+            });
+
+            const total = getEffectiveConsumedSinceWake(valid, wakeM, recRate, maxTargetM);
+
+            let rate = null;
+            if (awakeUpToTarget.length >= 2) {
+              const firstAwakeM = parseTimeToMinutes(awakeUpToTarget[0].time);
+              const elapsedSinceFirstMin = Math.max(0, maxTargetM - firstAwakeM);
+              const isLiveToday = effDate === getTodayDateStr() && !isManualTimeSet.value;
+              const liveSec = isLiveToday ? new Date().getSeconds() : 0;
+              const bufH = getOvernightBufferHours(effDate, sheetName.value, dt);
+              const effH = ((elapsedSinceFirstMin + (liveSec / 60)) / 60) + bufH;
+              if (effH > 0 && total > 0) {
+                rate = total / effH;
               }
             }
 
-            const awakeH = maxAwakeMin / 60;
-            const rate = (awakeH > 0) ? (total / awakeH) : null;
             return { total, rate };
           };
 
           const getDoseSnapshot = (dayStats, n, dateStr = '') => {
             if (!dayStats || !Array.isArray(dayStats.allDoses)) return null;
-            const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            const valid = dayStats.allDoses
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+              .slice()
+              .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
             if (valid.length < n || n < 1) return null;
-            let total = 0;
-            for (let i = 0; i < n; i++) total += getParsedAmount(valid[i].amount);
+            const subset = valid.slice(0, n);
+            const total = subset.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+
             const baseTime = (dayStats.wakeTime && parseTimeToMinutes(dayStats.wakeTime) !== null)
               ? dayStats.wakeTime
-              : valid[0].time;
+              : subset[0].time;
             const wakeM = parseTimeToMinutes(baseTime);
-            let maxDiffMin = -1;
-            for (let i = 0; i < n; i++) {
-              const dm = parseTimeToMinutes(valid[i].time);
-              if (dm === null || wakeM === null) continue;
-              let diff = dm - wakeM;
-              if (diff < 0) diff = Math.abs(diff) <= 3 ? 0 : diff + 1440;
-              if (diff > maxDiffMin) maxDiffMin = diff;
+            const awakeDoses = wakeM !== null
+              ? subset.filter(d => parseTimeToMinutes(d.time) >= wakeM)
+              : subset;
+
+            let rate = null;
+            if (awakeDoses.length >= 2) {
+              const effDate = dateStr || getTodayDateStr();
+              const dt = normalizeDayType(sheetName.value, effDate, dayStats.dayType);
+              const recRate = getRecommendationRate(effDate, sheetName.value, dt);
+              const bufH = getOvernightBufferHours(effDate, sheetName.value, dt);
+              const lastTime = awakeDoses[awakeDoses.length - 1].time;
+              const effH = getEffectiveHours(awakeDoses[0].time, lastTime, bufH, 0);
+              const consumedForRate = getEffectiveConsumedSinceWake(subset, wakeM, recRate, parseTimeToMinutes(lastTime));
+              if (effH && effH > 0 && consumedForRate > 0) {
+                rate = consumedForRate / effH;
+              }
             }
-            const effH = maxDiffMin > 0 ? (maxDiffMin / 60) : getEffectiveHours(baseTime, valid[n - 1].time, 0);
-            const rate = (effH && effH >= 3) ? (total / effH) : parseRateNumber(valid[n - 1].rate);
+            if (rate === null) {
+              rate = parseRateNumber(subset[n - 1].rate);
+            }
             return { total, rate };
           };
 
