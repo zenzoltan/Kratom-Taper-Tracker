@@ -978,6 +978,54 @@
         font-size: 12px;
         text-align: center;
       }
+      .stats-journey-box {
+        background: #121212;
+        border-radius: 10px;
+        padding: 9px 12px;
+        margin-bottom: 10px;
+      }
+      .journey-top-row,
+      .journey-saved-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+      }
+      .journey-label {
+        color: #888;
+        white-space: nowrap;
+      }
+      .journey-val {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        color: #ccc;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .journey-sep {
+        color: #555;
+      }
+      .journey-bar-track {
+        width: 100%;
+        height: 5px;
+        background: #1e1e1e;
+        border-radius: 999px;
+        overflow: hidden;
+        margin: 6px 0 8px 0;
+      }
+      .journey-bar-fill {
+        height: 100%;
+        background: #81c784;
+        border-radius: 999px;
+        min-width: 0;
+        transition: width 0.25s ease;
+      }
+      .journey-saved-row {
+        padding-top: 7px;
+        border-top: 1px solid #1e1e1e;
+      }
       .stats-compare-box {
         background: #121212;
         border-radius: 10px;
@@ -1667,6 +1715,24 @@
                 stroke-width="1.5"
               />
             </svg>
+          </div>
+
+          <div class="stats-journey-box">
+            <div class="journey-top-row">
+              <span class="journey-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }} ({{ taperProgress.startRate }} → {{ taperProgress.curRate }})</span>
+              <span class="journey-val">
+                <strong :style="{ color: taperProgress.isEst ? '#64b5f6' : '#81c784' }">{{ taperProgress.pctText }}</strong>
+                <span class="journey-sep">·</span>
+                <span>{{ taperProgress.zeroDateText }}</span>
+              </span>
+            </div>
+            <div class="journey-bar-track">
+              <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? '#64b5f6' : '#81c784' }"></div>
+            </div>
+            <div class="journey-saved-row">
+              <span class="journey-label">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}<template v-if="taperSavings.baseText"> (vs {{ taperSavings.baseText }})</template></span>
+              <strong :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
+            </div>
           </div>
 
           <div class="stats-compare-box">
@@ -2799,7 +2865,7 @@
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
               const diffDays = Math.max(0, Math.floor((cur.getTime() - baseDate.getTime()) / 86400000));
-              return Math.max(0.1, baseRate - (diffDays / stepDays) * stepDrop);
+              return Math.max(0, baseRate - (diffDays / stepDays) * stepDrop);
             }
             return baseRate;
           };
@@ -3953,7 +4019,7 @@
             const activeProfile = sheetName.value;
             const todayStr = getTodayDateStr();
             fullHistoryPoints.value = getLocalCachedHistory();
-            callApi({ action: 'getHistory', sheetName: activeProfile, days: 365 }, (res) => {
+            callApi({ action: 'getHistory', sheetName: activeProfile, days: 1000 }, (res) => {
               if (sheetName.value !== activeProfile) return;
               if (res && res.success && Array.isArray(res.history)) {
                 const filtered = res.history
@@ -5096,7 +5162,7 @@
               dailyCompareLoading.value = false;
             });
 
-            callApi({ action: 'getHistory', sheetName: sheetName.value, days: 365 }, (res) => {
+            callApi({ action: 'getHistory', sheetName: sheetName.value, days: 1000 }, (res) => {
               historyLoading.value = false;
               if (res && res.success && Array.isArray(res.history)) {
                 const filtered = res.history
@@ -5288,10 +5354,10 @@
 
             const curVals = curActuals.length > 0
               ? curActuals
-              : (allowEstFallback ? curDays.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0) : []);
+              : (allowEstFallback ? curDays.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v >= 0) : []);
             const prevVals = prevActuals.length > 0
               ? prevActuals
-              : (allowEstFallback ? prevDays.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0) : []);
+              : (allowEstFallback ? prevDays.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v >= 0) : []);
 
             if (!curVals.length || !prevVals.length) {
               return { text: '-', color: '#666', costText: '-', costColor: '#666' };
@@ -5448,7 +5514,7 @@
             let isEst = false;
 
             if (!sourceVals.length) {
-              const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0);
+              const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v >= 0);
               if (targetVals.length) {
                 sourceVals = targetVals;
                 isEst = true;
@@ -5481,7 +5547,7 @@
           const chartData = computed(() => {
             const days = chartRangeDays.value;
             const validDays = days.filter(d => d.hasData);
-            const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v > 0);
+            const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v >= 0);
             if (!validDays.length && !targetVals.length) {
               return { hasAnyData: false, coords: [], dots: [], polyPoints: '', targetPoints: '', ma7Points: '', areaPoints: '' };
             }
@@ -5512,7 +5578,7 @@
             const coords = days.map((d, i) => ({
               x: getX(i).toFixed(1),
               y: d.hasData ? getY(d.val).toFixed(1) : null,
-              targetY: (d.targetVal > 0) ? getY(d.targetVal).toFixed(1) : null,
+              targetY: (d.targetVal !== null && d.targetVal >= 0) ? getY(d.targetVal).toFixed(1) : null,
               numX: getX(i),
               date: d.date.substring(5),
               val: d.val,
@@ -5578,14 +5644,14 @@
               const r3 = Math.round(v * 1000) / 1000;
               return Math.abs(r3 * 100 - Math.round(r3 * 100)) < 0.001 ? r3.toFixed(2) : r3.toFixed(3);
             };
-            const tStr = pt.targetVal > 0 ? ` / ${fmtTarget(pt.targetVal)}` : '';
+            const tStr = (pt.targetVal !== null && pt.targetVal >= 0) ? ` / ${fmtTarget(pt.targetVal)}` : '';
             return {
               x: pt.x,
               y: pt.y,
               targetY: pt.targetY,
               date: pt.date,
               hasData: pt.hasData,
-              label: pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : (pt.targetVal > 0 ? `${fmtTarget(pt.targetVal)} ${unit}` : '-')
+              label: pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : ((pt.targetVal !== null && pt.targetVal >= 0) ? `${fmtTarget(pt.targetVal)} ${unit}` : '-')
             };
           });
 
@@ -5804,6 +5870,149 @@
             return { color: '#aaaaaa', grad: 'url(#gradFlat)' };
           });
 
+          const taperProgress = computed(() => {
+            settingsVersion.value;
+            const todayStr = getTodayDateStr();
+            const rangeDays = chartRangeDays.value;
+            const refDateStr = rangeDays.length > 0 ? rangeDays[rangeDays.length - 1].date : todayStr;
+            const isEst = refDateStr > todayStr;
+
+            const profile = sheetName.value;
+            const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
+            let targetDt = activeStatsDayType.value !== 'all' ? activeStatsDayType.value : activeDayType.value;
+            if (activeStatsDayType.value === 'all' && !(cloudSettings.value && cloudSettings.value[`${profile}_${targetDt}`])) {
+              targetDt = defaultPrimary;
+            }
+
+            const rawMode = (cloudSettings.value && cloudSettings.value[`${profile}_${targetDt}`]) || null;
+            const hist = getNormalizedModeHistory(profile, rawMode);
+            let earliestRate = 1.19;
+            if (hist.length > 0) {
+              const rates = hist
+                .map(h => h && h.rateAnchor && !isNaN(parseFloat(h.rateAnchor.rate)) ? parseFloat(h.rateAnchor.rate) : null)
+                .filter(v => v !== null && v > 0);
+              if (rates.length > 0) earliestRate = Math.max(...rates);
+            }
+
+            const rawCurRate = getDailyTargetRate(refDateStr, profile, targetDt);
+            const startRate = Math.max(earliestRate, rawCurRate);
+            const pct = startRate > 0 ? Math.min(100, Math.max(0, ((startRate - rawCurRate) / startRate) * 100)) : 0;
+
+            const stepDays = getStepDays(profile, targetDt, todayStr);
+            const stepDrop = getStepDrop(profile, targetDt, todayStr);
+            const latestMode = getModeSettings(profile, targetDt, todayStr);
+            const isHold = !!(latestMode && latestMode.hold);
+
+            let zeroDateText = 'Hold';
+            if (!isHold) {
+              let baseDate = new Date(2026, 10, 18);
+              let baseRate = 1.19;
+              const anchor = (latestMode && latestMode.rateAnchor)
+                ? latestMode.rateAnchor
+                : safeStorageGet('taper_custom_rate_anchor_v1_' + profile, true);
+              if (anchor && anchor.dateStr && !isNaN(parseFloat(anchor.rate))) {
+                const bp = anchor.dateStr.split('-');
+                if (bp.length === 3) {
+                  baseDate = new Date(parseInt(bp[0], 10), parseInt(bp[1], 10) - 1, parseInt(bp[2], 10));
+                  baseRate = parseFloat(anchor.rate);
+                }
+              }
+              const totalDaysFromBase = Math.ceil((baseRate / stepDrop) * stepDays);
+              const endD = new Date(baseDate.getTime());
+              endD.setDate(endD.getDate() + totalDaysFromBase);
+              zeroDateText = `${endD.getFullYear()}-${String(endD.getMonth() + 1).padStart(2, '0')}-${String(endD.getDate()).padStart(2, '0')}`;
+            }
+
+            const curDisp = Math.abs(rawCurRate * 100 - Math.round(rawCurRate * 100)) < 0.01
+              ? rawCurRate.toFixed(2)
+              : rawCurRate.toFixed(3);
+
+            return {
+              isEst,
+              startRate: startRate.toFixed(2),
+              curRate: `${curDisp} g/h`,
+              pct: parseFloat(pct.toFixed(1)),
+              pctText: `${pct.toFixed(1)}%`,
+              zeroDateText
+            };
+          });
+
+          const taperSavings = computed(() => {
+            pricePerGram.value;
+            settingsVersion.value;
+            const todayStr = getTodayDateStr();
+            const rangeDays = chartRangeDays.value;
+            const refDateStr = rangeDays.length > 0 ? rangeDays[rangeDays.length - 1].date : todayStr;
+            const isEst = refDateStr > todayStr;
+            const profile = sheetName.value;
+            const filterDt = activeStatsDayType.value;
+
+            const allCompletedDays = normalizedHistoryPoints.value
+              .filter(d => {
+                if (!d || !d.date || !(d.total > 0)) return false;
+                if (filterDt !== 'all' && d.dayType !== filterDt) return false;
+                if (d.date < todayStr) {
+                  return (d.count === 0 || d.count >= 4) && d.total >= 3;
+                }
+                if (d.date === todayStr) {
+                  return d.count >= 8;
+                }
+                return false;
+              })
+              .sort((a, b) => a.date.localeCompare(b.date));
+
+            let baseAvg = 0;
+            if (allCompletedDays.length >= 2) {
+              const firstWeek = allCompletedDays.slice(0, Math.min(7, allCompletedDays.length));
+              baseAvg = firstWeek.reduce((s, d) => s + d.total, 0) / firstWeek.length;
+            } else if (isEst) {
+              const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
+              const dtForBase = filterDt !== 'all' ? filterDt : defaultPrimary;
+              const startR = parseFloat(taperProgress.value.startRate) || 1.19;
+              baseAvg = startR * (16 + getBufferHoursForDay(profile, dtForBase));
+            } else {
+              return { isEst: false, text: '0.0 g · 0 Ft', baseText: '', color: '#888' };
+            }
+
+            const completedUpToRef = allCompletedDays.filter(d => d.date <= refDateStr);
+            let rawSaved = completedUpToRef.reduce((s, d) => s + (baseAvg - d.total), 0);
+
+            if (isEst) {
+              const todayAlreadyCounted = completedUpToRef.some(d => d.date === todayStr);
+              const tp = todayStr.split('-');
+              const rp = refDateStr.split('-');
+              if (tp.length === 3 && rp.length === 3) {
+                const startD = new Date(parseInt(tp[0], 10), parseInt(tp[1], 10) - 1, parseInt(tp[2], 10));
+                if (todayAlreadyCounted) startD.setDate(startD.getDate() + 1);
+                const endD = new Date(parseInt(rp[0], 10), parseInt(rp[1], 10) - 1, parseInt(rp[2], 10));
+                const cur = new Date(startD.getTime());
+                while (cur <= endD) {
+                  const dStr = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+                  const naturalDt = normalizeDayType(profile, dStr, '');
+                  if (filterDt === 'all' || naturalDt === filterDt) {
+                    const dtForDay = filterDt !== 'all' ? filterDt : naturalDt;
+                    const tRate = getDailyTargetRate(dStr, profile, dtForDay);
+                    const tBuf = getBufferHoursForDay(profile, dtForDay);
+                    const tGrams = tRate * (16 + tBuf);
+                    rawSaved += (baseAvg - tGrams);
+                  }
+                  cur.setDate(cur.getDate() + 1);
+                }
+              }
+            }
+
+            const savedGrams = Math.max(0, rawSaved);
+            const savedHuf = Math.round(savedGrams * pricePerGram.value);
+            const activeColor = isEst ? '#64b5f6' : '#81c784';
+
+            return {
+              isEst,
+              text: `${savedGrams.toFixed(1)} g · ${savedHuf.toLocaleString('hu-HU')} Ft`,
+              baseText: `${baseAvg.toFixed(1)} g/d`,
+              color: savedGrams > 0.05 ? activeColor : '#888'
+            };
+          });
+
           const cleanDisplay = (str) => {
             if (!str) return '-';
             return String(str).replace(/,/g, '.').replace(/g\/óra|g\/ó|g\/h/g, '').trim();
@@ -5876,7 +6085,7 @@
             showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
-            chartStats, chartData, chartTheme, comparisons,
+            chartStats, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
