@@ -814,10 +814,25 @@
         font-weight: 600;
         cursor: pointer;
         white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
       }
       .range-tab.active {
         background: #282828;
         color: #fff;
+      }
+      .metric-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        opacity: 0.35;
+        transition: opacity 0.15s;
+      }
+      .range-tab.active .metric-dot {
+        opacity: 1;
       }
       .stats-period-nav {
         display: flex;
@@ -958,19 +973,23 @@
       .chart-tooltip {
         position: absolute;
         top: 6px;
-        right: 10px;
-        background: #222;
+        right: 8px;
+        background: rgba(28, 28, 28, 0.94);
         color: #fff;
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 600;
-        padding: 3px 8px;
+        padding: 3px 7px;
         border-radius: 6px;
         pointer-events: none;
         border: 1px solid #333;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        max-width: calc(100% - 16px);
       }
-      .chart-tooltip span {
+      .chart-tooltip .tt-date {
         color: #888;
-        margin-right: 5px;
         font-weight: 500;
       }
       .chart-empty {
@@ -1556,9 +1575,15 @@
           </div>
 
           <div class="range-tabs">
-            <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'total' }" @click="setStatsMetric('total')">Gram</button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'rate' }" @click="setStatsMetric('rate')">Rate</button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsMetric === 'awake' }" @click="setStatsMetric('awake')">Awake</button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.total }" @click="toggleStatsMetric('total')">
+              <span class="metric-dot" style="background: #81c784;"></span>Gram
+            </button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.rate }" @click="toggleStatsMetric('rate')">
+              <span class="metric-dot" style="background: #ce93d8;"></span>Rate
+            </button>
+            <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.awake }" @click="toggleStatsMetric('awake')">
+              <span class="metric-dot" style="background: #4dd0e1;"></span>Awake
+            </button>
           </div>
 
           <div class="range-tabs">
@@ -1610,7 +1635,7 @@
 
           <div class="chart-legend-row">
             <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
-              <span class="chart-legend-dot" :style="{ background: chartTheme.color }"></span>Actual
+              <span class="chart-legend-dot" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
             </button>
             <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
               <span class="chart-legend-dot" style="background: #64b5f6;"></span>Target
@@ -1622,7 +1647,11 @@
 
           <div class="chart-container">
             <div v-if="selectedChartPoint" class="chart-tooltip">
-              <span>{{ selectedChartPoint.date }}</span>{{ selectedChartPoint.label }}
+              <span class="tt-date">{{ selectedChartPoint.date }}</span>
+              <template v-if="chartData.isMulti">
+                <span v-for="item in selectedChartPoint.items" :key="item.metric" :style="{ color: item.color }">{{ item.text }}</span>
+              </template>
+              <template v-else>{{ selectedChartPoint.label }}</template>
             </div>
             <div v-if="historyLoading && !chartData.hasAnyData" class="chart-empty">Loading...</div>
             <div v-else-if="!chartData.hasAnyData" class="chart-empty">No data in this period.</div>
@@ -1662,12 +1691,24 @@
               <text v-if="chartData.midDate" x="193" y="168" fill="#666" font-size="9" text-anchor="middle">{{ chartData.midDate }}</text>
               <text x="348" y="168" fill="#666" font-size="9" text-anchor="end">{{ chartData.lastDate }}</text>
 
-              <polygon v-if="chartLines.actual && chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
-              <polyline v-if="chartLines.target && chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#64b5f6" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4,3" />
-              <polyline v-if="chartLines.actual && chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" :stroke-opacity="(chartLines.ma7 && chartData.ma7Points) ? 0.55 : 1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-              <polyline v-if="chartLines.ma7 && chartData.ma7Points" :points="chartData.ma7Points" fill="none" stroke="#ffb74d" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
-              <template v-if="chartLines.actual">
-                <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="chartTheme.color" />
+              <template v-if="!chartData.isMulti">
+                <polygon v-if="chartLines.actual && chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
+                <polyline v-if="chartLines.target && chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#64b5f6" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4,3" />
+                <polyline v-if="chartLines.actual && chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" :stroke-opacity="(chartLines.ma7 && chartData.ma7Points) ? 0.55 : 1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+                <polyline v-if="chartLines.ma7 && chartData.ma7Points" :points="chartData.ma7Points" fill="none" stroke="#ffb74d" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
+                <template v-if="chartLines.actual">
+                  <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="chartTheme.color" />
+                </template>
+              </template>
+              <template v-else>
+                <g v-for="s in chartData.seriesList" :key="s.metric">
+                  <polyline v-if="chartLines.target && s.targetPoints" :points="s.targetPoints" fill="none" :stroke="s.color" stroke-opacity="0.35" stroke-width="1.3" stroke-dasharray="4,3" />
+                  <polyline v-if="chartLines.actual && s.polyPoints" :points="s.polyPoints" fill="none" :stroke="s.color" :stroke-opacity="(chartLines.ma7 && s.ma7Points) ? 0.45 : 0.95" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+                  <polyline v-if="chartLines.ma7 && s.ma7Points" :points="s.ma7Points" fill="none" :stroke="s.color" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" />
+                  <template v-if="chartLines.actual">
+                    <circle v-for="(pt, idx) in s.dots" :key="s.metric + '-' + idx" :cx="pt.x" :cy="pt.y" r="2.3" :fill="s.color" />
+                  </template>
+                </g>
               </template>
 
               <line
@@ -1680,24 +1721,28 @@
                 stroke-width="1"
                 stroke-dasharray="2,2"
               />
-              <circle
-                v-if="chartLines.actual && selectedChartPoint && selectedChartPoint.hasData"
-                :cx="selectedChartPoint.x"
-                :cy="selectedChartPoint.y"
-                r="4.5"
-                :fill="chartTheme.color"
-                stroke="#fff"
-                stroke-width="1.5"
-              />
-              <circle
-                v-else-if="chartLines.target && selectedChartPoint && selectedChartPoint.targetY !== null"
-                :cx="selectedChartPoint.x"
-                :cy="selectedChartPoint.targetY"
-                r="4"
-                fill="#64b5f6"
-                stroke="#fff"
-                stroke-width="1.5"
-              />
+              <template v-if="selectedChartPoint">
+                <template v-for="pt in selectedChartPoint.points" :key="'sel-' + pt.metric">
+                  <circle
+                    v-if="chartLines.actual && pt.hasData"
+                    :cx="pt.x"
+                    :cy="pt.y"
+                    r="4.2"
+                    :fill="pt.color"
+                    stroke="#fff"
+                    stroke-width="1.5"
+                  />
+                  <circle
+                    v-else-if="chartLines.target && pt.targetY !== null"
+                    :cx="pt.x"
+                    :cy="pt.targetY"
+                    r="3.8"
+                    :fill="chartData.isMulti ? pt.color : '#64b5f6'"
+                    stroke="#fff"
+                    stroke-width="1.4"
+                  />
+                </template>
+              </template>
             </svg>
           </div>
 
@@ -2439,6 +2484,16 @@
 
           const showStatsModal = ref(false);
           const activeStatsMetric = ref('total');
+          const activeStatsMetrics = reactive({
+            total: true,
+            rate: false,
+            awake: false
+          });
+          const METRIC_COLORS = {
+            total: '#81c784',
+            rate: '#ce93d8',
+            awake: '#4dd0e1'
+          };
           const activeStatsRange = ref(7);
           const activeStatsDayType = ref('all');
           const statsPeriodOffset = ref(0);
@@ -2721,6 +2776,30 @@
 
           const setStatsMetric = (m) => {
             activeStatsMetric.value = m;
+            activeStatsMetrics.total = (m === 'total');
+            activeStatsMetrics.rate = (m === 'rate');
+            activeStatsMetrics.awake = (m === 'awake');
+            selectedChartIdx.value = null;
+            showSummaryCost.value = false;
+            expandedCompareCost.value = null;
+          };
+
+          const toggleStatsMetric = (m) => {
+            const keys = ['total', 'rate', 'awake'];
+            const activeCount = keys.filter(k => activeStatsMetrics[k]).length;
+            if (activeStatsMetrics[m]) {
+              if (activeCount === 1) return;
+              activeStatsMetrics[m] = false;
+              if (activeStatsMetric.value === m) {
+                activeStatsMetric.value = keys.find(k => activeStatsMetrics[k]) || 'total';
+              }
+            } else {
+              activeStatsMetrics[m] = true;
+              activeStatsMetric.value = m;
+              if (m === 'awake' && activeStatsRange.value > 30) {
+                preloadDaysCache(activeStatsRange.value);
+              }
+            }
             selectedChartIdx.value = null;
             showSummaryCost.value = false;
             expandedCompareCost.value = null;
@@ -2730,7 +2809,7 @@
             activeStatsRange.value = r;
             statsPeriodOffset.value = 0;
             selectedChartIdx.value = null;
-            if (activeStatsMetric.value === 'awake' && r > 30) {
+            if (activeStatsMetrics.awake && r > 30) {
               preloadDaysCache(r);
             }
           };
@@ -5302,9 +5381,8 @@
           };
 
           const openStatsModal = (initialMetric = 'total') => {
-            if (initialMetric === 'rate' || initialMetric === 'total' || initialMetric === 'awake') {
-              activeStatsMetric.value = initialMetric;
-            }
+            const m = (initialMetric === 'rate' || initialMetric === 'total' || initialMetric === 'awake') ? initialMetric : 'total';
+            setStatsMetric(m);
             showSettingsModal.value = false;
             showStatsModal.value = true;
             selectedChartIdx.value = null;
@@ -5774,23 +5852,46 @@
             };
           });
 
-          const chartData = computed(() => {
-            const days = chartRangeDays.value;
+          const buildChartSeries = (metric, color) => {
+            const days = buildDaysWindow(
+              activeStatsRange.value,
+              statsPeriodOffset.value,
+              metric,
+              activeStatsDayType.value
+            );
             const validDays = days.filter(d => d.hasData);
             const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v >= 0);
-            if (!validDays.length && !targetVals.length) {
-              return { hasAnyData: false, coords: [], dots: [], polyPoints: '', targetPoints: '', ma7Points: '', areaPoints: '' };
+            const hasData = validDays.length > 0 || targetVals.length > 0;
+            const padL = 38, padR = 12, padT = 14, padB = 24, W = 360, H = 174;
+            const plotW = W - padL - padR;
+            const plotH = H - padT - padB;
+
+            if (!hasData) {
+              return {
+                metric,
+                color,
+                hasData: false,
+                coords: [],
+                dots: [],
+                polyPoints: '',
+                targetPoints: '',
+                ma7Points: '',
+                areaPoints: '',
+                yMaxLabel: '-',
+                yMidLabel: '-',
+                yMinLabel: '-',
+                firstDate: days.length ? days[0].date.substring(5) : '',
+                midDate: days.length > 2 ? days[Math.floor(days.length / 2)].date.substring(5) : '',
+                lastDate: days.length ? days[days.length - 1].date.substring(5) : ''
+              };
             }
 
-            const isRate = activeStatsMetric.value === 'rate';
-            const isAwake = activeStatsMetric.value === 'awake';
+            const isRate = metric === 'rate';
+            const isAwake = metric === 'awake';
             const vals = validDays.map(d => d.val);
             const allY = [...vals, ...targetVals];
             const minVal = Math.min(...allY);
             const maxVal = Math.max(...allY);
-            const padL = 38, padR = 12, padT = 14, padB = 24, W = 360, H = 174;
-            const plotW = W - padL - padR;
-            const plotH = H - padT - padB;
 
             let yMin = minVal, yMax = maxVal;
             if (yMax === yMin) {
@@ -5847,7 +5948,9 @@
             const dec = isRate ? 2 : 1;
 
             return {
-              hasAnyData: true,
+              metric,
+              color,
+              hasData: true,
               coords,
               polyPoints: validCoords.length > 1 ? polyArr.join(' ') : '',
               targetPoints: targetArr.length > 1 ? targetArr.join(' ') : '',
@@ -5861,38 +5964,105 @@
               midDate: days.length > 2 ? days[Math.floor(days.length / 2)].date.substring(5) : '',
               lastDate: days[days.length - 1].date.substring(5)
             };
+          };
+
+          const chartData = computed(() => {
+            const activeList = ['total', 'rate', 'awake'].filter(m => activeStatsMetrics[m]);
+            const isMulti = activeList.length > 1;
+            const seriesList = activeList.map(m => buildChartSeries(m, isMulti ? METRIC_COLORS[m] : chartTheme.value.color));
+            const primary = seriesList.find(s => s.metric === activeStatsMetric.value) || seriesList[0];
+            const hasAnyData = seriesList.some(s => s.hasData);
+
+            if (!primary || !hasAnyData) {
+              return { hasAnyData: false, isMulti, seriesList: [], coords: [], dots: [], polyPoints: '', targetPoints: '', ma7Points: '', areaPoints: '' };
+            }
+
+            return {
+              hasAnyData: true,
+              isMulti,
+              seriesList,
+              coords: primary.coords,
+              polyPoints: primary.polyPoints,
+              targetPoints: primary.targetPoints,
+              ma7Points: primary.ma7Points,
+              areaPoints: primary.areaPoints,
+              dots: primary.dots,
+              yMaxLabel: primary.yMaxLabel,
+              yMidLabel: primary.yMidLabel,
+              yMinLabel: primary.yMinLabel,
+              firstDate: primary.firstDate,
+              midDate: primary.midDate,
+              lastDate: primary.lastDate
+            };
           });
 
           const selectedChartPoint = computed(() => {
             const idx = selectedChartIdx.value;
+            const seriesList = chartData.value.seriesList || [];
             const coords = chartData.value.coords || [];
-            if (idx === null || idx < 0 || idx >= coords.length) return null;
-            const pt = coords[idx];
-            if (activeStatsMetric.value === 'awake') {
-              return {
-                x: pt.x,
-                y: pt.y,
-                targetY: pt.targetY,
-                date: pt.date,
-                hasData: pt.hasData,
-                label: pt.hasData ? `${formatMinHHMM(pt.val)} / 16:00` : '16:00'
-              };
-            }
-            const isRate = activeStatsMetric.value === 'rate';
-            const unit = isRate ? 'g/h' : 'g';
-            const fmtTarget = (v) => {
-              if (!isRate) return v.toFixed(2);
-              const r3 = Math.round(v * 1000) / 1000;
-              return Math.abs(r3 * 100 - Math.round(r3 * 100)) < 0.001 ? r3.toFixed(2) : r3.toFixed(3);
+            if (idx === null || idx < 0 || idx >= coords.length || !seriesList.length) return null;
+
+            const basePt = coords[idx];
+            const points = [];
+            const items = [];
+
+            const fmtVal = (metric, pt) => {
+              if (metric === 'awake') {
+                return pt.hasData ? formatMinHHMM(pt.val) : '16:00';
+              }
+              const isRate = metric === 'rate';
+              const unit = isRate ? 'g/h' : 'g';
+              if (pt.hasData) return `${pt.val.toFixed(2)} ${unit}`;
+              if (pt.targetVal !== null && pt.targetVal >= 0) return `${pt.targetVal.toFixed(2)} ${unit}`;
+              return '-';
             };
-            const tStr = (pt.targetVal !== null && pt.targetVal >= 0) ? ` / ${fmtTarget(pt.targetVal)}` : '';
+
+            for (const s of seriesList) {
+              const sp = s.coords[idx];
+              if (!sp) continue;
+              points.push({
+                metric: s.metric,
+                color: s.color,
+                x: sp.x,
+                y: sp.y,
+                targetY: sp.targetY,
+                hasData: sp.hasData
+              });
+              items.push({
+                metric: s.metric,
+                color: s.color,
+                text: fmtVal(s.metric, sp)
+              });
+            }
+
+            let singleLabel = '-';
+            if (!chartData.value.isMulti) {
+              const s = seriesList[0];
+              const pt = s.coords[idx];
+              if (s.metric === 'awake') {
+                singleLabel = pt.hasData ? `${formatMinHHMM(pt.val)} / 16:00` : '16:00';
+              } else {
+                const isRate = s.metric === 'rate';
+                const unit = isRate ? 'g/h' : 'g';
+                const fmtTarget = (v) => {
+                  if (!isRate) return v.toFixed(2);
+                  const r3 = Math.round(v * 1000) / 1000;
+                  return Math.abs(r3 * 100 - Math.round(r3 * 100)) < 0.001 ? r3.toFixed(2) : r3.toFixed(3);
+                };
+                const tStr = (pt.targetVal !== null && pt.targetVal >= 0) ? ` / ${fmtTarget(pt.targetVal)}` : '';
+                singleLabel = pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : ((pt.targetVal !== null && pt.targetVal >= 0) ? `${fmtTarget(pt.targetVal)} ${unit}` : '-');
+              }
+            }
+
             return {
-              x: pt.x,
-              y: pt.y,
-              targetY: pt.targetY,
-              date: pt.date,
-              hasData: pt.hasData,
-              label: pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : ((pt.targetVal !== null && pt.targetVal >= 0) ? `${fmtTarget(pt.targetVal)} ${unit}` : '-')
+              x: basePt.x,
+              y: basePt.y,
+              targetY: basePt.targetY,
+              date: basePt.date,
+              hasData: basePt.hasData,
+              label: singleLabel,
+              points,
+              items
             };
           });
 
@@ -6375,7 +6545,7 @@
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons, taperProgress, taperSavings,
