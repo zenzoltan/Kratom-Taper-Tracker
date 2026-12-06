@@ -3494,7 +3494,7 @@
 
             const consumedTotal = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
             const remainingSlots = Math.max(0, 8 - valid.length);
-            const effH = 16 + currentBufferHours.value;
+            const effH = 16 + getBufferHoursForDay(sheetName.value, activeDayType.value);
             const rawNet = (effH * recRate) - consumedTotal;
             const addable = rawNet > 0 ? Math.min(rawNet, remainingSlots * cap) : 0;
             const projVal = consumedTotal + addable;
@@ -5484,7 +5484,7 @@
 
               const dayTypeRaw = (cached && cached.dayType) ? cached.dayType : p.dayType;
               const effectiveDayType = normalizeDayType(sheetName.value, p.date, dayTypeRaw);
-              const bufH = getOvernightBufferHours(p.date, sheetName.value, effectiveDayType);
+              const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
               const fullDayHours = 16 + bufH;
               const avgDayRate = realRate !== null
                 ? realRate
@@ -5502,7 +5502,7 @@
             if (tSnap && tSnap.total > 0) {
               const existing = map.get(todayStr) || { date: todayStr, count: tCount };
               const effectiveDayType = normalizeDayType(sheetName.value, todayStr, tStats.dayType);
-              const bufH = getOvernightBufferHours(todayStr, sheetName.value, effectiveDayType);
+              const bufH = getBufferHoursForDay(sheetName.value, effectiveDayType);
 
               let todayRate = null;
               if (doseDate.value === todayStr && actualDayRate.value !== '-') {
@@ -5571,7 +5571,7 @@
                 targetVal = 960;
               } else {
                 const targetRate = getDailyTargetRate(dStr, sheetName.value, dayTypeForTarget);
-                const targetBuf = getOvernightBufferHours(dStr, sheetName.value, dayTypeForTarget);
+                const targetBuf = getBufferHoursForDay(sheetName.value, dayTypeForTarget);
                 targetVal = metric === 'rate' ? targetRate : (targetRate * (16 + targetBuf));
               }
 
@@ -5595,6 +5595,7 @@
 
           const chartRangeDays = computed(() => buildPeriodDays(statsPeriodOffset.value));
           const mainRangeDays = computed(() => buildDaysWindow(tileRange.value, 0, 'total', 'all'));
+          const mainRangeRateDays = computed(() => buildDaysWindow(tileRange.value, 0, 'rate', 'all'));
 
           const statsPeriodLabel = computed(() => {
             const days = chartRangeDays.value;
@@ -5731,9 +5732,9 @@
           });
 
           const onTargetSummary = computed(() => {
-            const validDays = mainRangeDays.value.filter(d => d.hasData && d.targetVal > 0);
+            const validDays = mainRangeRateDays.value.filter(d => d.hasData && d.targetVal > 0);
             if (!validDays.length) return { text: '-', color: '#666' };
-            const tol = 0.15;
+            const tol = 0.015;
             const onCount = validDays.filter(d => d.val <= d.targetVal + tol).length;
             const pct = Math.round((onCount / validDays.length) * 100);
             const color = pct >= 70 ? '#81c784' : (pct >= 40 ? '#fff' : '#ef5350');
@@ -6432,7 +6433,7 @@
               const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
               const dtForBase = filterDt !== 'all' ? filterDt : defaultPrimary;
               const startR = parseFloat(taperProgress.value.startRate) || 1.19;
-              baseAvg = startR * (16 + getOvernightBufferHours(todayStr, profile, dtForBase));
+              baseAvg = startR * (16 + getBufferHoursForDay(profile, dtForBase));
             } else {
               return { isEst: false, text: '0.0 g · 0 Ft', baseText: '', color: '#888' };
             }
@@ -6455,7 +6456,7 @@
                   if (filterDt === 'all' || naturalDt === filterDt) {
                     const dtForDay = filterDt !== 'all' ? filterDt : naturalDt;
                     const tRate = getDailyTargetRate(dStr, profile, dtForDay);
-                    const tBuf = getOvernightBufferHours(dStr, profile, dtForDay);
+                    const tBuf = getBufferHoursForDay(profile, dtForDay);
                     const tGrams = tRate * (16 + tBuf);
                     rawSaved += (baseAvg - tGrams);
                   }
