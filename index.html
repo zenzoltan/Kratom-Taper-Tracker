@@ -434,7 +434,7 @@
         transition: box-shadow 0.2s;
       }
       .preview-box {
-        margin-top: clamp(6px, 1.1dvh, 10px);
+        margin-top: 10px;
         padding: clamp(4px, 0.7dvh, 6px) 34px 0 34px;
         background: transparent;
         border: none;
@@ -1223,10 +1223,10 @@
         <div class="fg-daytype">
           <div v-if="sheetName === 'Kori'" class="day-type-container">
             <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Munkanap' }" @click="setDayType('Munkanap')">Work</button>
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Szabadnap' }" @click="setDayType('Szabadnap')">Off</button>
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Szabadnap' }" @click="setDayType('Szabadnap')">Break</button>
           </div>
           <div v-else class="day-type-container">
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Exercise' }" @click="setDayType('Exercise')">Exercise</button>
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Exercise' }" @click="setDayType('Exercise')">Active</button>
             <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Rest' }" @click="setDayType('Rest')">Rest</button>
           </div>
         </div>
@@ -1274,14 +1274,6 @@
             </svg>
           </button>
         </div>
-        <div v-if="preview.visible" class="preview-box">
-          <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
-            <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
-            <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
-            <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
-          </div>
-        </div>
-
         <!-- Timeline -->
         <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
@@ -1345,6 +1337,14 @@
         <div class="timeline-hours">
           <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
         </div>
+        </div>
+
+        <div v-if="preview.visible" class="preview-box">
+          <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
+            <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
+            <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
+            <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
+          </div>
         </div>
 
         <!-- Statistics Tile Grid (Merged) -->
@@ -1667,10 +1667,10 @@
             <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'all' }" @click="setStatsDayType('all')">All</button>
             <template v-if="sheetName === 'Kori'">
               <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Munkanap' }" @click="setStatsDayType('Munkanap')">Work</button>
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Szabadnap' }" @click="setStatsDayType('Szabadnap')">Off</button>
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Szabadnap' }" @click="setStatsDayType('Szabadnap')">Break</button>
             </template>
             <template v-else>
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Exercise' }" @click="setStatsDayType('Exercise')">Exercise</button>
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Exercise' }" @click="setStatsDayType('Exercise')">Active</button>
               <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Rest' }" @click="setStatsDayType('Rest')">Rest</button>
             </template>
           </div>
@@ -2825,8 +2825,9 @@
           });
 
           const activeDayTypeLabel = computed(() => {
-            if (activeDayType.value === 'Szabadnap') return 'Off';
+            if (activeDayType.value === 'Szabadnap') return 'Break';
             if (activeDayType.value === 'Munkanap') return 'Work';
+            if (activeDayType.value === 'Exercise') return 'Active';
             return activeDayType.value;
           });
 
