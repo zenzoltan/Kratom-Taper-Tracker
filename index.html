@@ -2035,11 +2035,11 @@
       }
 
       function resolveZoliDayType(dateStr, serverDayType) {
-        const localOverride = safeStorageGet(`taper_zoli_daytype_v1_${dateStr}`);
-        if (localOverride === 'Exercise' || localOverride === 'Rest') return localOverride;
         const dt = String(serverDayType || '').toLowerCase();
         if (dt === 'exercise' || dt === 'edzés') return 'Exercise';
         if (dt === 'rest' || dt === 'pihenő') return 'Rest';
+        const localOverride = safeStorageGet(`taper_zoli_daytype_v1_${dateStr}`);
+        if (localOverride === 'Exercise' || localOverride === 'Rest') return localOverride;
         return getDefaultZoliDayType(dateStr);
       }
 
@@ -3652,7 +3652,7 @@
 
             const awakeUpToTarget = getAwakeDosesCount(dosesUpToTarget, wakeM);
             const projectedAwakeCount = awakeUpToTarget + (!isNeg && amtVal > 0 && !isPastView ? 1 : 0) + ghostTimelineDots.value.length;
-            if (projectedAwakeCount < 2) {
+            if (isPastView ? (awakeUpToTarget < 1) : (projectedAwakeCount < 2)) {
               return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
             }
 
@@ -4336,6 +4336,7 @@
                   .sort((a, b) => a.date.localeCompare(b.date));
                 if (filtered.length > 0) {
                   fullHistoryPoints.value = filtered;
+                  backfillMissingRates(filtered);
                   if (tileRange.value > 30) {
                     preloadDaysCache(tileRange.value);
                   }
@@ -4380,10 +4381,15 @@
           const hydrateStats = (data) => {
             stats.value = data;
             selectedTimelineDot.value = null;
-            if (data.wakeTime) wakeTime.value = data.wakeTime;
-            activeDayType.value = normalizeDayType(sheetName.value, doseDate.value, data.dayType);
-
             const activeEl = document.activeElement;
+            if (!activeEl || activeEl.id !== 'wakeTime') {
+              wakeTime.value = data.wakeTime || '';
+            }
+            activeDayType.value = normalizeDayType(sheetName.value, doseDate.value, data.dayType);
+            if (sheetName.value === 'Zoli' && data.dayType) {
+              safeStorageSet(`taper_zoli_daytype_v1_${doseDate.value}`, activeDayType.value);
+            }
+
             const isEditingTable = activeEl && activeEl.id && (activeEl.id.startsWith('t_time_') || activeEl.id.startsWith('t_amount_'));
             if (!isEditingTable) {
               tableDoses.value = (data.allDoses || []).map(item => {
@@ -4459,6 +4465,9 @@
                 try { localStorage.removeItem(cacheKey); } catch (_) {}
                 stats.value = { found: false };
                 tableDoses.value = [];
+                if (!document.activeElement || document.activeElement.id !== 'wakeTime') {
+                  wakeTime.value = '';
+                }
                 if (isPastDate.value) amount.value = '0.00';
                 tryAutoSetWakeOnFirstOpen(reqProfile, reqDate);
                 return;
@@ -4478,6 +4487,7 @@
             isScrubbingPast.value = false;
             timelineScrubTime.value = null;
             ghostTimelineDots.value = [];
+            wakeTime.value = '';
             amount.value = isPastDate.value ? '0.00' : '';
             loadStats();
           };
@@ -4488,6 +4498,7 @@
             activeDayType.value = sheetName.value === 'Zoli' ? resolveZoliDayType(doseDate.value, null) : 'Munkanap';
             activeStatsDayType.value = 'all';
             stats.value = null;
+            wakeTime.value = '';
             isUserModified.value = false;
             isManualTimeSet.value = false;
             isScrubbingPast.value = false;
@@ -5482,17 +5493,28 @@
             }, 1, true);
           };
 
+          const isDayCacheStale = (cached, cloudPoint) => {
+            if (!cached || !cached.found || !Array.isArray(cached.allDoses)) return true;
+            if (!cloudPoint) return false;
+            const cachedDoses = cached.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0);
+            const cachedTotal = cachedDoses.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            if (cloudPoint.count > 0 && cachedDoses.length !== cloudPoint.count) return true;
+            if (cloudPoint.total > 0 && Math.abs(cachedTotal - cloudPoint.total) > 0.02) return true;
+            return false;
+          };
+
           const backfillMissingRates = (historyItems) => {
             const todayStr = getTodayDateStr();
             const cutoff30 = getDateStrOffset(30);
             const targetDates = historyItems
-              .filter(p => p.date >= cutoff30 && p.date < todayStr && p.total > 0)
-              .map(p => p.date)
-              .sort((a, b) => b.localeCompare(a))
-              .filter(dStr => {
-                const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
-                return !(cached && cached.found && Array.isArray(cached.allDoses));
-              });
+              .filter(p => p.date >= cutoff30 && p.date <= todayStr && p.total > 0)
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .filter(p => {
+                if (hasPendingWritesFor(sheetName.value, p.date)) return false;
+                const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${p.date}`, true);
+                return isDayCacheStale(cached, p);
+              })
+              .map(p => p.date);
 
             if (!targetDates.length) return;
             const activeProfile = sheetName.value;
@@ -5602,7 +5624,7 @@
               let realRate = (p.rate !== null && !isNaN(p.rate) && p.rate > 0) ? p.rate : null;
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${p.date}`, true);
               let awakeMin = null;
-              if (cached && cached.found) {
+              if (cached && cached.found && !isDayCacheStale(cached, p)) {
                 const snap = getFullDaySnapshot(cached, p.date);
                 if (snap && snap.total > 0) {
                   totalVal = snap.total;
@@ -6632,6 +6654,25 @@
               }
             });
 
+            let lastCloudRefreshAt = Date.now();
+            const refreshFromCloudIfIdle = () => {
+              const nowMs = Date.now();
+              if (nowMs - lastCloudRefreshAt < 8000) return;
+              lastCloudRefreshAt = nowMs;
+              if (isDraggingDose.value || timelineScrubTime.value) return;
+              const activeEl = document.activeElement;
+              const isEditing = activeEl && activeEl.id && (
+                activeEl.id === 'wakeTime' ||
+                activeEl.id === 'amount' ||
+                activeEl.id.startsWith('t_time_') ||
+                activeEl.id.startsWith('t_amount_')
+              );
+              if (isEditing) return;
+              loadCloudSettings();
+              loadStats();
+              loadHistoryInBackground();
+            };
+
             document.addEventListener('visibilitychange', () => {
               if (document.visibilityState === 'visible') {
                 nowTick.value = Date.now();
@@ -6639,11 +6680,17 @@
                 if (doseDate.value < todayStr) {
                   doseDate.value = todayStr;
                   onDateChange();
-                } else if (doseDate.value === todayStr && !loading.value) {
-                  tryAutoSetWakeOnFirstOpen(sheetName.value, todayStr);
+                  loadCloudSettings();
+                  loadHistoryInBackground();
+                } else {
+                  refreshFromCloudIfIdle();
                 }
                 checkAndScheduleDoseNotifications();
               }
+            });
+
+            window.addEventListener('focus', () => {
+              refreshFromCloudIfIdle();
             });
 
             setInterval(() => {
