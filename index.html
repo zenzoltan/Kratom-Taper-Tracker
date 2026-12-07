@@ -87,9 +87,8 @@
         align-items: center;
         justify-content: space-between;
         gap: 6px;
-        background: #181818;
-        border-radius: 12px;
-        padding: 6px 10px;
+        padding: 0 0 clamp(8px, 1.4dvh, 12px) 0;
+        margin: 0;
       }
       .form-group {
         flex: 1;
@@ -338,7 +337,7 @@
         background: #181818;
         border: none;
         border-radius: 12px;
-        padding: clamp(10px, 1.9dvh, 16px) 12px;
+        padding: clamp(8px, 1.3dvh, 12px) 12px clamp(10px, 1.8dvh, 15px) 12px;
         text-align: center;
         user-select: none;
         -webkit-user-select: none;
@@ -1179,8 +1178,9 @@
         <div class="error-msg-text">{{ activeError.message }}</div>
       </div>
 
-      <!-- Top Row -->
-      <div class="top-row">
+      <!-- Unified Top Bar + Main Dose Input + Preview Card -->
+      <div class="dose-container">
+        <div class="top-row">
         <div class="form-group fg-profile">
           <div class="profile-wrapper">
             <div class="profile-avatar">{{ sheetName.charAt(0) }}</div>
@@ -1221,10 +1221,8 @@
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
         </button>
-      </div>
+        </div>
 
-      <!-- Main Dose Input (Enhanced Slider) -->
-      <div class="dose-container">
         <div class="dose-slider-layout">
           <button type="button" class="dose-btn-left" @click.stop="resetDoseToRecommended" title="Recommended">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
