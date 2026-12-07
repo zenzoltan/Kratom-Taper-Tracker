@@ -104,6 +104,20 @@
         align-items: center;
         gap: 4px;
       }
+      .profile-toggle-btn {
+        background: transparent;
+        border: none;
+        padding: 0;
+        margin: 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        border-radius: 50%;
+      }
+      .profile-toggle-btn:active .profile-avatar {
+        background: #3b3d42;
+        transform: scale(0.94);
+      }
       .profile-avatar {
         width: 30px;
         height: 30px;
@@ -117,6 +131,7 @@
         justify-content: center;
         pointer-events: none;
         flex-shrink: 0;
+        transition: background 0.12s, transform 0.12s;
       }
       .profile-chevron {
         color: #888;
@@ -1182,18 +1197,9 @@
       <div class="dose-container">
         <div class="top-row">
         <div class="form-group fg-profile">
-          <div class="profile-wrapper">
+          <button type="button" id="sheetName" class="profile-toggle-btn" @click="toggleProfile" :aria-label="'Switch profile (' + sheetName + ')'" :title="sheetName">
             <div class="profile-avatar">{{ sheetName.charAt(0) }}</div>
-            <span class="profile-chevron">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </span>
-            <select id="sheetName" class="profile-native-overlay" v-model="sheetName" @change="onProfileChange">
-              <option value="Kori">Kori</option>
-              <option value="Zoli">Zoli</option>
-            </select>
-          </div>
+          </button>
         </div>
         <div class="form-group fg-date">
           <div class="date-picker-container">
@@ -1208,10 +1214,10 @@
         <div class="fg-daytype">
           <div v-if="sheetName === 'Kori'" class="day-type-container">
             <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Munkanap' }" @click="setDayType('Munkanap')">Work</button>
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Szabadnap' }" @click="setDayType('Szabadnap')">Break</button>
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Szabadnap' }" @click="setDayType('Szabadnap')">Off</button>
           </div>
           <div v-else class="day-type-container">
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Active' }" @click="setDayType('Active')">Active</button>
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Exercise' }" @click="setDayType('Exercise')">Exercise</button>
             <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Rest' }" @click="setDayType('Rest')">Rest</button>
           </div>
         </div>
@@ -1652,10 +1658,10 @@
             <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'all' }" @click="setStatsDayType('all')">All</button>
             <template v-if="sheetName === 'Kori'">
               <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Munkanap' }" @click="setStatsDayType('Munkanap')">Work</button>
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Szabadnap' }" @click="setStatsDayType('Szabadnap')">Break</button>
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Szabadnap' }" @click="setStatsDayType('Szabadnap')">Off</button>
             </template>
             <template v-else>
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Active' }" @click="setStatsDayType('Active')">Active</button>
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Exercise' }" @click="setStatsDayType('Exercise')">Exercise</button>
               <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Rest' }" @click="setStatsDayType('Rest')">Rest</button>
             </template>
           </div>
@@ -1723,16 +1729,16 @@
             >
               <defs>
                 <linearGradient id="gradGreen" x1="0" y1="0" x2="0" y2="1">
-                  <stop Breakset="0%" stop-color="#81c784" stop-opacity="0.26"/>
-                  <stop Breakset="100%" stop-color="#81c784" stop-opacity="0.0"/>
+                  <stop offset="0%" stop-color="#81c784" stop-opacity="0.26"/>
+                  <stop offset="100%" stop-color="#81c784" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradRed" x1="0" y1="0" x2="0" y2="1">
-                  <stop Breakset="0%" stop-color="#ef5350" stop-opacity="0.26"/>
-                  <stop Breakset="100%" stop-color="#ef5350" stop-opacity="0.0"/>
+                  <stop offset="0%" stop-color="#ef5350" stop-opacity="0.26"/>
+                  <stop offset="100%" stop-color="#ef5350" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradFlat" x1="0" y1="0" x2="0" y2="1">
-                  <stop Breakset="0%" stop-color="#aaaaaa" stop-opacity="0.18"/>
-                  <stop Breakset="100%" stop-color="#aaaaaa" stop-opacity="0.0"/>
+                  <stop offset="0%" stop-color="#aaaaaa" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#aaaaaa" stop-opacity="0.0"/>
                 </linearGradient>
               </defs>
               <line x1="38" y1="14" x2="348" y2="14" stroke="#222" stroke-width="1" />
@@ -2018,7 +2024,7 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
-      function getDateStrBreakset(daysAgo, baseDateStr = null) {
+      function getDateStrOffset(daysAgo, baseDateStr = null) {
         let d = new Date();
         if (baseDateStr) {
           const parts = baseDateStr.split('-');
@@ -2036,15 +2042,15 @@
           const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
           if (d.getDay() === 0) return 'Rest';
         }
-        return 'Active';
+        return 'Exercise';
       }
 
       function resolveZoliDayType(dateStr, serverDayType) {
         const dt = String(serverDayType || '').toLowerCase();
-        if (dt === 'Active' || dt === 'edzés') return 'Active';
+        if (dt === 'exercise' || dt === 'edzés') return 'Exercise';
         if (dt === 'rest' || dt === 'pihenő') return 'Rest';
         const localOverride = safeStorageGet(`taper_zoli_daytype_v1_${dateStr}`);
-        if (localOverride === 'Active' || localOverride === 'Rest') return localOverride;
+        if (localOverride === 'Exercise' || localOverride === 'Rest') return localOverride;
         return getDefaultZoliDayType(dateStr);
       }
 
@@ -2053,7 +2059,7 @@
           return resolveZoliDayType(dateStr, rawDayType);
         }
         const dt = String(rawDayType || '').toLowerCase();
-        return (dt === 'szabadnap' || dt === 'Break') ? 'Szabadnap' : 'Munkanap';
+        return (dt === 'szabadnap' || dt === 'off') ? 'Szabadnap' : 'Munkanap';
       }
 
       function getParsedAmount(rawVal) {
@@ -2552,7 +2558,7 @@
           };
           const activeStatsRange = ref(7);
           const activeStatsDayType = ref('all');
-          const statsPeriodBreakset = ref(0);
+          const statsPeriodOffset = ref(0);
           const chartLines = reactive({
             actual: true,
             target: true,
@@ -2584,9 +2590,9 @@
 
           const shiftStatsPeriod = (dir) => {
             if (dir < 0) {
-              statsPeriodBreakset.value++;
+              statsPeriodOffset.value++;
             } else {
-              statsPeriodBreakset.value--;
+              statsPeriodOffset.value--;
             }
             selectedChartIdx.value = null;
           };
@@ -2810,7 +2816,7 @@
           });
 
           const activeDayTypeLabel = computed(() => {
-            if (activeDayType.value === 'Szabadnap') return 'Break';
+            if (activeDayType.value === 'Szabadnap') return 'Off';
             if (activeDayType.value === 'Munkanap') return 'Work';
             return activeDayType.value;
           });
@@ -2863,7 +2869,7 @@
 
           const setStatsRange = (r) => {
             activeStatsRange.value = r;
-            statsPeriodBreakset.value = 0;
+            statsPeriodOffset.value = 0;
             selectedChartIdx.value = null;
             if (activeStatsMetrics.awake && r > 30) {
               preloadDaysCache(r);
@@ -3571,8 +3577,8 @@
             if (isNaN(estNum)) return '#787878';
 
             const pastTotals = [];
-            for (let Breakset = 1; Breakset <= 7; Breakset++) {
-              const dStr = getDateStrBreakset(Breakset);
+            for (let offset = 1; offset <= 7; offset++) {
+              const dStr = getDateStrOffset(offset);
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
               if (!cached || !cached.found || !cached.dailyTotal) continue;
               const tot = parseFloat(String(cached.dailyTotal).replace(' g', '').replace(',', '.').trim());
@@ -3633,8 +3639,8 @@
                 awakeMinNow = Math.abs(awakeMinNow) <= 3 ? 0 : awakeMinNow + 1440;
               }
               const totals = [];
-              for (let Breakset = 1; Breakset <= 7; Breakset++) {
-                const dStr = getDateStrBreakset(Breakset);
+              for (let offset = 1; offset <= 7; offset++) {
+                const dStr = getDateStrOffset(offset);
                 const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
                 if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
                 const snap = getSnapshotAtAwakeMinutes(cached, awakeMinNow, dStr);
@@ -4244,11 +4250,11 @@
             recomputeLocalTableSummary();
           };
 
-          const shiftDate = (Breakset) => {
+          const shiftDate = (offset) => {
             const currentParts = doseDate.value.split('-');
             if (currentParts.length !== 3) return;
             const d = new Date(parseInt(currentParts[0], 10), parseInt(currentParts[1], 10) - 1, parseInt(currentParts[2], 10));
-            d.setDate(d.getDate() + Breakset);
+            d.setDate(d.getDate() + offset);
             doseDate.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             onDateChange();
           };
@@ -4284,9 +4290,9 @@
               ? new Set(fullHistoryPoints.value.map(p => p.date))
               : null;
             const missingDates = [];
-            for (let Breakset = 1; Breakset <= maxDays; Breakset++) {
-              const dStr = getDateStrBreakset(Breakset);
-              if (Breakset > 30 && knownDates && !knownDates.has(dStr)) continue;
+            for (let offset = 1; offset <= maxDays; offset++) {
+              const dStr = getDateStrOffset(offset);
+              if (offset > 30 && knownDates && !knownDates.has(dStr)) continue;
               const cached = safeStorageGet(`taper_fast_cache_v24_${activeProfile}_${dStr}`, true);
               if (!(cached && cached.found && Array.isArray(cached.allDoses))) {
                 missingDates.push(dStr);
@@ -4513,6 +4519,11 @@
             loadStats();
             loadHistoryInBackground();
             preloadDaysCache(Math.max(30, tileRange.value));
+          };
+
+          const toggleProfile = () => {
+            sheetName.value = sheetName.value === 'Kori' ? 'Zoli' : 'Kori';
+            onProfileChange();
           };
 
           const setDayType = (type) => {
@@ -5462,7 +5473,7 @@
 
           const getLocalCachedHistory = () => {
             const todayStr = getTodayDateStr();
-            const cutBreakStr = getDateStrBreakset(370);
+            const cutoffStr = getDateStrOffset(370);
             const prefix = `taper_fast_cache_v24_${sheetName.value}_`;
             const results = [];
             try {
@@ -5470,7 +5481,7 @@
                 const key = localStorage.key(i);
                 if (!key || !key.startsWith(prefix)) continue;
                 const dStr = key.substring(prefix.length);
-                if (dStr > todayStr || dStr < cutBreakStr) continue;
+                if (dStr > todayStr || dStr < cutoffStr) continue;
                 const parsed = safeStorageGet(key, true);
                 if (!parsed || !parsed.found || !parsed.dailyTotal) continue;
                 const tot = parseFloat(String(parsed.dailyTotal).replace(' g', '').replace(',', '.').trim());
@@ -5528,9 +5539,9 @@
 
           const backfillMissingRates = (historyItems) => {
             const todayStr = getTodayDateStr();
-            const cutBreak30 = getDateStrBreakset(30);
+            const cutoff30 = getDateStrOffset(30);
             const targetDates = historyItems
-              .filter(p => p.date >= cutBreak30 && p.date <= todayStr && p.total > 0)
+              .filter(p => p.date >= cutoff30 && p.date <= todayStr && p.total > 0)
               .sort((a, b) => b.date.localeCompare(a.date))
               .filter(p => {
                 if (hasPendingWritesFor(sheetName.value, p.date)) return false;
@@ -5564,7 +5575,7 @@
             showSettingsModal.value = false;
             showStatsModal.value = true;
             selectedChartIdx.value = null;
-            statsPeriodBreakset.value = 0;
+            statsPeriodOffset.value = 0;
             activeStatsDayType.value = 'all';
             expandedCompare.value = null;
             expandedCompareCost.value = null;
@@ -5574,7 +5585,7 @@
             dailyCompareLoading.value = true;
 
             const todayStr = getTodayDateStr();
-            const yestStr = getDateStrBreakset(1);
+            const yestStr = getDateStrOffset(1);
 
             todayDayStats.value = (doseDate.value === todayStr && stats.value && stats.value.found)
               ? stats.value
@@ -5718,18 +5729,18 @@
             return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
           });
 
-          const buildDaysWindow = (totalDays, periodBreakset = 0, metric = 'total', filterDt = 'all') => {
+          const buildDaysWindow = (totalDays, periodOffset = 0, metric = 'total', filterDt = 'all') => {
             settingsVersion.value;
             const byDate = new Map();
             for (const p of normalizedHistoryPoints.value) {
               byDate.set(p.date, p);
             }
 
-            const endBreakset = periodBreakset * totalDays;
-            const startBreakset = endBreakset + totalDays - 1;
+            const endOffset = periodOffset * totalDays;
+            const startOffset = endOffset + totalDays - 1;
             const days = [];
-            for (let Breakset = startBreakset; Breakset >= endBreakset; Breakset--) {
-              const dStr = getDateStrBreakset(Breakset);
+            for (let offset = startOffset; offset >= endOffset; offset--) {
+              const dStr = getDateStrOffset(offset);
               const rec = byDate.get(dStr);
               const matchesDayType = filterDt === 'all' || (rec && rec.dayType === filterDt);
               let val = null;
@@ -5764,14 +5775,14 @@
             return days;
           };
 
-          const buildPeriodDays = (periodBreakset) => buildDaysWindow(
+          const buildPeriodDays = (periodOffset) => buildDaysWindow(
             activeStatsRange.value,
-            periodBreakset,
+            periodOffset,
             activeStatsMetric.value,
             activeStatsDayType.value
           );
 
-          const chartRangeDays = computed(() => buildPeriodDays(statsPeriodBreakset.value));
+          const chartRangeDays = computed(() => buildPeriodDays(statsPeriodOffset.value));
           const mainRangeDays = computed(() => buildDaysWindow(tileRange.value, 0, 'total', 'all'));
           const mainRangeRateDays = computed(() => buildDaysWindow(tileRange.value, 0, 'rate', 'all'));
 
@@ -5795,7 +5806,7 @@
             pricePerGram.value;
             const todayStr = getTodayDateStr();
             const curDays = chartRangeDays.value;
-            const prevDays = buildPeriodDays(statsPeriodBreakset.value + 1);
+            const prevDays = buildPeriodDays(statsPeriodOffset.value + 1);
             const isRate = activeStatsMetric.value === 'rate';
 
             const curActuals = curDays.filter(d => d.hasData).map(d => d.val);
@@ -5860,14 +5871,14 @@
             const todayValidCount = (tStats && Array.isArray(tStats.allDoses))
               ? tStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null).length
               : 0;
-            const startBreakset = todayValidCount >= 8 ? 0 : 1;
-            const endBreakset = startBreakset + windowDays - 1;
+            const startOffset = todayValidCount >= 8 ? 0 : 1;
+            const endOffset = startOffset + windowDays - 1;
 
             const strictMins = [];
             const fallbackMins = [];
 
-            for (let Breakset = startBreakset; Breakset <= endBreakset; Breakset++) {
-              const dStr = getDateStrBreakset(Breakset);
+            for (let offset = startOffset; offset <= endOffset; offset++) {
+              const dStr = getDateStrOffset(offset);
               const cached = (dStr === doseDate.value && stats.value && stats.value.found)
                 ? stats.value
                 : safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
@@ -6034,7 +6045,7 @@
           const buildChartSeries = (metric, color) => {
             const days = buildDaysWindow(
               activeStatsRange.value,
-              statsPeriodBreakset.value,
+              statsPeriodOffset.value,
               metric,
               activeStatsDayType.value
             );
@@ -6394,8 +6405,8 @@
 
             const totals = [];
             const rates = [];
-            for (let Breakset = 1; Breakset <= windowDays; Breakset++) {
-              const dStr = getDateStrBreakset(Breakset);
+            for (let offset = 1; offset <= windowDays; offset++) {
+              const dStr = getDateStrOffset(offset);
               const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
               if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
               if (filterDt !== 'all' && normalizeDayType(sheetName.value, dStr, cached.dayType) !== filterDt) continue;
@@ -6458,8 +6469,8 @@
             const lastStr = formatMinHHMM(lastPt.awakeMin);
 
             const calcWin = (winDays) => {
-              const cutBreak = getDateStrBreakset(winDays, lastPt.date);
-              const winPts = pts.filter(p => p.date < lastPt.date && p.date >= cutBreak);
+              const cutoff = getDateStrOffset(winDays, lastPt.date);
+              const winPts = pts.filter(p => p.date < lastPt.date && p.date >= cutoff);
               if (!winPts.length) return { awake: formatMinDiff(null), lastAwake: lastStr, avgAwake: '-' };
               const avgM = winPts.reduce((s, p) => s + p.awakeMin, 0) / winPts.length;
               return {
@@ -6520,7 +6531,7 @@
             const isEst = refDateStr > todayStr;
 
             const profile = sheetName.value;
-            const defaultPrimary = profile === 'Zoli' ? 'Active' : 'Munkanap';
+            const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
             let targetDt = activeStatsDayType.value !== 'all' ? activeStatsDayType.value : activeDayType.value;
             if (activeStatsDayType.value === 'all' && !(cloudSettings.value && cloudSettings.value[`${profile}_${targetDt}`])) {
               targetDt = defaultPrimary;
@@ -6608,7 +6619,7 @@
               const firstWeek = allCompletedDays.slice(0, Math.min(7, allCompletedDays.length));
               baseAvg = firstWeek.reduce((s, d) => s + d.total, 0) / firstWeek.length;
             } else if (isEst) {
-              const defaultPrimary = profile === 'Zoli' ? 'Active' : 'Munkanap';
+              const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
               const dtForBase = filterDt !== 'all' ? filterDt : defaultPrimary;
               const startR = parseFloat(taperProgress.value.startRate) || 1.19;
               baseAvg = startR * (16 + getBufferHoursForDay(profile, dtForBase));
@@ -6747,13 +6758,13 @@
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodBreakset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
-            loadStats, onDateChange, onProfileChange, setDayType,
+            loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
             isWakeEditing, startWakeEdit, finishWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
