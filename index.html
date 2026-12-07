@@ -352,7 +352,7 @@
         background: #181818;
         border: none;
         border-radius: 12px;
-        padding: clamp(8px, 1.3dvh, 12px) 12px clamp(10px, 1.8dvh, 15px) 12px;
+        padding: clamp(8px, 1.3dvh, 12px) 12px 10px 12px;
         text-align: center;
         user-select: none;
         -webkit-user-select: none;
@@ -434,10 +434,10 @@
       }
       .preview-box {
         margin-top: clamp(6px, 1.1dvh, 10px);
-        padding: clamp(6px, 0.95dvh, 8px) 10px;
-        background: #1e251e;
+        padding: clamp(4px, 0.7dvh, 6px) 34px 0 34px;
+        background: transparent;
         border: none;
-        border-radius: 8px;
+        border-radius: 0;
         font-size: 12px;
         color: #a5d6a7;
         text-align: left;
@@ -451,9 +451,11 @@
         font-weight: 600;
       }
       .timeline-card {
-        background: #181818;
-        border-radius: 12px;
-        padding: 15px 12px 10px 12px;
+        background: transparent;
+        border-radius: 0;
+        padding: 14px 0 0 0;
+        margin-top: 6px;
+        text-align: left;
       }
       .timeline-header {
         display: flex;
@@ -1272,10 +1274,9 @@
             <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
           </div>
         </div>
-      </div>
 
-      <!-- Timeline Card -->
-      <div class="timeline-card" @click="selectedTimelineDot = null">
+        <!-- Timeline -->
+        <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
           <span
             v-if="activeSelectedDot"
@@ -1336,6 +1337,7 @@
         </div>
         <div class="timeline-hours">
           <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
+        </div>
         </div>
       </div>
 
