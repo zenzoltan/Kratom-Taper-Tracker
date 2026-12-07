@@ -4140,23 +4140,26 @@
               } else {
                 const prevM = planned[planned.length - 1].mins;
                 const minGapMin = 30;
-                const prevEffH = getEffectiveHours(firstAwakePlanned.time, planned[planned.length - 1].time, bufH, 0);
                 const prevConsumed = getEffectiveConsumedSinceWake(planned, wakeM, recRate);
-                const minPossibleAmt = 0.05;
-                const earliestEffH = ((minGapMin) / 60) + (prevEffH !== null ? prevEffH : bufH);
-                const earliestAllowed = (earliestEffH * recRate) - prevConsumed;
 
-                if (earliestAllowed >= minPossibleAmt) {
-                  targetMin = prevM + minGapMin;
-                  allowedNow = Math.min(cap, earliestAllowed);
-                } else {
-                  const neededEffH = (prevConsumed + Math.min(cap, minPossibleAmt)) / recRate;
-                  targetMin = Math.max(prevM + minGapMin, firstAwakePlanned.mins + ((neededEffH - bufH) * 60));
-                  const tWrapped = ((Math.round(targetMin) % 1440) + 1440) % 1440;
-                  const tStrCandidate = `${String(Math.floor(tWrapped / 60)).padStart(2, '0')}:${String(tWrapped % 60).padStart(2, '0')}`;
-                  const tEffH = getEffectiveHours(firstAwakePlanned.time, tStrCandidate, bufH, 0);
-                  allowedNow = tEffH !== null ? Math.min(cap, (tEffH * recRate) - prevConsumed) : 0;
+                let candMin = prevM + minGapMin;
+                let candAllowed = 0;
+                for (let step = 0; step < 36; step++) {
+                  const wrapped = ((Math.round(candMin) % 1440) + 1440) % 1440;
+                  const tCand = `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+                  const effH = getEffectiveHours(firstAwakePlanned.time, tCand, bufH, 0);
+                  candAllowed = effH !== null ? Math.min(cap, (effH * recRate) - prevConsumed) : 0;
+                  if (candAllowed >= cap - 0.015 || candMin >= endWindowMin) break;
+                  const neededEffH = (prevConsumed + cap) / recRate;
+                  const idealMin = firstAwakePlanned.mins + ((neededEffH - bufH) * 60);
+                  if (idealMin > candMin) {
+                    candMin = Math.min(endWindowMin, idealMin);
+                  } else {
+                    break;
+                  }
                 }
+                targetMin = candMin;
+                allowedNow = candAllowed;
               }
 
               if (targetMin > endWindowMin) break;
