@@ -3403,7 +3403,9 @@
             const wakeM = parseTimeToMinutes(baseWake);
 
             let targetTimeStr = (time.value || '').trim();
-            if (!isPastDate.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) {
+            if (isPastDate.value) {
+              targetTimeStr = valid[valid.length - 1].time;
+            } else if (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) {
               targetTimeStr = new Date().toTimeString().substring(0, 5);
             }
             if (parseTimeToMinutes(targetTimeStr) === null) {
@@ -3650,10 +3652,7 @@
 
             const awakeUpToTarget = getAwakeDosesCount(dosesUpToTarget, wakeM);
             const projectedAwakeCount = awakeUpToTarget + (!isNeg && amtVal > 0 && !isPastView ? 1 : 0) + ghostTimelineDots.value.length;
-            if (!isPastView && projectedAwakeCount < 2) {
-              return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
-            }
-            if (isPastView && projectedAwakeCount < 1) {
+            if (projectedAwakeCount < 2) {
               return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
             }
 
@@ -3677,7 +3676,7 @@
             const bufH = currentBufferHours.value;
             const liveSec = (!timelineScrubTime.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
             const firstAwake = getFirstAwakeDoseTime(dosesUpToTarget, wakeM);
-            const anchorTime = isPastView ? (baseWake || (firstAwake ? firstAwake.time : null)) : (firstAwake ? firstAwake.time : baseWake);
+            const anchorTime = firstAwake ? firstAwake.time : baseWake;
             const effH = anchorTime ? getEffectiveHours(anchorTime, activeTargetTime, bufH, liveSec) : bufH;
 
             if (!effH || effH <= 0) {
@@ -4457,7 +4456,9 @@
               if (sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
               if (hasPendingWritesFor(reqProfile, reqDate)) return;
               if (!data || !data.found) {
-                if (!hasCache) stats.value = { found: false };
+                try { localStorage.removeItem(cacheKey); } catch (_) {}
+                stats.value = { found: false };
+                tableDoses.value = [];
                 if (isPastDate.value) amount.value = '0.00';
                 tryAutoSetWakeOnFirstOpen(reqProfile, reqDate);
                 return;
@@ -6662,10 +6663,8 @@
             }, 1000);
             setInterval(() => { nowTick.value = Date.now(); }, 5000);
 
-            if ('serviceWorker' in navigator) {
-              navigator.serviceWorker.register('./sw.js').catch(err => {
-                reportAppError('ERR_SW', 'Service worker registration failed', {}, err);
-              });
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
+              navigator.serviceWorker.register('./sw.js').catch(() => {});
             }
           });
 
