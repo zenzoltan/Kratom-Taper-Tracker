@@ -3583,7 +3583,7 @@
           const preview = computed(() => {
             nowTick.value;
             historyCacheVersion.value;
-            if (isPastDate.value) {
+            if (isPastDate.value && !timelineScrubTime.value) {
               return {
                 visible: true,
                 pastOnly: true,
@@ -3642,26 +3642,32 @@
               }
             }
 
+            const isPastView = isPastDate.value || isScrubbingPast.value;
+            const recRate = isPastView
+              ? getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, Math.min(8, Math.max(1, dosesUpToTarget.length)))
+              : currentRecRate.value;
+
             const awakeUpToTarget = getAwakeDosesCount(dosesUpToTarget, wakeM);
-            const projectedAwakeCount = awakeUpToTarget + (!isNeg && amtVal > 0 && !isScrubbingPast.value ? 1 : 0) + ghostTimelineDots.value.length;
+            const projectedAwakeCount = awakeUpToTarget + (!isNeg && amtVal > 0 && !isPastView ? 1 : 0) + ghostTimelineDots.value.length;
             if (projectedAwakeCount < 2) {
               return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
             }
 
-            const recRate = currentRecRate.value;
-            const rawNet = getCurrentRawNetNeeded(stats.value, activeTargetTime, false);
-            const isRecommendedMatch = rawNet !== null && Math.abs(amtVal - Math.max(0, Math.min(currentCap.value, rawNet))) <= 0.015;
+            if (!isPastView) {
+              const rawNet = getCurrentRawNetNeeded(stats.value, activeTargetTime, false);
+              const isRecommendedMatch = rawNet !== null && Math.abs(amtVal - Math.max(0, Math.min(currentCap.value, rawNet))) <= 0.015;
 
-            if (isRecommendedMatch && !isNeg && ghostTotal === 0) {
-              return {
-                visible: true,
-                pastOnly: false,
-                total: newTotal,
-                weekDiffText,
-                weekDiffColor,
-                rateText: `${recRate.toFixed(2)} g/h`,
-                rateColor: '#81c784'
-              };
+              if (isRecommendedMatch && !isNeg && ghostTotal === 0) {
+                return {
+                  visible: true,
+                  pastOnly: false,
+                  total: newTotal,
+                  weekDiffText,
+                  weekDiffColor,
+                  rateText: `${recRate.toFixed(2)} g/h`,
+                  rateColor: '#81c784'
+                };
+              }
             }
 
             const bufH = currentBufferHours.value;
@@ -3675,9 +3681,9 @@
             }
 
             const consumedForRate = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate, targetM);
-            const rateTotalVal = isNeg ? consumedForRate : (consumedForRate + ghostTotal + amtVal);
+            const rateTotalVal = (isNeg || isPastView) ? consumedForRate : (consumedForRate + ghostTotal + amtVal);
             const resultingRate = rateTotalVal / effH;
-            const col = (resultingRate <= recRate + 0.005) ? '#81c784' : '#ef5350';
+            const col = (resultingRate <= recRate + 0.011) ? '#81c784' : '#ef5350';
             return {
               visible: true,
               pastOnly: false,
@@ -4019,7 +4025,7 @@
                     const pastCap = (pastCount === 0 && currentMorningDose.value !== null)
                       ? currentMorningDose.value
                       : currentCap.value;
-                    let clamped = pastNet > pastCap ? pastCap : pastNet;
+                    let clamped = Math.max(0, pastNet > pastCap ? pastCap : pastNet);
                     let rounded = Math.round(clamped * 100) / 100;
                     if (Math.abs(rounded) < 0.005) rounded = 0;
                     amount.value = rounded.toFixed(2);
