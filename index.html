@@ -4110,7 +4110,9 @@
             const nowObj = new Date();
             const nowM = (doseDate.value === todayStr) ? (nowObj.getHours() * 60 + nowObj.getMinutes()) : null;
             const minAllowedMin = (nowM !== null) ? Math.max(wakeM, nowM) : wakeM;
-            const endWindowMin = wakeM + 960;
+            // Soha ne lépjen át éjfél utánra (max 1439 perc ugyanazon a napon)
+            const maxSameDayMin = 1439;
+            const endWindowMin = Math.min(maxSameDayMin, wakeM + 960);
             if (minAllowedMin > endWindowMin) return;
 
             const existing = (tableDoses.value || [])
@@ -4152,8 +4154,7 @@
                 let candAllowed = 0;
                 for (let step = 0; step < 36; step++) {
                   if (candMin > endWindowMin) break;
-                  const wrapped = ((Math.round(candMin) % 1440) + 1440) % 1440;
-                  const tCand = `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+                  const tCand = `${String(Math.floor(candMin / 60)).padStart(2, '0')}:${String(candMin % 60).padStart(2, '0')}`;
                   const effH = getEffectiveHours(firstAwakePlanned.time, tCand, bufH, 0);
                   candAllowed = effH !== null ? Math.min(cap, (effH * recRate) - prevConsumed) : 0;
                   if (candAllowed >= cap - 0.015 || candMin >= endWindowMin) break;
@@ -4169,14 +4170,23 @@
                 allowedNow = candAllowed;
               }
 
-              if (targetMin < minAllowedMin || targetMin > endWindowMin) break;
-              const amt = Math.round(Math.max(0, allowedNow) * 100) / 100;
+              const roundedMin = Math.round(targetMin);
+              if (roundedMin < minAllowedMin || roundedMin > endWindowMin) break;
+
+              const tStr = `${String(Math.floor(roundedMin / 60)).padStart(2, '0')}:${String(roundedMin % 60).padStart(2, '0')}`;
+              const priorConsumedAtT = getEffectiveConsumedSinceWake(planned, wakeM, recRate, roundedMin);
+              const effHAtT = getEffectiveHours(firstAwakePlanned ? firstAwakePlanned.time : tStr, tStr, bufH, 60);
+              const strictMaxAllowed = (firstAwakePlanned && effHAtT !== null && effHAtT > 0)
+                ? Math.min(cap, (effHAtT * recRate) - priorConsumedAtT)
+                : cap;
+
+              // Biztonsági 0.015 g tartalék, hogy sose legyen piros pont (+0.011 g küszöb alatt maradjon)
+              const safeAllowed = Math.max(0, Math.min(allowedNow, strictMaxAllowed - 0.015));
+              const amt = Math.round(safeAllowed * 100) / 100;
               if (amt < 0.05) break;
 
-              const wrappedMin = ((Math.round(targetMin) % 1440) + 1440) % 1440;
-              const tStr = `${String(Math.floor(wrappedMin / 60)).padStart(2, '0')}:${String(wrappedMin % 60).padStart(2, '0')}`;
-              planned.push({ time: tStr, mins: Math.round(targetMin), amount: amt });
-              if (targetMin >= endWindowMin) break;
+              planned.push({ time: tStr, mins: roundedMin, amount: amt });
+              if (roundedMin >= endWindowMin) break;
             }
 
             let planWillChange = false;
