@@ -168,6 +168,10 @@
       .tile-wake-input::placeholder {
         color: #555;
       }
+      .tile-wake-input[readonly] {
+        user-select: none;
+        -webkit-user-select: none;
+      }
       .settings-btn {
         background: transparent;
         color: #888;
@@ -1358,7 +1362,7 @@
             :value="wakeTime"
             @click.stop="startWakeEdit($event)"
             @input="onWakeInput"
-            @keydown.enter.prevent="$event.target.blur()"
+            @keydown.enter.prevent="finishWakeEdit($event)"
             @blur="isWakeEditing = false; onWakeBlur()"
           >
           <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
@@ -4545,7 +4549,25 @@
             });
           };
 
+          const finishWakeEdit = (e) => {
+            const el = e?.target || document.getElementById('wakeTime');
+            if (el) {
+              try { el.setSelectionRange(0, 0); } catch (_) {}
+              el.blur();
+            }
+            if (window.getSelection) {
+              try { window.getSelection().removeAllRanges(); } catch (_) {}
+            }
+          };
+
           const onWakeBlur = () => {
+            const el = document.getElementById('wakeTime');
+            if (el) {
+              try { el.setSelectionRange(0, 0); } catch (_) {}
+            }
+            if (window.getSelection) {
+              try { window.getSelection().removeAllRanges(); } catch (_) {}
+            }
             isWakeEditing.value = false;
             wakeTime.value = normalizeTimeStr(wakeTime.value);
             if (wakeTime.value && wakeTime.value.indexOf(':') === -1) return;
@@ -6734,7 +6756,7 @@
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
-            isWakeEditing, startWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
+            isWakeEditing, startWakeEdit, finishWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
