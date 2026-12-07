@@ -434,8 +434,8 @@
         transition: box-shadow 0.2s;
       }
       .preview-box {
-        margin-top: 15px;
-        padding: clamp(4px, 0.7dvh, 6px) 34px 0 34px;
+        margin: 0 0 clamp(14px, 2.2dvh, 20px) 0;
+        padding: 0 34px;
         background: transparent;
         border: none;
         border-radius: 0;
@@ -1238,6 +1238,14 @@
         </button>
         </div>
 
+        <div v-if="preview.visible" class="preview-box">
+          <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
+            <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
+            <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
+            <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
+          </div>
+        </div>
+
         <div class="dose-slider-layout">
           <button type="button" class="dose-btn-left" @click.stop="resetDoseToRecommended" title="Recommended">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -1337,14 +1345,6 @@
         <div class="timeline-hours">
           <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
         </div>
-        </div>
-
-        <div v-if="preview.visible" class="preview-box">
-          <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
-            <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
-            <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
-            <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
-          </div>
         </div>
 
         <!-- Statistics Tile Grid (Merged) -->
@@ -4537,17 +4537,25 @@
           };
 
           const setDayType = (type) => {
-            activeDayType.value = type;
+            let nextType = type;
+            if (type === activeDayType.value) {
+              if (sheetName.value === 'Zoli') {
+                nextType = type === 'Exercise' ? 'Rest' : 'Exercise';
+              } else {
+                nextType = type === 'Munkanap' ? 'Szabadnap' : 'Munkanap';
+              }
+            }
+            activeDayType.value = nextType;
             if (sheetName.value === 'Zoli') {
-              safeStorageSet(`taper_zoli_daytype_v1_${doseDate.value}`, type);
+              safeStorageSet(`taper_zoli_daytype_v1_${doseDate.value}`, nextType);
             }
             ensureLocalStatsObj();
-            stats.value.dayType = type;
+            stats.value.dayType = nextType;
             saveToLocalCache(sheetName.value, doseDate.value, stats.value);
             if (!isUserModified.value) applyDoseRecommendation(stats.value);
             checkAndScheduleDoseNotifications();
 
-            enqueueWrite({ action: 'saveDayType', sheetName: sheetName.value, dateStr: doseDate.value, dayType: type });
+            enqueueWrite({ action: 'saveDayType', sheetName: sheetName.value, dateStr: doseDate.value, dayType: nextType });
           };
 
           const onWakeInput = (e) => {
