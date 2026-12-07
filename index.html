@@ -87,7 +87,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 6px;
-        padding: 0 0 clamp(8px, 1.4dvh, 12px) 0;
+        padding: 0 0 clamp(14px, 2.2dvh, 20px) 0;
         margin: 0;
       }
       .form-group {
@@ -453,8 +453,8 @@
       .timeline-card {
         background: transparent;
         border-radius: 0;
-        padding: 14px 0 0 0;
-        margin-top: 6px;
+        padding: 18px 0 0 0;
+        margin-top: 14px;
         text-align: left;
       }
       .timeline-header {
@@ -464,7 +464,7 @@
         margin-bottom: 2px;
         height: 14px;
         line-height: 14px;
-        transform: translateY(-11px);
+        transform: translateY(-16px);
       }
       .timeline-selected-readout {
         font-size: 10px;
@@ -593,10 +593,12 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 6px;
+        margin-top: 20px;
+        text-align: left;
       }
       .stat-tile {
-        background: #181818;
-        border-radius: 12px;
+        background: #1f1f1f;
+        border-radius: 10px;
         padding: clamp(8px, 1.4dvh, 12px) 9px;
         display: flex;
         flex-direction: column;
@@ -609,7 +611,7 @@
         user-select: none;
       }
       .stat-tile.clickable:active {
-        background: #202020;
+        background: #282828;
       }
       .stat-tile-label {
         color: #666;
@@ -637,10 +639,14 @@
         text-overflow: ellipsis;
       }
       .card {
-        background: #181818;
+        background: transparent;
         border: none;
-        border-radius: 12px;
-        padding: clamp(8px, 1.5dvh, 13px) 14px;
+        border-radius: 0;
+        padding: 10px 2px 2px 2px;
+        margin-top: 6px;
+        text-align: left;
+        user-select: auto;
+        -webkit-user-select: auto;
       }
       .card-footer-actions {
         display: flex;
@@ -1339,125 +1345,125 @@
           <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
         </div>
         </div>
-      </div>
 
-      <!-- Statistics Tile Grid (Compact) -->
-      <div class="stats-grid">
-        <div class="stat-tile clickable" @click="openStatsModal('rate')">
-          <span class="stat-tile-label">Rate</span>
-          <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
-          <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+        <!-- Statistics Tile Grid (Merged) -->
+        <div class="stats-grid">
+          <div class="stat-tile clickable" @click="openStatsModal('rate')">
+            <span class="stat-tile-label">Rate</span>
+            <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
+            <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-tile-label">Elapsed</span>
+            <span class="stat-tile-value">{{ liveElapsed }}</span>
+            <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
+            <span v-if="elapsedCountdown && elapsedCountdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: elapsedCountdown.subColor }">{{ elapsedCountdown.subText }}</span></span>
+          </div>
+          <div class="stat-tile clickable" @click="openStatsModal('awake')">
+            <span class="stat-tile-label">Wake</span>
+            <input
+              type="text"
+              id="wakeTime"
+              class="tile-wake-input"
+              :readonly="!isWakeEditing"
+              placeholder="--:--"
+              maxlength="5"
+              inputmode="numeric"
+              enterkeyhint="done"
+              :value="wakeTime"
+              @click.stop="startWakeEdit($event)"
+              @input="onWakeInput"
+              @keydown.enter.prevent="finishWakeEdit($event)"
+              @blur="isWakeEditing = false; onWakeBlur()"
+            >
+            <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
+            <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
+          </div>
+          <div class="stat-tile clickable" @click="openStatsModal('total')">
+            <span class="stat-tile-label">Today</span>
+            <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.dailyTotal : '0.00') }}</span>
+            <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-tile-label">Average</span>
+            <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.avgDose : '0.00 g') }}</span>
+            <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
+          </div>
+          <div class="stat-tile clickable" @click="showTileRangeModal = true">
+            <span class="stat-tile-label">On target</span>
+            <span class="stat-tile-value" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span>
+            <span class="stat-tile-sub">Over: {{ overLimitAnalysis.text }}</span>
+          </div>
         </div>
-        <div class="stat-tile">
-          <span class="stat-tile-label">Elapsed</span>
-          <span class="stat-tile-value">{{ liveElapsed }}</span>
-          <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
-          <span v-if="elapsedCountdown && elapsedCountdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: elapsedCountdown.subColor }">{{ elapsedCountdown.subText }}</span></span>
-        </div>
-        <div class="stat-tile clickable" @click="openStatsModal('awake')">
-          <span class="stat-tile-label">Wake</span>
-          <input
-            type="text"
-            id="wakeTime"
-            class="tile-wake-input"
-            :readonly="!isWakeEditing"
-            placeholder="--:--"
-            maxlength="5"
-            inputmode="numeric"
-            enterkeyhint="done"
-            :value="wakeTime"
-            @click.stop="startWakeEdit($event)"
-            @input="onWakeInput"
-            @keydown.enter.prevent="finishWakeEdit($event)"
-            @blur="isWakeEditing = false; onWakeBlur()"
-          >
-          <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
-          <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
-        </div>
-        <div class="stat-tile clickable" @click="openStatsModal('total')">
-          <span class="stat-tile-label">Today</span>
-          <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.dailyTotal : '0.00') }}</span>
-          <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
-        </div>
-        <div class="stat-tile">
-          <span class="stat-tile-label">Average</span>
-          <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.avgDose : '0.00 g') }}</span>
-          <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
-        </div>
-        <div class="stat-tile clickable" @click="showTileRangeModal = true">
-          <span class="stat-tile-label">On target</span>
-          <span class="stat-tile-value" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span>
-          <span class="stat-tile-sub">Over: {{ overLimitAnalysis.text }}</span>
-        </div>
-      </div>
 
-      <!-- Compact Doses Table Card -->
-      <div class="card">
-        <div v-if="loading && !stats" class="loading">Loading...</div>
-        <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
-        <template v-else>
-          <table class="doses-table">
-            <tbody>
-              <tr v-for="item in activeTableDoses" :key="item.doseNumber">
-                <td class="dose-num-cell">{{ item.doseNumber }}.</td>
-                <td class="dose-time-cell">
-                  <input
-                    type="text"
-                    :id="'t_time_' + item.doseNumber"
-                    class="table-input"
-                    maxlength="5"
-                    inputmode="numeric"
-                    enterkeyhint="done"
-                    :placeholder="getTableSuggestedTime(item) || '00:00'"
-                    :value="item.time"
-                    @input="onTableTimeInput($event, item)"
-                    @beforeinput="handleTableTimeBeforeInput($event, item)"
-                    @keydown="handleTableTimeKeydown($event, item)"
-                    @blur="onTableTimeBlur(item)"
-                  >
-                </td>
-                <td class="dose-amt-cell">
-                  <input
-                    type="text"
-                    :id="'t_amount_' + item.doseNumber"
-                    class="table-input"
-                    inputmode="numeric"
-                    enterkeyhint="done"
-                    :placeholder="getTableSuggestedAmount(item) || '0.00'"
-                    :value="item.amount"
-                    @input="onTableAmountInput($event, item)"
-                    @beforeinput="handleTableAmountBeforeInput($event, item)"
-                    @keydown="handleTableAmountKeydown($event, item)"
-                    @blur="onTableAmountBlur(item)"
-                  >
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="card-footer-actions">
-            <div class="footer-left-actions">
-              <button type="button" class="auto-plan-btn" :disabled="!canUndo" @click="executeUndo" title="Undo">
+        <!-- Compact Doses Table (Merged) -->
+        <div class="card">
+          <div v-if="loading && !stats" class="loading">Loading...</div>
+          <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
+          <template v-else>
+            <table class="doses-table">
+              <tbody>
+                <tr v-for="item in activeTableDoses" :key="item.doseNumber">
+                  <td class="dose-num-cell">{{ item.doseNumber }}.</td>
+                  <td class="dose-time-cell">
+                    <input
+                      type="text"
+                      :id="'t_time_' + item.doseNumber"
+                      class="table-input"
+                      maxlength="5"
+                      inputmode="numeric"
+                      enterkeyhint="done"
+                      :placeholder="getTableSuggestedTime(item) || '00:00'"
+                      :value="item.time"
+                      @input="onTableTimeInput($event, item)"
+                      @beforeinput="handleTableTimeBeforeInput($event, item)"
+                      @keydown="handleTableTimeKeydown($event, item)"
+                      @blur="onTableTimeBlur(item)"
+                    >
+                  </td>
+                  <td class="dose-amt-cell">
+                    <input
+                      type="text"
+                      :id="'t_amount_' + item.doseNumber"
+                      class="table-input"
+                      inputmode="numeric"
+                      enterkeyhint="done"
+                      :placeholder="getTableSuggestedAmount(item) || '0.00'"
+                      :value="item.amount"
+                      @input="onTableAmountInput($event, item)"
+                      @beforeinput="handleTableAmountBeforeInput($event, item)"
+                      @keydown="handleTableAmountKeydown($event, item)"
+                      @blur="onTableAmountBlur(item)"
+                    >
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="card-footer-actions">
+              <div class="footer-left-actions">
+                <button type="button" class="auto-plan-btn" :disabled="!canUndo" @click="executeUndo" title="Undo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 14L4 9l5-5"></path>
+                    <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+                  </svg>
+                </button>
+                <button type="button" class="auto-plan-btn" :disabled="!canRedo" @click="executeRedo" title="Redo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 14l5-5-5-5"></path>
+                    <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
+                  </svg>
+                </button>
+              </div>
+              <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 14L4 9l5-5"></path>
-                  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
-                </svg>
-              </button>
-              <button type="button" class="auto-plan-btn" :disabled="!canRedo" @click="executeRedo" title="Redo">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M15 14l5-5-5-5"></path>
-                  <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
+                  <line x1="4" y1="6" x2="20" y2="6"></line>
+                  <line x1="4" y1="12" x2="20" y2="12"></line>
+                  <line x1="4" y1="18" x2="20" y2="18"></line>
                 </svg>
               </button>
             </div>
-            <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="4" y1="6" x2="20" y2="6"></line>
-                <line x1="4" y1="12" x2="20" y2="12"></line>
-                <line x1="4" y1="18" x2="20" y2="18"></line>
-              </svg>
-            </button>
-          </div>
-        </template>
+          </template>
+        </div>
       </div>
 
       <!-- Settings Modal -->
