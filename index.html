@@ -4106,6 +4106,13 @@
             const defaultRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value);
             if (!defaultRate || defaultRate <= 0) return;
 
+            const todayStr = getTodayDateStr();
+            const nowObj = new Date();
+            const nowM = (doseDate.value === todayStr) ? (nowObj.getHours() * 60 + nowObj.getMinutes()) : null;
+            const minAllowedMin = (nowM !== null) ? Math.max(wakeM, nowM) : wakeM;
+            const endWindowMin = wakeM + 960;
+            if (minAllowedMin > endWindowMin) return;
+
             const existing = (tableDoses.value || [])
               .filter(d => getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(normalizeTimeStr(d.time)) !== null)
               .map(d => ({
@@ -4115,7 +4122,6 @@
               }))
               .sort((a, b) => a.mins - b.mins);
 
-            const endWindowMin = wakeM + 960;
             const slotsLeft = Math.max(0, 8 - existing.length);
             if (slotsLeft <= 0) return;
 
@@ -4135,16 +4141,17 @@
               let allowedNow;
 
               if (!firstAwakePlanned) {
-                targetMin = wakeM;
+                targetMin = minAllowedMin;
                 allowedNow = cap;
               } else {
                 const prevM = planned[planned.length - 1].mins;
                 const minGapMin = 30;
                 const prevConsumed = getEffectiveConsumedSinceWake(planned, wakeM, recRate);
 
-                let candMin = prevM + minGapMin;
+                let candMin = Math.max(minAllowedMin, prevM + minGapMin);
                 let candAllowed = 0;
                 for (let step = 0; step < 36; step++) {
+                  if (candMin > endWindowMin) break;
                   const wrapped = ((Math.round(candMin) % 1440) + 1440) % 1440;
                   const tCand = `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
                   const effH = getEffectiveHours(firstAwakePlanned.time, tCand, bufH, 0);
@@ -4162,7 +4169,7 @@
                 allowedNow = candAllowed;
               }
 
-              if (targetMin > endWindowMin) break;
+              if (targetMin < minAllowedMin || targetMin > endWindowMin) break;
               const amt = Math.round(Math.max(0, allowedNow) * 100) / 100;
               if (amt < 0.05) break;
 
