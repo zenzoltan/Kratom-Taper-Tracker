@@ -4047,7 +4047,7 @@
                     const pastCap = (pastCount === 0 && currentMorningDose.value !== null)
                       ? currentMorningDose.value
                       : currentCap.value;
-                    let clamped = Math.max(0, pastNet > pastCap ? pastCap : pastNet);
+                    let clamped = pastNet > pastCap ? pastCap : pastNet;
                     let rounded = Math.round(clamped * 100) / 100;
                     if (Math.abs(rounded) < 0.005) rounded = 0;
                     amount.value = rounded.toFixed(2);
@@ -4387,10 +4387,6 @@
             if (netNeeded === null) return;
 
             if (netNeeded > cap) netNeeded = cap;
-
-            // Ha nincs felülírt időpont (normál ajánlás), negatív netNeeded helyett 0.00-t mutatunk,
-            // hogy a javasolt adag elfogyasztása után ne ugorjon azonnal mínuszba
-            if (!overrideTimeStr && netNeeded < 0) netNeeded = 0;
 
             let rounded = Math.round(netNeeded * 100) / 100;
             if (Math.abs(rounded) < 0.005) rounded = 0;
