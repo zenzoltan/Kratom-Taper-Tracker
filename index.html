@@ -1211,7 +1211,7 @@
             <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Szabadnap' }" @click="setDayType('Szabadnap')">Off</button>
           </div>
           <div v-else class="day-type-container">
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Exercise' }" @click="setDayType('Exercise')">Exercise</button>
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Workout' }" @click="setDayType('Workout')">Workout</button>
             <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Rest' }" @click="setDayType('Rest')">Rest</button>
           </div>
         </div>
@@ -1655,7 +1655,7 @@
               <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Szabadnap' }" @click="setStatsDayType('Szabadnap')">Off</button>
             </template>
             <template v-else>
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Exercise' }" @click="setStatsDayType('Exercise')">Exercise</button>
+              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Workout' }" @click="setStatsDayType('Workout')">Workout</button>
               <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Rest' }" @click="setStatsDayType('Rest')">Rest</button>
             </template>
           </div>
@@ -2036,15 +2036,15 @@
           const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
           if (d.getDay() === 0) return 'Rest';
         }
-        return 'Exercise';
+        return 'Workout';
       }
 
       function resolveZoliDayType(dateStr, serverDayType) {
         const dt = String(serverDayType || '').toLowerCase();
-        if (dt === 'exercise' || dt === 'edzés') return 'Exercise';
+        if (dt === 'Workout' || dt === 'edzés') return 'Workout';
         if (dt === 'rest' || dt === 'pihenő') return 'Rest';
         const localOverride = safeStorageGet(`taper_zoli_daytype_v1_${dateStr}`);
-        if (localOverride === 'Exercise' || localOverride === 'Rest') return localOverride;
+        if (localOverride === 'Workout' || localOverride === 'Rest') return localOverride;
         return getDefaultZoliDayType(dateStr);
       }
 
@@ -6520,7 +6520,7 @@
             const isEst = refDateStr > todayStr;
 
             const profile = sheetName.value;
-            const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
+            const defaultPrimary = profile === 'Zoli' ? 'Workout' : 'Munkanap';
             let targetDt = activeStatsDayType.value !== 'all' ? activeStatsDayType.value : activeDayType.value;
             if (activeStatsDayType.value === 'all' && !(cloudSettings.value && cloudSettings.value[`${profile}_${targetDt}`])) {
               targetDt = defaultPrimary;
@@ -6608,7 +6608,7 @@
               const firstWeek = allCompletedDays.slice(0, Math.min(7, allCompletedDays.length));
               baseAvg = firstWeek.reduce((s, d) => s + d.total, 0) / firstWeek.length;
             } else if (isEst) {
-              const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
+              const defaultPrimary = profile === 'Zoli' ? 'Workout' : 'Munkanap';
               const dtForBase = filterDt !== 'all' ? filterDt : defaultPrimary;
               const startR = parseFloat(taperProgress.value.startRate) || 1.19;
               baseAvg = startR * (16 + getBufferHoursForDay(profile, dtForBase));
