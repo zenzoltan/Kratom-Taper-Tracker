@@ -4103,8 +4103,8 @@
             if (wakeM === null) return;
 
             const bufH = currentBufferHours.value;
-            const recRate = currentRecRate.value;
-            if (!recRate || recRate <= 0) return;
+            const defaultRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value);
+            if (!defaultRate || defaultRate <= 0) return;
 
             const existing = (tableDoses.value || [])
               .filter(d => getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(normalizeTimeStr(d.time)) !== null)
@@ -4116,15 +4116,11 @@
               .sort((a, b) => a.mins - b.mins);
 
             const endWindowMin = wakeM + 960;
-            const consumed = existing.reduce((s, d) => s + d.amount, 0);
-            const targetTotal = (16 + bufH) * recRate;
-            const remainingBudget = Math.max(0, targetTotal - consumed);
             const slotsLeft = Math.max(0, 8 - existing.length);
-            if (remainingBudget < 0.05 || slotsLeft <= 0) return;
+            if (slotsLeft <= 0) return;
 
             const planned = [...existing];
             const existingAwakeCount = existing.filter(d => d.mins >= wakeM).length;
-            let runningTotal = getEffectiveConsumedSinceWake(existing, wakeM, recRate);
 
             for (let s = 0; s < slotsLeft; s++) {
               const doseNum = existing.length + s + 1;
@@ -4132,32 +4128,44 @@
               const cap = (isFirstAwakeSlot && currentMorningDose.value !== null)
                 ? currentMorningDose.value
                 : getDoseCap(doseDate.value, sheetName.value, activeDayType.value, doseNum);
-              const leftBudget = targetTotal - runningTotal;
-              if (leftBudget < 0.05) break;
-
-              const amt = Math.round(Math.min(cap, leftBudget) * 100) / 100;
-              if (amt <= 0) break;
+              const recRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, doseNum) || defaultRate;
 
               const firstAwakePlanned = getFirstAwakeDoseTime(planned, wakeM);
               let targetMin;
+              let allowedNow;
+
               if (!firstAwakePlanned) {
                 targetMin = wakeM;
+                allowedNow = cap;
               } else {
-                const neededEffH = (runningTotal + amt) / recRate;
-                targetMin = firstAwakePlanned.mins + ((neededEffH - bufH) * 60);
-              }
-              if (planned.length > 0) {
                 const prevM = planned[planned.length - 1].mins;
-                let adjTarget = targetMin;
-                if (adjTarget < prevM + 30) adjTarget = prevM + 30;
-                targetMin = adjTarget;
+                const minGapMin = 30;
+                const prevEffH = getEffectiveHours(firstAwakePlanned.time, planned[planned.length - 1].time, bufH, 0);
+                const prevConsumed = getEffectiveConsumedSinceWake(planned, wakeM, recRate);
+                const minPossibleAmt = 0.05;
+                const earliestEffH = ((minGapMin) / 60) + (prevEffH !== null ? prevEffH : bufH);
+                const earliestAllowed = (earliestEffH * recRate) - prevConsumed;
+
+                if (earliestAllowed >= minPossibleAmt) {
+                  targetMin = prevM + minGapMin;
+                  allowedNow = Math.min(cap, earliestAllowed);
+                } else {
+                  const neededEffH = (prevConsumed + Math.min(cap, minPossibleAmt)) / recRate;
+                  targetMin = Math.max(prevM + minGapMin, firstAwakePlanned.mins + ((neededEffH - bufH) * 60));
+                  const tWrapped = ((Math.round(targetMin) % 1440) + 1440) % 1440;
+                  const tStrCandidate = `${String(Math.floor(tWrapped / 60)).padStart(2, '0')}:${String(tWrapped % 60).padStart(2, '0')}`;
+                  const tEffH = getEffectiveHours(firstAwakePlanned.time, tStrCandidate, bufH, 0);
+                  allowedNow = tEffH !== null ? Math.min(cap, (tEffH * recRate) - prevConsumed) : 0;
+                }
               }
-              if (targetMin > endWindowMin) targetMin = endWindowMin;
+
+              if (targetMin > endWindowMin) break;
+              const amt = Math.round(Math.max(0, allowedNow) * 100) / 100;
+              if (amt < 0.05) break;
 
               const wrappedMin = ((Math.round(targetMin) % 1440) + 1440) % 1440;
               const tStr = `${String(Math.floor(wrappedMin / 60)).padStart(2, '0')}:${String(wrappedMin % 60).padStart(2, '0')}`;
               planned.push({ time: tStr, mins: Math.round(targetMin), amount: amt });
-              runningTotal += amt;
               if (targetMin >= endWindowMin) break;
             }
 
