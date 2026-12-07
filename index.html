@@ -1347,15 +1347,16 @@
             type="text"
             id="wakeTime"
             class="tile-wake-input"
+            :readonly="!isWakeEditing"
             placeholder="--:--"
             maxlength="5"
             inputmode="numeric"
             enterkeyhint="done"
             :value="wakeTime"
-            @click.stop
+            @click.stop="startWakeEdit($event)"
             @input="onWakeInput"
             @keydown.enter.prevent="$event.target.blur()"
-            @blur="onWakeBlur"
+            @blur="isWakeEditing = false; onWakeBlur()"
           >
           <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
           <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
@@ -3649,7 +3650,10 @@
 
             const awakeUpToTarget = getAwakeDosesCount(dosesUpToTarget, wakeM);
             const projectedAwakeCount = awakeUpToTarget + (!isNeg && amtVal > 0 && !isPastView ? 1 : 0) + ghostTimelineDots.value.length;
-            if (projectedAwakeCount < 2) {
+            if (!isPastView && projectedAwakeCount < 2) {
+              return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
+            }
+            if (isPastView && projectedAwakeCount < 1) {
               return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
             }
 
@@ -3673,7 +3677,7 @@
             const bufH = currentBufferHours.value;
             const liveSec = (!timelineScrubTime.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
             const firstAwake = getFirstAwakeDoseTime(dosesUpToTarget, wakeM);
-            const anchorTime = firstAwake ? firstAwake.time : baseWake;
+            const anchorTime = isPastView ? (baseWake || (firstAwake ? firstAwake.time : null)) : (firstAwake ? firstAwake.time : baseWake);
             const effH = anchorTime ? getEffectiveHours(anchorTime, activeTargetTime, bufH, liveSec) : bufH;
 
             if (!effH || effH <= 0) {
@@ -4514,7 +4518,20 @@
             if (!isUserModified.value && stats.value) applyDoseRecommendation(stats.value);
           };
 
+          const isWakeEditing = ref(false);
+          const startWakeEdit = (e) => {
+            isWakeEditing.value = true;
+            nextTick(() => {
+              const el = e?.target || document.getElementById('wakeTime');
+              if (el) {
+                el.focus();
+                el.select();
+              }
+            });
+          };
+
           const onWakeBlur = () => {
+            isWakeEditing.value = false;
             wakeTime.value = normalizeTimeStr(wakeTime.value);
             if (wakeTime.value && wakeTime.value.indexOf(':') === -1) return;
             ensureLocalStatsObj();
@@ -6668,7 +6685,7 @@
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, setDayType,
-            onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
+            isWakeEditing, startWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
