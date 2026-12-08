@@ -84,9 +84,9 @@
         color: #e0b0b0;
       }
       .top-row {
-        display: flex;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
         align-items: center;
-        justify-content: space-between;
         gap: 6px;
         padding: 0 0 clamp(14px, 2.2dvh, 20px) 0;
         margin: 0;
@@ -151,9 +151,17 @@
         margin: 0;
         padding: 0;
       }
+      .top-left-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+        justify-self: start;
+      }
       .fg-date {
-        flex: 1 1 auto;
-        max-width: 156px;
+        flex: 0 0 auto;
+        width: clamp(146px, 42vw, 174px);
+        justify-self: center;
       }
       .fg-wake {
         flex: 0.72 1 0;
@@ -161,6 +169,7 @@
       .fg-daytype {
         flex: 0 1 auto;
         min-width: 0;
+        justify-self: end;
       }
       .tile-wake-input {
         align-self: flex-start;
@@ -188,8 +197,8 @@
         -webkit-user-select: none;
       }
       .settings-btn {
-        background: transparent;
-        color: #888;
+        background: #2c2d30;
+        color: #e8e8e8;
         border: none;
         border-radius: 50%;
         width: 30px;
@@ -200,11 +209,11 @@
         justify-content: center;
         cursor: pointer;
         padding: 0;
-        transition: color 0.15s, background 0.15s;
+        transition: color 0.15s, background 0.12s, transform 0.12s;
       }
       .settings-btn:active {
-        background: #242424;
-        color: #fff;
+        background: #3b3d42;
+        transform: scale(0.94);
       }
       label {
         display: block;
@@ -246,6 +255,9 @@
         height: 30px;
         padding: 0 4px;
         overflow: hidden;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
       }
       .date-nav-btn {
         background: transparent;
@@ -323,17 +335,17 @@
         border: none;
         border-radius: 999px;
         padding: 2px;
-        gap: 2px;
+        gap: 1px;
       }
       .day-type-btn {
         flex: 1 1 auto;
         min-width: 0;
-        padding: 0 10px;
+        padding: 0 7px;
         background: transparent;
         color: #6e6e6e;
         border: none;
         border-radius: 999px;
-        font-size: clamp(10.5px, 2.85vw, 12px);
+        font-size: clamp(10px, 2.65vw, 11.5px);
         font-weight: 600;
         cursor: pointer;
         transition: all 0.2s;
@@ -390,7 +402,7 @@
         flex: 1;
         height: clamp(38px, 5.2dvh, 44px);
         background: #0f0f0f;
-        border-radius: 10px;
+        border-radius: 999px;
         overflow: hidden;
         touch-action: none;
         user-select: none;
@@ -421,7 +433,7 @@
         background: transparent;
         color: #ffffff;
         border: none;
-        border-radius: 8px;
+        border-radius: 999px;
         outline: none;
         margin: 0;
         display: flex;
@@ -463,6 +475,7 @@
         justify-content: flex-end;
         align-items: center;
         margin-bottom: 2px;
+        padding-right: 6px;
         height: 14px;
         line-height: 14px;
         transform: translateY(-16px);
@@ -783,14 +796,14 @@
       .slider-value {
         font-size: 14px;
         font-weight: 700;
-        color: #64b5f6;
+        color: #81c784;
       }
       .settings-slider {
         width: 100%;
         height: auto;
         padding: 0;
         background: transparent;
-        accent-color: #64b5f6;
+        accent-color: #81c784;
         cursor: pointer;
       }
       .modal-inputs-row {
@@ -908,14 +921,23 @@
       .range-tab.active .metric-dot {
         opacity: 1;
       }
+      .stats-chart-panel {
+        background: #121212;
+        border-radius: 10px;
+        padding: 6px 8px 8px 8px;
+        margin-bottom: 10px;
+      }
       .stats-period-nav {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        background: #121212;
-        border-radius: 8px;
-        padding: 4px 6px;
-        margin-bottom: 10px;
+        background: transparent;
+        border-radius: 0;
+        padding: 2px 0 6px 0;
+        margin-bottom: 4px;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
       }
       .stats-period-btn {
         background: transparent;
@@ -947,10 +969,10 @@
         letter-spacing: 0.2px;
       }
       .stats-summary-bar {
-        background: #121212;
-        border-radius: 8px;
-        padding: 8px 6px;
-        margin-bottom: 10px;
+        background: transparent;
+        border-radius: 0;
+        padding: 8px 2px 2px 2px;
+        margin-bottom: 0;
         font-size: clamp(9.5px, 2.65vw, 11px);
       }
       .stats-summary-bar.clickable {
@@ -1001,7 +1023,7 @@
       .chart-legend-row {
         display: flex;
         gap: 6px;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
       }
       .chart-legend-btn {
         flex: 1;
@@ -1009,21 +1031,21 @@
         align-items: center;
         justify-content: center;
         gap: 5px;
-        padding: 5px 6px;
-        background: #121212;
+        padding: 4px 6px;
+        background: transparent;
         color: #666;
-        border: 1px solid #1e1e1e;
-        border-radius: 7px;
+        border: none;
+        border-radius: 6px;
         font-size: 11px;
         font-weight: 600;
         cursor: pointer;
         opacity: 0.45;
-        transition: opacity 0.15s, color 0.15s, border-color 0.15s;
+        transition: opacity 0.15s, color 0.15s, background 0.15s;
       }
       .chart-legend-btn.active {
         opacity: 1;
         color: #ddd;
-        border-color: #2e2e2e;
+        background: rgba(255, 255, 255, 0.05);
       }
       .chart-legend-dot {
         width: 7px;
@@ -1034,14 +1056,14 @@
       .chart-container {
         position: relative;
         width: 100%;
-        height: 190px;
-        background: #121212;
-        border-radius: 10px;
-        padding: 8px;
+        height: 186px;
+        background: transparent;
+        border-radius: 0;
+        padding: 4px 0 0 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        margin-bottom: 10px;
+        margin-bottom: 0;
         touch-action: none;
       }
       .chart-tooltip {
@@ -1205,17 +1227,31 @@
       <!-- Unified Top Bar + Main Dose Input + Preview Card -->
       <div class="dose-container">
         <div class="top-row">
-        <div class="form-group fg-profile">
-          <button type="button" id="sheetName" class="profile-toggle-btn" @click="toggleProfile" :aria-label="'Switch profile (' + sheetName + ')'" :title="sheetName">
-            <div class="profile-avatar">{{ sheetName.charAt(0) }}</div>
+        <div class="top-left-group">
+          <div class="form-group fg-profile">
+            <button type="button" id="sheetName" class="profile-toggle-btn" @click="toggleProfile" :aria-label="'Switch profile (' + sheetName + ')'" :title="sheetName">
+              <div class="profile-avatar">{{ sheetName.charAt(0) }}</div>
+            </button>
+          </div>
+          <button type="button" class="settings-btn" @click="openSettingsModal" aria-label="Settings" :style="isCurrentModeOnHold ? { color: '#ffb74d' } : {}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
           </button>
         </div>
         <div class="form-group fg-date">
-          <div class="date-picker-container">
+          <div
+            class="date-picker-container"
+            @pointerdown="onDateSwipeStart"
+            @pointermove="onDateSwipeMove"
+            @pointerup="onDateSwipeEnd"
+            @pointercancel="onDateSwipeEnd"
+          >
             <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
             <div class="date-display-wrap">
-              <span class="date-display-text">{{ doseDate }}</span>
-              <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @change="onDateChange" required>
+              <span class="date-display-text">{{ formattedDoseDate }}</span>
+              <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @click="onDateOverlayClick" @change="onDateChange" required>
             </div>
             <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
@@ -1230,12 +1266,6 @@
             <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Rest' }" @click="setDayType('Rest')">Rest</button>
           </div>
         </div>
-        <button type="button" class="settings-btn" @click="openSettingsModal" aria-label="Settings" :style="isCurrentModeOnHold ? { color: '#ffb74d' } : {}">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
         </div>
 
         <div v-if="preview.visible" class="preview-box">
@@ -1471,7 +1501,7 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings · {{ sheetName }} ({{ activeDayTypeLabel }})</span>
+            <span class="modal-title">Settings · {{ sheetName }} - {{ activeDayTypeLabel }}</span>
             <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
@@ -1567,18 +1597,33 @@
 
           <div class="modal-inputs-row">
             <div class="modal-input-block">
-              <label for="settingsPriceFtInput">Price (Ft)</label>
+              <label for="settingsPriceFtInput">Price ({{ settingsForm.currency }})</label>
               <input
                 type="text"
                 id="settingsPriceFtInput"
                 class="modal-num-input"
                 style="font-size: 15px;"
-                inputmode="numeric"
+                inputmode="decimal"
                 enterkeyhint="done"
                 :value="settingsForm.priceFt"
-                @input="settingsForm.priceFt = String($event.target.value || '').replace(/[^0-9]/g, ''); autoSaveSettings()"
+                @input="settingsForm.priceFt = String($event.target.value || '').replace(',', '.').replace(/[^0-9.]/g, ''); autoSaveSettings()"
                 @keydown.enter.prevent="$event.target.blur()"
               >
+            </div>
+            <div class="modal-input-block" style="flex: 0.72;">
+              <label for="settingsCurrencySelect">Currency</label>
+              <select
+                id="settingsCurrencySelect"
+                class="modal-num-input"
+                style="font-size: 15px; cursor: pointer;"
+                v-model="settingsForm.currency"
+                @change="autoSaveSettings()"
+              >
+                <option value="Ft">Ft</option>
+                <option value="$">$</option>
+                <option value="€">€</option>
+                <option value="£">£</option>
+              </select>
             </div>
             <div class="modal-input-block">
               <label for="settingsPriceGramsInput">Pack (g)</label>
@@ -1663,46 +1708,20 @@
             <button type="button" class="range-tab" :class="{ active: activeStatsRange === 90 }" @click="setStatsRange(90)">Quarter</button>
           </div>
 
-          <div class="range-tabs">
-            <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'all' }" @click="setStatsDayType('all')">All</button>
-            <template v-if="sheetName === 'Kori'">
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Munkanap' }" @click="setStatsDayType('Munkanap')">Work</button>
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Szabadnap' }" @click="setStatsDayType('Szabadnap')">Break</button>
-            </template>
-            <template v-else>
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Exercise' }" @click="setStatsDayType('Exercise')">Active</button>
-              <button type="button" class="range-tab" :class="{ active: activeStatsDayType === 'Rest' }" @click="setStatsDayType('Rest')">Rest</button>
-            </template>
-          </div>
-
-          <div class="stats-period-nav">
-            <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)"><</button>
-            <div class="stats-period-center">
-              <span class="stats-period-label">{{ statsPeriodLabel }}</span>
+          <div class="stats-chart-panel">
+            <div
+              class="stats-period-nav"
+              @pointerdown="onStatsPeriodSwipeStart"
+              @pointermove="onStatsPeriodSwipeMove"
+              @pointerup="onStatsPeriodSwipeEnd"
+              @pointercancel="onStatsPeriodSwipeEnd"
+            >
+              <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)"><</button>
+              <div class="stats-period-center">
+                <span class="stats-period-label">{{ statsPeriodLabel }}</span>
+              </div>
+              <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(1)">></button>
             </div>
-            <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(1)">></button>
-          </div>
-
-          <div
-            class="stats-summary-bar"
-            :class="{ clickable: activeStatsMetric === 'total' }"
-            @click="toggleSummaryCost"
-          >
-            <div class="stats-summary-row" :class="{ 'grid-5': activeStatsMetric === 'total' }">
-              <div v-if="activeStatsMetric === 'total'" class="stats-summary-item"><span>{{ chartStats.isEst ? 'Est Total' : 'Total' }}</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.total }}</strong></div>
-              <div class="stats-summary-item"><span>{{ chartStats.isEst ? 'Est Avg' : 'Avg' }}</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.avg }}</strong></div>
-              <div class="stats-summary-item"><span>Min</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.min }}</strong></div>
-              <div class="stats-summary-item"><span>Max</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.max }}</strong></div>
-              <div class="stats-summary-item"><span>Diff</span><strong :style="{ color: periodDelta.color }">{{ periodDelta.text }}</strong></div>
-            </div>
-            <div v-if="showSummaryCost && activeStatsMetric === 'total'" class="stats-cost-row">
-              <span>{{ chartStats.totalCost }}</span>
-              <span>{{ chartStats.avgCost }}</span>
-              <span>{{ chartStats.minCost }}</span>
-              <span>{{ chartStats.maxCost }}</span>
-              <span :style="{ color: periodDelta.costColor }">{{ periodDelta.costText }}</span>
-            </div>
-          </div>
 
           <div class="chart-legend-row">
             <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
@@ -1815,6 +1834,28 @@
                 </template>
               </template>
             </svg>
+          </div>
+
+          <div
+            class="stats-summary-bar"
+            :class="{ clickable: activeStatsMetric === 'total' }"
+            @click="toggleSummaryCost"
+          >
+            <div class="stats-summary-row" :class="{ 'grid-5': activeStatsMetric === 'total' }">
+              <div v-if="activeStatsMetric === 'total'" class="stats-summary-item"><span>{{ chartStats.isEst ? 'Est Total' : 'Total' }}</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.total }}</strong></div>
+              <div class="stats-summary-item"><span>{{ chartStats.isEst ? 'Est Avg' : 'Avg' }}</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.avg }}</strong></div>
+              <div class="stats-summary-item"><span>Min</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.min }}</strong></div>
+              <div class="stats-summary-item"><span>Max</span><strong :class="{ 'est-val': chartStats.isEst }">{{ chartStats.max }}</strong></div>
+              <div class="stats-summary-item"><span>Diff</span><strong :style="{ color: periodDelta.color }">{{ periodDelta.text }}</strong></div>
+            </div>
+            <div v-if="showSummaryCost && activeStatsMetric === 'total'" class="stats-cost-row">
+              <span>{{ chartStats.totalCost }}</span>
+              <span>{{ chartStats.avgCost }}</span>
+              <span>{{ chartStats.minCost }}</span>
+              <span>{{ chartStats.maxCost }}</span>
+              <span :style="{ color: periodDelta.costColor }">{{ periodDelta.costText }}</span>
+            </div>
+          </div>
           </div>
 
           <div v-if="activeStatsMetric !== 'awake'" class="stats-journey-box">
@@ -2365,7 +2406,8 @@
           const savedPricing = safeStorageGet(PRICING_CACHE_KEY, true);
           const pricing = reactive({
             priceFt: (savedPricing && Number(savedPricing.priceFt) > 0) ? Number(savedPricing.priceFt) : 16500,
-            priceGrams: (savedPricing && Number(savedPricing.priceGrams) > 0) ? Number(savedPricing.priceGrams) : 250
+            priceGrams: (savedPricing && Number(savedPricing.priceGrams) > 0) ? Number(savedPricing.priceGrams) : 250,
+            currency: (savedPricing && ['Ft', '$', '€', '£'].includes(savedPricing.currency)) ? savedPricing.currency : 'Ft'
           });
           const pricePerGram = computed(() => {
             return (pricing.priceFt > 0 && pricing.priceGrams > 0)
@@ -2550,7 +2592,8 @@
             hold: false,
             notifications: false,
             priceFt: '16500',
-            priceGrams: '250'
+            priceGrams: '250',
+            currency: 'Ft'
           });
 
           const showStatsModal = ref(false);
@@ -4258,6 +4301,10 @@
             recomputeLocalTableSummary();
           };
 
+          const formattedDoseDate = computed(() => {
+            return String(doseDate.value || '').replace(/-/g, ' - ');
+          });
+
           const shiftDate = (offset) => {
             const currentParts = doseDate.value.split('-');
             if (currentParts.length !== 3) return;
@@ -4265,6 +4312,71 @@
             d.setDate(d.getDate() + offset);
             doseDate.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             onDateChange();
+          };
+
+          let dateSwipeActive = false;
+          let dateSwipeStartX = 0;
+          let dateSwipeDidSwipe = false;
+          let suppressDateOverlayClick = false;
+
+          const onDateSwipeStart = (e) => {
+            if (e.target && e.target.closest && e.target.closest('.date-nav-btn')) return;
+            dateSwipeActive = true;
+            dateSwipeStartX = e.clientX;
+            dateSwipeDidSwipe = false;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+          };
+
+          const onDateSwipeMove = (e) => {
+            if (!dateSwipeActive) return;
+            const dx = e.clientX - dateSwipeStartX;
+            if (Math.abs(dx) >= 28) {
+              shiftDate(dx > 0 ? -1 : 1);
+              dateSwipeStartX = e.clientX;
+              dateSwipeDidSwipe = true;
+              suppressDateOverlayClick = true;
+            }
+          };
+
+          const onDateSwipeEnd = (e) => {
+            if (!dateSwipeActive) return;
+            dateSwipeActive = false;
+            try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+            if (dateSwipeDidSwipe) {
+              setTimeout(() => { suppressDateOverlayClick = false; }, 160);
+            }
+          };
+
+          const onDateOverlayClick = (e) => {
+            if (suppressDateOverlayClick) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          };
+
+          let statsSwipeActive = false;
+          let statsSwipeStartX = 0;
+
+          const onStatsPeriodSwipeStart = (e) => {
+            if (e.target && e.target.closest && e.target.closest('.stats-period-btn')) return;
+            statsSwipeActive = true;
+            statsSwipeStartX = e.clientX;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+          };
+
+          const onStatsPeriodSwipeMove = (e) => {
+            if (!statsSwipeActive) return;
+            const dx = e.clientX - statsSwipeStartX;
+            if (Math.abs(dx) >= 28) {
+              shiftStatsPeriod(dx > 0 ? -1 : 1);
+              statsSwipeStartX = e.clientX;
+            }
+          };
+
+          const onStatsPeriodSwipeEnd = (e) => {
+            if (!statsSwipeActive) return;
+            statsSwipeActive = false;
+            try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
           };
 
           const saveToLocalCache = (sName, dStr, data) => {
@@ -5228,11 +5340,13 @@
             const holdDate = hold ? (existing.hold && existing.holdDate ? existing.holdDate : effFromDate) : null;
             const notifications = !!settingsForm.notifications;
 
-            const pFt = parseInt(settingsForm.priceFt, 10);
+            const pFt = parseFloat(String(settingsForm.priceFt || '').replace(',', '.'));
             const pGr = parseInt(settingsForm.priceGrams, 10);
+            const cur = ['Ft', '$', '€', '£'].includes(settingsForm.currency) ? settingsForm.currency : 'Ft';
             if (!isNaN(pFt) && pFt > 0) pricing.priceFt = pFt;
             if (!isNaN(pGr) && pGr > 0) pricing.priceGrams = pGr;
-            safeStorageSet(PRICING_CACHE_KEY, { priceFt: pricing.priceFt, priceGrams: pricing.priceGrams });
+            pricing.currency = cur;
+            safeStorageSet(PRICING_CACHE_KEY, { priceFt: pricing.priceFt, priceGrams: pricing.priceGrams, currency: pricing.currency });
 
             const newSnapshot = extractModeSnapshot(
               { days, stepDrop, capAnchor, rateAnchor, morning, morningAnchorDate: effFromDate, morningDelay, hold, holdDate },
@@ -5327,6 +5441,7 @@
             settingsForm.morning = m !== null ? m.toFixed(2) : '';
             settingsForm.priceFt = String(pricing.priceFt);
             settingsForm.priceGrams = String(pricing.priceGrams);
+            settingsForm.currency = pricing.currency || 'Ft';
 
             settingsForm.notifications = getNotificationsEnabledForMode(sheetName.value, activeDayType.value);
             showSettingsModal.value = true;
@@ -5804,14 +5919,25 @@
             return `${days[0].date.substring(5)} – ${days[days.length - 1].date.substring(5)}`;
           });
 
-          const formatHuf = (grams) => `${Math.round(grams * pricePerGram.value).toLocaleString('hu-HU')} Ft`;
+          const formatMoneyValue = (amountVal) => {
+            const cur = pricing.currency || 'Ft';
+            if (cur === 'Ft') {
+              return `${Math.round(amountVal).toLocaleString('hu-HU')} Ft`;
+            }
+            const absFormatted = Math.abs(amountVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return `${amountVal < 0 ? '-' : ''}${cur}${absFormatted}`;
+          };
+
+          const formatHuf = (grams) => formatMoneyValue(grams * pricePerGram.value);
 
           const formatHufDiff = (diffGrams) => {
             if (diffGrams === null || isNaN(diffGrams)) return { text: '-', color: '#666' };
-            const huf = Math.round(diffGrams * pricePerGram.value);
-            const sign = huf > 0 ? '+' : '';
-            const color = huf > 0 ? '#ef5350' : (huf < 0 ? '#81c784' : '#aaa');
-            return { text: `${sign}${huf.toLocaleString('hu-HU')} Ft`, color };
+            const cur = pricing.currency || 'Ft';
+            const rawVal = diffGrams * pricePerGram.value;
+            const rounded = cur === 'Ft' ? Math.round(rawVal) : Math.round(rawVal * 100) / 100;
+            const sign = rounded > 0 ? '+' : '';
+            const color = rounded > 0 ? '#ef5350' : (rounded < 0 ? '#81c784' : '#aaa');
+            return { text: `${sign}${formatMoneyValue(rounded)}`, color };
           };
 
           const periodDelta = computed(() => {
@@ -6125,14 +6251,23 @@
             const targetArr = coords.filter(c => c.targetY !== null).map(c => `${c.x},${c.targetY}`);
 
             let ma7Points = '';
-            if (activeStatsRange.value >= 30 && validCoords.length >= 4) {
+            if (validCoords.length >= 2) {
+              const histValByDate = new Map();
+              for (const p of normalizedHistoryPoints.value) {
+                const v = isAwake ? p.awakeMin : (isRate ? p.rate : p.total);
+                if (v !== null && !isNaN(v) && v > 0) {
+                  histValByDate.set(p.date, v);
+                }
+              }
               const maArr = [];
               for (let i = 0; i < days.length; i++) {
                 if (!days[i].hasData) continue;
                 let sum = 0, cnt = 0;
-                for (let j = Math.max(0, i - 6); j <= i; j++) {
-                  if (days[j].hasData) {
-                    sum += days[j].val;
+                for (let back = 0; back < 7; back++) {
+                  const lookDate = getDateStrOffset(back, days[i].date);
+                  const v = histValByDate.get(lookDate);
+                  if (v !== undefined) {
+                    sum += v;
                     cnt++;
                   }
                 }
@@ -6656,7 +6791,7 @@
               const startR = parseFloat(taperProgress.value.startRate) || 1.19;
               baseAvg = startR * (16 + getBufferHoursForDay(profile, dtForBase));
             } else {
-              return { isEst: false, text: '0.0 g · 0 Ft', baseText: '', color: '#888' };
+              return { isEst: false, text: `0.0 g · ${formatMoneyValue(0)}`, baseText: '', color: '#888' };
             }
 
             const completedUpToRef = allCompletedDays.filter(d => d.date <= refDateStr);
@@ -6687,12 +6822,12 @@
             }
 
             const savedGrams = Math.max(0, rawSaved);
-            const savedHuf = Math.round(savedGrams * pricePerGram.value);
+            const savedMoneyText = formatMoneyValue(savedGrams * pricePerGram.value);
             const activeColor = isEst ? '#64b5f6' : '#81c784';
 
             return {
               isEst,
-              text: `${savedGrams.toFixed(1)} g · ${savedHuf.toLocaleString('hu-HU')} Ft`,
+              text: `${savedGrams.toFixed(1)} g · ${savedMoneyText}`,
               baseText: `${baseAvg.toFixed(1)} g/d`,
               color: savedGrams > 0.05 ? activeColor : '#888'
             };
@@ -6788,7 +6923,9 @@
             currentCap, currentMorningDose, currentRecRate, maxQuitDays, onQuitDaysInput, syncQuitDaysFromStep, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
-            eodProjectionText, eodProjectionColor, shiftDate,
+            eodProjectionText, eodProjectionColor, shiftDate, formattedDoseDate,
+            onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
+            onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
             showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
