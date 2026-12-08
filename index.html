@@ -120,8 +120,8 @@
         transform: scale(0.94);
       }
       .profile-avatar {
-        width: 30px;
-        height: 30px;
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
         background: #2c2d30;
         color: #e8e8e8;
@@ -201,8 +201,8 @@
         color: #e8e8e8;
         border: none;
         border-radius: 50%;
-        width: 30px;
-        height: 30px;
+        width: 32px;
+        height: 32px;
         flex-shrink: 0;
         display: flex;
         align-items: center;
@@ -252,7 +252,7 @@
         align-items: center;
         background: #26272a;
         border-radius: 999px;
-        height: 30px;
+        height: 32px;
         padding: 0 4px;
         overflow: hidden;
         touch-action: pan-y;
@@ -330,7 +330,7 @@
       .day-type-container {
         display: flex;
         align-items: stretch;
-        height: 30px;
+        height: 32px;
         background: #141414;
         border: none;
         border-radius: 999px;
@@ -374,11 +374,14 @@
       .dose-slider-layout {
         display: flex;
         align-items: center;
-        gap: 12px;
         width: 100%;
       }
       .dose-btn-left,
       .dose-btn-right {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 2;
         background: #222;
         border: 1px solid #2a2a2a;
         color: #888;
@@ -392,6 +395,12 @@
         flex-shrink: 0;
         transition: background-color 0.2s, color 0.2s;
       }
+      .dose-btn-left {
+        left: 5px;
+      }
+      .dose-btn-right {
+        right: 5px;
+      }
       .dose-btn-left:active,
       .dose-btn-right:active {
         background: #333;
@@ -399,8 +408,8 @@
       }
       .dose-input-wrap {
         position: relative;
-        flex: 1;
-        height: clamp(38px, 5.2dvh, 44px);
+        width: 100%;
+        height: clamp(40px, 5.4dvh, 44px);
         background: #0f0f0f;
         border-radius: 999px;
         overflow: hidden;
@@ -1277,11 +1286,6 @@
         </div>
 
         <div class="dose-slider-layout">
-          <button type="button" class="dose-btn-left" @click.stop="resetDoseToRecommended" title="Recommended">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
-            </svg>
-          </button>
           <div
             id="doseInputWrap"
             class="dose-input-wrap"
@@ -1292,6 +1296,11 @@
             @pointercancel="onDosePointerUp"
           >
             <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
+            <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+              </svg>
+            </button>
             <input
               type="text"
               id="amount"
@@ -1305,12 +1314,12 @@
               @keydown.enter.prevent="autoSubmit"
               @blur="handleAmountBlur"
             >
+            <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="isPastDate || getParsedAmount(amount) <= 0" title="Submit">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </button>
           </div>
-          <button type="button" class="dose-btn-right" @click.stop="autoSubmit" :disabled="isPastDate || getParsedAmount(amount) <= 0" title="Submit">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-          </button>
         </div>
         <!-- Timeline -->
         <div class="timeline-card" @click="selectedTimelineDot = null">
@@ -1610,6 +1619,20 @@
                 @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
+            <div class="modal-input-block">
+              <label for="settingsPriceGramsInput">Pack (g)</label>
+              <input
+                type="text"
+                id="settingsPriceGramsInput"
+                class="modal-num-input"
+                style="font-size: 15px;"
+                inputmode="numeric"
+                enterkeyhint="done"
+                :value="settingsForm.priceGrams"
+                @input="settingsForm.priceGrams = String($event.target.value || '').replace(/[^0-9]/g, ''); autoSaveSettings()"
+                @keydown.enter.prevent="$event.target.blur()"
+              >
+            </div>
             <div class="modal-input-block" style="flex: 0.72;">
               <label for="settingsCurrencySelect">Currency</label>
               <select
@@ -1624,20 +1647,6 @@
                 <option value="€">€</option>
                 <option value="£">£</option>
               </select>
-            </div>
-            <div class="modal-input-block">
-              <label for="settingsPriceGramsInput">Pack (g)</label>
-              <input
-                type="text"
-                id="settingsPriceGramsInput"
-                class="modal-num-input"
-                style="font-size: 15px;"
-                inputmode="numeric"
-                enterkeyhint="done"
-                :value="settingsForm.priceGrams"
-                @input="settingsForm.priceGrams = String($event.target.value || '').replace(/[^0-9]/g, ''); autoSaveSettings()"
-                @keydown.enter.prevent="$event.target.blur()"
-              >
             </div>
           </div>
 
