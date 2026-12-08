@@ -770,6 +770,38 @@
       }
       .modal-box-wide {
         max-width: 420px;
+        background: #141414;
+      }
+      .modal-box-wide .range-tabs {
+        background: transparent;
+        padding: 0;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .modal-box-wide .range-tab {
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .modal-box-wide .range-tab.active {
+        background: #282828;
+      }
+      .modal-box-wide .stats-chart-panel,
+      .modal-box-wide .stats-compare-box,
+      .modal-box-wide .stats-journey-box {
+        background: transparent;
+        border-radius: 0;
+        padding-left: 0;
+        padding-right: 0;
+      }
+      .modal-box-wide .stats-compare-box {
+        border-top: 1px solid #222;
+        padding-top: 8px;
+        padding-bottom: 4px;
+      }
+      .modal-box-wide .stats-journey-box {
+        border-top: 1px solid #222;
+        padding-top: 10px;
+        padding-bottom: 0;
+        margin-top: 6px !important;
       }
       .modal-header {
         display: flex;
@@ -1032,7 +1064,8 @@
       .chart-legend-row {
         display: flex;
         gap: 6px;
-        margin-bottom: 6px;
+        margin-top: 8px;
+        margin-bottom: 4px;
       }
       .chart-legend-btn {
         flex: 1;
@@ -1732,18 +1765,6 @@
               <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(1)">></button>
             </div>
 
-          <div class="chart-legend-row">
-            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
-              <span class="chart-legend-dot" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
-            </button>
-            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
-              <span class="chart-legend-dot" style="background: #64b5f6;"></span>Target
-            </button>
-            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.ma7 }" @click="toggleChartLine('ma7')">
-              <span class="chart-legend-dot" style="background: #ffb74d;"></span>MA7
-            </button>
-          </div>
-
           <div class="chart-container">
             <div v-if="selectedChartPoint" class="chart-tooltip">
               <span class="tt-date">{{ selectedChartPoint.date }}</span>
@@ -1845,6 +1866,18 @@
             </svg>
           </div>
 
+          <div class="chart-legend-row">
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
+              <span class="chart-legend-dot" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
+            </button>
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
+              <span class="chart-legend-dot" style="background: #64b5f6;"></span>Target
+            </button>
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.ma7 }" @click="toggleChartLine('ma7')">
+              <span class="chart-legend-dot" style="background: #ffb74d;"></span>Average
+            </button>
+          </div>
+
           <div
             class="stats-summary-bar"
             :class="{ clickable: activeStatsMetric === 'total' }"
@@ -1865,24 +1898,6 @@
               <span :style="{ color: periodDelta.costColor }">{{ periodDelta.costText }}</span>
             </div>
           </div>
-          </div>
-
-          <div v-if="activeStatsMetric !== 'awake'" class="stats-journey-box">
-            <div class="journey-top-row">
-              <span class="journey-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }} ({{ taperProgress.startRate }} → {{ taperProgress.curRate }})</span>
-              <span class="journey-val">
-                <strong :style="{ color: taperProgress.isEst ? '#64b5f6' : '#81c784' }">{{ taperProgress.pctText }}</strong>
-                <span class="journey-sep">·</span>
-                <span>{{ taperProgress.zeroDateText }}</span>
-              </span>
-            </div>
-            <div class="journey-bar-track">
-              <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? '#64b5f6' : '#81c784' }"></div>
-            </div>
-            <div class="journey-saved-row">
-              <span class="journey-label">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}<template v-if="taperSavings.baseText"> (vs {{ taperSavings.baseText }})</template></span>
-              <strong :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
-            </div>
           </div>
 
           <div class="stats-compare-box">
@@ -2001,6 +2016,24 @@
                 <span>{{ comparisons.month.avgCost }}</span>
                 <span :style="{ color: comparisons.month.diffCost.color }">{{ comparisons.month.diffCost.text }}</span>
               </div>
+            </div>
+          </div>
+
+          <div v-if="activeStatsMetric !== 'awake'" class="stats-journey-box" style="margin-top: 10px; margin-bottom: 0;">
+            <div class="journey-top-row">
+              <span class="journey-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }} ({{ taperProgress.startRate }} → {{ taperProgress.curRate }})</span>
+              <span class="journey-val">
+                <strong :style="{ color: taperProgress.isEst ? '#64b5f6' : '#81c784' }">{{ taperProgress.pctText }}</strong>
+                <span class="journey-sep">·</span>
+                <span>{{ taperProgress.zeroDateText }}</span>
+              </span>
+            </div>
+            <div class="journey-bar-track">
+              <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? '#64b5f6' : '#81c784' }"></div>
+            </div>
+            <div class="journey-saved-row">
+              <span class="journey-label">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}<template v-if="taperSavings.baseText"> (vs {{ taperSavings.baseText }})</template></span>
+              <strong :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
             </div>
           </div>
         </div>
