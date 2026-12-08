@@ -770,19 +770,52 @@
       }
       .modal-box-wide {
         max-width: 420px;
-        background: #141414;
+        background: #181818;
       }
       .modal-box-wide .range-tabs {
-        background: transparent;
-        padding: 0;
-        gap: 6px;
-        margin-bottom: 6px;
+        background: #101010;
+        padding: 3px;
+        gap: 3px;
+        margin-bottom: 10px;
       }
       .modal-box-wide .range-tab {
-        background: rgba(255, 255, 255, 0.03);
+        background: transparent;
       }
       .modal-box-wide .range-tab.active {
         background: #282828;
+      }
+      .stats-folder-tabs {
+        display: flex;
+        align-items: flex-end;
+        gap: 4px;
+        margin-bottom: 0;
+      }
+      .stats-folder-tab {
+        flex: 1;
+        padding: 8px 6px 7px 6px;
+        background: transparent;
+        color: #6e6e6e;
+        border: none;
+        border-radius: 10px 10px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: color 0.15s, background-color 0.15s;
+      }
+      .stats-folder-tab.active {
+        background: #101010;
+        color: #fff;
+      }
+      .stats-tab-body {
+        background: #101010;
+        border-radius: 10px;
+        padding: 8px 10px 10px 10px;
+      }
+      .stats-tab-body.tab-left {
+        border-top-left-radius: 0;
+      }
+      .stats-tab-body.tab-right {
+        border-top-right-radius: 0;
       }
       .modal-box-wide .stats-chart-panel,
       .modal-box-wide .stats-compare-box,
@@ -792,13 +825,18 @@
         padding-left: 0;
         padding-right: 0;
       }
+      .modal-box-wide .stats-chart-panel {
+        padding-top: 0;
+        padding-bottom: 6px;
+        margin-bottom: 0;
+      }
       .modal-box-wide .stats-compare-box {
-        border-top: 1px solid #222;
+        border-top: 1px solid #1e1e1e;
         padding-top: 8px;
         padding-bottom: 4px;
       }
       .modal-box-wide .stats-journey-box {
-        border-top: 1px solid #222;
+        border-top: 1px solid #1e1e1e;
         padding-top: 10px;
         padding-bottom: 0;
         margin-top: 6px !important;
@@ -1744,12 +1782,13 @@
             </button>
           </div>
 
-          <div class="range-tabs">
-            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsRange === 90 }" @click="setStatsRange(90)">Quarter</button>
+          <div class="stats-folder-tabs">
+            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
+            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
+            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 90 }" @click="setStatsRange(90)">Quarter</button>
           </div>
 
+          <div class="stats-tab-body" :class="{ 'tab-left': activeStatsRange === 7, 'tab-right': activeStatsRange === 90 }">
           <div class="stats-chart-panel">
             <div
               class="stats-period-nav"
@@ -2035,6 +2074,7 @@
               <span class="journey-label">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}<template v-if="taperSavings.baseText"> (vs {{ taperSavings.baseText }})</template></span>
               <strong :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
             </div>
+          </div>
           </div>
         </div>
       </div>
