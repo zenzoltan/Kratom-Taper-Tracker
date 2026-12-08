@@ -26,7 +26,7 @@
         background: #181818;
       }
       body {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-family: Arial, Helvetica, sans-serif;
         padding: calc(env(safe-area-inset-top, 0px) + clamp(8px, 1.6dvh, 16px)) 14px max(clamp(8px, 1.6dvh, 16px), env(safe-area-inset-bottom, 0px));
         background: #181818;
         color: #e0e0e0;
@@ -223,6 +223,9 @@
         text-transform: uppercase;
         font-weight: 600;
         letter-spacing: 0.3px;
+      }
+      button, input, select {
+        font-family: inherit;
       }
       input, select {
         width: 100%;
@@ -704,48 +707,133 @@
         opacity: 0.28;
         cursor: default;
       }
-      .doses-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 0;
+      .dose-rows-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 2px;
+        padding: 2px 0;
+        background: transparent;
+        border-radius: 0;
       }
-      .doses-table td {
-        padding: clamp(3px, 0.6dvh, 5px) 0;
+      .dose-row-pill {
+        position: relative;
+        display: grid;
+        grid-template-columns: 30px minmax(68px, 1fr) 54px minmax(68px, 1fr) 58px;
+        align-items: center;
+        gap: 6px;
+        background: transparent;
         border: none;
+        padding: 2px 0;
+        min-height: 30px;
+        min-width: 0;
       }
-      .doses-table td.dose-num-cell {
-        color: #777;
-        font-size: 13px;
-        font-weight: 500;
-        text-align: left;
-        width: 1%;
+      .dose-rail {
+        position: relative;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .dose-rail-dot {
+        position: relative;
+        z-index: 1;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #81c784;
+      }
+      .dose-rail-dot.over {
+        background: #ef5350;
+      }
+      .dose-rail-dot.empty {
+        background: #181818;
+        border: 1.5px solid #555;
+      }
+      .dose-pill-rate {
+        font-size: 11px;
+        font-weight: 600;
+        text-align: center;
+        padding-right: 0;
+        user-select: none;
         white-space: nowrap;
-        padding-left: 4px;
-        padding-right: 12px;
       }
-      .doses-table td.dose-time-cell {
-        width: 49.5%;
-        padding-right: 5px;
+      .dose-pill-gap {
+        color: #555;
+        font-size: 11px;
+        font-weight: 500;
+        text-align: center;
+        user-select: none;
+        white-space: nowrap;
       }
-      .doses-table td.dose-amt-cell {
-        width: 49.5%;
-        padding-left: 5px;
-      }
-      .table-input {
+      .dose-amt-wrap {
         width: 100%;
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 2px;
+        padding: 4px 6px;
+        background: #121212;
+        border-radius: 6px;
+        border: none;
+        cursor: text;
+        transition: background-color 0.15s;
+      }
+      .dose-amt-wrap:focus-within {
+        background: #0a0a0a;
+      }
+      .dose-pill-input {
+        width: 100%;
+        min-width: 0;
         height: auto;
-        padding: clamp(4px, 0.75dvh, 6px) 8px;
-        background: #0f0f0f;
+        padding: 4px 6px;
+        background: #121212;
         color: #d8d8d8;
         border: none;
-        border-radius: 999px;
-        font-size: 13px;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
         text-align: center;
-        transition: background-color 0.15s, color 0.15s;
+        transition: color 0.15s, background-color 0.15s;
       }
-      .table-input:focus {
+      .dose-pill-input.amt {
+        width: 4.1ch;
+        padding: 0;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        color: #d8d8d8;
+        text-align: right;
+      }
+      .dose-pill-input.amt:focus {
+        background: transparent;
+      }
+      .dose-pill-input::placeholder {
+        color: #4a4a4a;
+      }
+      .dose-pill-input:focus {
         background: #0a0a0a;
-        color: #fff;
+        color: #ffffff;
+      }
+      .dose-pill-unit {
+        color: #d8d8d8;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        text-align: left;
+        user-select: none;
+        pointer-events: none;
+        transition: color 0.15s;
+      }
+      .dose-pill-unit.empty {
+        color: #4a4a4a;
+      }
+      .dose-amt-wrap:focus-within .dose-pill-unit {
+        color: #ffffff;
       }
       .modal-overlay {
         position: fixed;
@@ -1514,44 +1602,52 @@
           <div v-if="loading && !stats" class="loading">Loading...</div>
           <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
           <template v-else>
-            <table class="doses-table">
-              <tbody>
-                <tr v-for="item in activeTableDoses" :key="item.doseNumber">
-                  <td class="dose-num-cell">{{ item.doseNumber }}.</td>
-                  <td class="dose-time-cell">
-                    <input
-                      type="text"
-                      :id="'t_time_' + item.doseNumber"
-                      class="table-input"
-                      maxlength="5"
-                      inputmode="numeric"
-                      enterkeyhint="done"
-                      :placeholder="getTableSuggestedTime(item) || '00:00'"
-                      :value="item.time"
-                      @input="onTableTimeInput($event, item)"
-                      @beforeinput="handleTableTimeBeforeInput($event, item)"
-                      @keydown="handleTableTimeKeydown($event, item)"
-                      @blur="onTableTimeBlur(item)"
-                    >
-                  </td>
-                  <td class="dose-amt-cell">
-                    <input
-                      type="text"
-                      :id="'t_amount_' + item.doseNumber"
-                      class="table-input"
-                      inputmode="numeric"
-                      enterkeyhint="done"
-                      :placeholder="getTableSuggestedAmount(item) || '0.00'"
-                      :value="item.amount"
-                      @input="onTableAmountInput($event, item)"
-                      @beforeinput="handleTableAmountBeforeInput($event, item)"
-                      @keydown="handleTableAmountKeydown($event, item)"
-                      @blur="onTableAmountBlur(item)"
-                    >
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="dose-rows-list">
+              <div
+                v-for="(item, rIdx) in activeTableDoses"
+                :key="item.doseNumber"
+                class="dose-row-pill"
+              >
+                <div class="dose-rail">
+                  <span
+                    class="dose-rail-dot"
+                    :class="{
+                      empty: !item.hasData && !item.time && !item.amount,
+                      over: getTableRowMeta(item, rIdx).isOver
+                    }"
+                  ></span>
+                </div>
+                <input
+                  type="text"
+                  :id="'t_time_' + item.doseNumber"
+                  class="dose-pill-input"
+                  maxlength="5"
+                  inputmode="numeric"
+                  enterkeyhint="done"
+                  :placeholder="getTableSuggestedTime(item) || '00:00'"
+                  :value="item.time"
+                  @input="onTableTimeInput($event, item)"
+                  @beforeinput="handleTableTimeBeforeInput($event, item)"
+                  @keydown="handleTableTimeKeydown($event, item)"
+                  @blur="onTableTimeBlur(item)"
+                >
+                <span class="dose-pill-gap">{{ getTableRowMeta(item, rIdx).gapText }}</span>
+                <input
+                  type="text"
+                  :id="'t_amount_' + item.doseNumber"
+                  class="dose-pill-input"
+                  inputmode="numeric"
+                  enterkeyhint="done"
+                  :placeholder="getTableSuggestedAmount(item) || '0.00'"
+                  :value="item.amount"
+                  @input="onTableAmountInput($event, item)"
+                  @beforeinput="handleTableAmountBeforeInput($event, item)"
+                  @keydown="handleTableAmountKeydown($event, item)"
+                  @blur="onTableAmountBlur(item)"
+                >
+                <span class="dose-pill-rate" :style="{ color: getTableRowMeta(item, rIdx).rateColor }">{{ getTableRowMeta(item, rIdx).rateText }}</span>
+              </div>
+            </div>
             <div class="card-footer-actions">
               <div class="footer-left-actions">
                 <button type="button" class="auto-plan-btn" :disabled="!canUndo" @click="executeUndo" title="Undo">
@@ -5153,6 +5249,57 @@
             }, 60);
           };
 
+          const getTableRowMeta = (item, rIdx) => {
+            if (!item || !item.time || getParsedAmount(item.amount) <= 0) {
+              return { isOver: false, gapText: '', rateText: '', rateColor: '#666' };
+            }
+            const tNorm = normalizeTimeStr(item.time);
+            const curM = parseTimeToMinutes(tNorm);
+            const amtFixed = getParsedAmount(item.amount).toFixed(2);
+            const matchedDot = (timelineDots.value || []).find(d => d.time === tNorm && d.amount === amtFixed);
+            const isOver = !!(matchedDot && matchedDot.isOver);
+
+            let gapText = '';
+            if (rIdx > 0) {
+              const prev = activeTableDoses.value[rIdx - 1];
+              const prevM = prev && prev.time ? parseTimeToMinutes(normalizeTimeStr(prev.time)) : null;
+              if (prevM !== null && curM !== null) {
+                let diff = curM - prevM;
+                if (diff < 0) diff += 1440;
+                if (diff > 0) {
+                  gapText = `+${formatMinutesToHM(diff)}`;
+                }
+              }
+            }
+
+            let rateText = '';
+            let rateColor = '#666';
+            if (curM !== null && stats.value && stats.value.found) {
+              const baseWake = getBaseWakeTime(stats.value);
+              const wakeM = parseTimeToMinutes(baseWake);
+              const validUpTo = (tableDoses.value || [])
+                .filter(d => getParsedAmount(d.amount) > 0 && d.time)
+                .map(d => ({ time: normalizeTimeStr(d.time), mins: parseTimeToMinutes(normalizeTimeStr(d.time)), amount: getParsedAmount(d.amount) }))
+                .filter(d => d.mins !== null && d.mins <= curM)
+                .sort((a, b) => a.mins - b.mins);
+
+              const awakeUpTo = wakeM !== null ? validUpTo.filter(d => d.mins >= wakeM) : validUpTo;
+              if (awakeUpTo.length >= 2 && (wakeM === null || curM >= wakeM)) {
+                const recRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value);
+                const awakeBeforeFirstH = wakeM !== null ? (getEffectiveHours(baseWake, awakeUpTo[0].time, 0, 0) || 0) : 0;
+                const morningH = Math.max(awakeBeforeFirstH, currentBufferHours.value);
+                const effH = getEffectiveHours(awakeUpTo[0].time, tNorm, morningH, 0);
+                const consumed = getEffectiveConsumedSinceWake(validUpTo, wakeM, recRate, curM);
+                if (effH && effH > 0 && consumed > 0) {
+                  const rVal = consumed / effH;
+                  rateText = `${rVal.toFixed(2)} g/h`;
+                  rateColor = rVal <= recRate + 0.011 ? '#81c784' : '#ef5350';
+                }
+              }
+            }
+            return { isOver, gapText, rateText, rateColor };
+          };
+
           const getTableSuggestedTime = (item) => {
             if (!item || !stats.value || !stats.value.found) return '';
             const amtVal = getParsedAmount(item.amount);
@@ -7008,7 +7155,9 @@
             setInterval(() => { nowTick.value = Date.now(); }, 5000);
 
             if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
-              navigator.serviceWorker.register('./sw.js').catch(() => {});
+              navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+                .then(reg => { if (reg && reg.update) reg.update(); })
+                .catch(() => {});
             }
           });
 
@@ -7034,7 +7183,7 @@
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
-            onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime,
+            onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime, getTableRowMeta,
             openSettingsModal, autoSaveSettings, openStatsModal
           };
         }
