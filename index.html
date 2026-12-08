@@ -1101,9 +1101,11 @@
       }
       .chart-legend-row {
         display: flex;
-        gap: 6px;
-        margin-top: 8px;
-        margin-bottom: 4px;
+        background: #101010;
+        border-radius: 8px;
+        padding: 3px;
+        gap: 3px;
+        margin: 0 0 10px 0;
       }
       .chart-legend-btn {
         flex: 1;
@@ -1111,21 +1113,21 @@
         align-items: center;
         justify-content: center;
         gap: 5px;
-        padding: 4px 6px;
+        padding: 6px 4px;
         background: transparent;
-        color: #666;
+        color: #777;
         border: none;
         border-radius: 6px;
-        font-size: 11px;
+        font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
-        opacity: 0.45;
+        opacity: 0.6;
         transition: opacity 0.15s, color 0.15s, background 0.15s;
       }
       .chart-legend-btn.active {
         opacity: 1;
-        color: #ddd;
-        background: rgba(255, 255, 255, 0.05);
+        color: #fff;
+        background: #282828;
       }
       .chart-legend-dot {
         width: 7px;
@@ -1770,7 +1772,7 @@
             <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
-          <div class="range-tabs">
+          <div class="range-tabs" style="margin-bottom: 6px;">
             <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.total }" @click="toggleStatsMetric('total')">
               <span class="metric-dot" style="background: #81c784;"></span>Gram
             </button>
@@ -1779,6 +1781,18 @@
             </button>
             <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.awake }" @click="toggleStatsMetric('awake')">
               <span class="metric-dot" style="background: #4dd0e1;"></span>Awake
+            </button>
+          </div>
+
+          <div class="chart-legend-row">
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
+              <span class="chart-legend-dot" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
+            </button>
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
+              <span class="chart-legend-dot" style="background: #64b5f6;"></span>Target
+            </button>
+            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.ma7 }" @click="toggleChartLine('ma7')">
+              <span class="chart-legend-dot" style="background: #ffb74d;"></span>Average
             </button>
           </div>
 
@@ -1903,18 +1917,6 @@
                 </template>
               </template>
             </svg>
-          </div>
-
-          <div class="chart-legend-row">
-            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
-              <span class="chart-legend-dot" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
-            </button>
-            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
-              <span class="chart-legend-dot" style="background: #64b5f6;"></span>Target
-            </button>
-            <button type="button" class="chart-legend-btn" :class="{ active: chartLines.ma7 }" @click="toggleChartLine('ma7')">
-              <span class="chart-legend-dot" style="background: #ffb74d;"></span>Average
-            </button>
           </div>
 
           <div
@@ -3130,19 +3132,8 @@
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
               const diffDays = Math.max(0, Math.floor((cur.getTime() - baseDate.getTime()) / 86400000));
-              const fullSteps = Math.floor(diffDays / stepDays);
-              let rate = Math.max(0.1, parseFloat((baseRate - fullSteps * stepDrop).toFixed(2)));
-
-              if (doseNumber !== null && stepDays > 1) {
-                const dayInCycle = ((diffDays % stepDays) + stepDays) % stepDays;
-                if (dayInCycle > 0) {
-                  const loweredCount = Math.min(7, Math.max(1, Math.round((dayInCycle * 8) / stepDays)));
-                  if (STEP_DOSE_ORDER.slice(0, loweredCount).includes(Number(doseNumber))) {
-                    rate = Math.max(0.1, parseFloat((rate - stepDrop).toFixed(2)));
-                  }
-                }
-              }
-              return rate;
+              const dailyRate = Math.max(0.1, baseRate - (diffDays / stepDays) * stepDrop);
+              return parseFloat(dailyRate.toFixed(3));
             }
             return baseRate;
           };
@@ -3546,10 +3537,24 @@
             if (!baseWake) return '-';
             const wakeM = parseTimeToMinutes(baseWake);
 
-            let targetTimeStr = (time.value || '').trim();
             if (isPastDate.value) {
-              targetTimeStr = valid[valid.length - 1].time;
-            } else if (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) {
+              const dayTotal = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+              if (dayTotal <= 0 || wakeM === null) return '-';
+              let maxDiffMin = 0;
+              for (const d of valid) {
+                const dm = parseTimeToMinutes(d.time);
+                if (dm === null) continue;
+                let diff = dm - wakeM;
+                if (diff < 0) diff = Math.abs(diff) <= 3 ? 0 : diff + 1440;
+                if (diff > maxDiffMin) maxDiffMin = diff;
+              }
+              const awakeH = maxDiffMin / 60;
+              if (awakeH <= 0) return '-';
+              return `${(dayTotal / awakeH).toFixed(2)} g/h`;
+            }
+
+            let targetTimeStr = (time.value || '').trim();
+            if (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) {
               targetTimeStr = new Date().toTimeString().substring(0, 5);
             }
             if (parseTimeToMinutes(targetTimeStr) === null) {
@@ -5676,8 +5681,28 @@
 
           const getFullDaySnapshot = (dayStats, dateStr = '') => {
             if (!dayStats || !Array.isArray(dayStats.allDoses)) return null;
-            const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0);
+            const valid = dayStats.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null);
             if (valid.length === 0) return null;
+            const todayStr = getTodayDateStr();
+            if (dateStr && dateStr < todayStr) {
+              const total = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+              const baseWake = getBaseWakeForStats(dayStats);
+              const wakeM = parseTimeToMinutes(baseWake);
+              if (total > 0 && wakeM !== null) {
+                let maxDiffMin = 0;
+                for (const d of valid) {
+                  const dm = parseTimeToMinutes(d.time);
+                  if (dm === null) continue;
+                  let diff = dm - wakeM;
+                  if (diff < 0) diff = Math.abs(diff) <= 3 ? 0 : diff + 1440;
+                  if (diff > maxDiffMin) maxDiffMin = diff;
+                }
+                const awakeH = maxDiffMin / 60;
+                if (awakeH > 0) {
+                  return { total, rate: total / awakeH };
+                }
+              }
+            }
             return getDoseSnapshot(dayStats, valid.length, dateStr);
           };
 
