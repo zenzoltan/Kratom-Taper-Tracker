@@ -2077,7 +2077,7 @@
               <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? '#64b5f6' : '#81c784' }"></div>
             </div>
             <div class="journey-saved-row">
-              <span class="journey-label">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}<template v-if="taperSavings.baseText"> (vs {{ taperSavings.baseText }})</template></span>
+              <span class="journey-label">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}<template v-if="taperSavings.baseText"> ({{ taperSavings.baseText }})</template></span>
               <strong :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
             </div>
           </div>
@@ -6877,6 +6877,7 @@
             let rawSaved = completedUpToRef.reduce((s, d) => s + (baseAvg - d.total), 0);
 
             if (isEst) {
+              rawSaved = Math.max(0, rawSaved);
               const todayAlreadyCounted = completedUpToRef.some(d => d.date === todayStr);
               const tp = todayStr.split('-');
               const rp = refDateStr.split('-');
@@ -6893,7 +6894,9 @@
                     const tRate = getDailyTargetRate(dStr, profile, dtForDay);
                     const tBuf = getBufferHoursForDay(profile, dtForDay);
                     const tGrams = tRate * (16 + tBuf);
-                    rawSaved += (baseAvg - tGrams);
+                    if (baseAvg > tGrams) {
+                      rawSaved += (baseAvg - tGrams);
+                    }
                   }
                   cur.setDate(cur.getDate() + 1);
                 }
@@ -6904,10 +6907,24 @@
             const savedMoneyText = formatMoneyValue(savedGrams * pricePerGram.value);
             const activeColor = isEst ? '#64b5f6' : '#81c784';
 
+            let curDailyG = null;
+            if (isEst) {
+              const refDt = filterDt !== 'all' ? filterDt : normalizeDayType(profile, refDateStr, '');
+              const refRate = getDailyTargetRate(refDateStr, profile, refDt);
+              const refBuf = getBufferHoursForDay(profile, refDt);
+              curDailyG = Math.max(0, refRate * (16 + refBuf));
+            } else if (completedUpToRef.length > 0) {
+              const recent = completedUpToRef.slice(-Math.min(7, completedUpToRef.length));
+              curDailyG = recent.reduce((s, d) => s + d.total, 0) / recent.length;
+            }
+            const baseText = curDailyG !== null
+              ? `${curDailyG.toFixed(1)} vs ${baseAvg.toFixed(1)} g/d`
+              : `vs ${baseAvg.toFixed(1)} g/d`;
+
             return {
               isEst,
               text: `${savedGrams.toFixed(1)} g · ${savedMoneyText}`,
-              baseText: `${baseAvg.toFixed(1)} g/d`,
+              baseText,
               color: savedGrams > 0.05 ? activeColor : '#888'
             };
           });
