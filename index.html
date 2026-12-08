@@ -1774,13 +1774,13 @@
 
           <div class="range-tabs" style="margin-bottom: 6px;">
             <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.total }" @click="toggleStatsMetric('total')">
-              <span class="metric-dot" style="background: #81c784;"></span>Gram
+              <span class="metric-dot" style="background: #69A1B6;"></span>Gram
             </button>
             <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.rate }" @click="toggleStatsMetric('rate')">
-              <span class="metric-dot" style="background: #ce93d8;"></span>Rate
+              <span class="metric-dot" style="background: #81c784;"></span>Rate
             </button>
             <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.awake }" @click="toggleStatsMetric('awake')">
-              <span class="metric-dot" style="background: #4dd0e1;"></span>Awake
+              <span class="metric-dot" style="background: #B45B0F;"></span>Awake
             </button>
           </div>
 
@@ -1789,10 +1789,10 @@
               <span class="chart-legend-dot" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
             </button>
             <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
-              <span class="chart-legend-dot" style="background: #64b5f6;"></span>Target
+              <span class="chart-legend-dot" style="background: #635032;"></span>Target
             </button>
             <button type="button" class="chart-legend-btn" :class="{ active: chartLines.ma7 }" @click="toggleChartLine('ma7')">
-              <span class="chart-legend-dot" style="background: #ffb74d;"></span>Average
+              <span class="chart-legend-dot" style="background: #E1BE7E;"></span>Average
             </button>
           </div>
 
@@ -1839,13 +1839,17 @@
               @mouseleave="selectedChartIdx = null"
             >
               <defs>
-                <linearGradient id="gradGreen" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#81c784" stop-opacity="0.26"/>
+                <linearGradient id="gradTotal" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#69A1B6" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#69A1B6" stop-opacity="0.0"/>
+                </linearGradient>
+                <linearGradient id="gradRate" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#81c784" stop-opacity="0.28"/>
                   <stop offset="100%" stop-color="#81c784" stop-opacity="0.0"/>
                 </linearGradient>
-                <linearGradient id="gradRed" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#ef5350" stop-opacity="0.26"/>
-                  <stop offset="100%" stop-color="#ef5350" stop-opacity="0.0"/>
+                <linearGradient id="gradAwake" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#B45B0F" stop-opacity="0.30"/>
+                  <stop offset="100%" stop-color="#B45B0F" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradFlat" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#aaaaaa" stop-opacity="0.18"/>
@@ -1866,9 +1870,9 @@
 
               <template v-if="!chartData.isMulti">
                 <polygon v-if="chartLines.actual && chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
-                <polyline v-if="chartLines.target && chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#64b5f6" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4,3" />
+                <polyline v-if="chartLines.target && chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#635032" stroke-opacity="0.9" stroke-width="1.6" stroke-dasharray="4,3" />
                 <polyline v-if="chartLines.actual && chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" :stroke-opacity="(chartLines.ma7 && chartData.ma7Points) ? 0.55 : 1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-                <polyline v-if="chartLines.ma7 && chartData.ma7Points" :points="chartData.ma7Points" fill="none" stroke="#ffb74d" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
+                <polyline v-if="chartLines.ma7 && chartData.ma7Points" :points="chartData.ma7Points" fill="none" stroke="#E1BE7E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
                 <template v-if="chartLines.actual">
                   <circle v-for="(pt, idx) in chartData.dots" :key="idx" :cx="pt.x" :cy="pt.y" r="2.8" :fill="chartTheme.color" />
                 </template>
@@ -1910,7 +1914,7 @@
                     :cx="pt.x"
                     :cy="pt.targetY"
                     r="3.8"
-                    :fill="chartData.isMulti ? pt.color : '#64b5f6'"
+                    :fill="chartData.isMulti ? pt.color : '#635032'"
                     stroke="#fff"
                     stroke-width="1.4"
                   />
@@ -2688,9 +2692,9 @@
             awake: false
           });
           const METRIC_COLORS = {
-            total: '#81c784',
-            rate: '#ce93d8',
-            awake: '#4dd0e1'
+            total: '#69A1B6',
+            rate: '#81c784',
+            awake: '#B45B0F'
           };
           const activeStatsRange = ref(7);
           const activeStatsDayType = ref('all');
@@ -6757,25 +6761,12 @@
 
           const chartTheme = computed(() => {
             if (activeStatsMetric.value === 'awake') {
-              const validDays = chartRangeDays.value.filter(d => d.hasData);
-              if (!validDays.length) return { color: '#aaaaaa', grad: 'url(#gradFlat)' };
-              const avgM = validDays.reduce((s, d) => s + d.val, 0) / validDays.length;
-              return avgM > 965
-                ? { color: '#ef5350', grad: 'url(#gradRed)' }
-                : { color: '#81c784', grad: 'url(#gradGreen)' };
+              return { color: '#B45B0F', grad: 'url(#gradAwake)' };
             }
-            const weekObj = activeStatsMetric.value === 'rate'
-              ? comparisons.value.week.rate
-              : comparisons.value.week.dose;
-            const diff = weekObj ? weekObj.raw : null;
-
-            if (diff !== null && diff > 0.005) {
-              return { color: '#ef5350', grad: 'url(#gradRed)' };
+            if (activeStatsMetric.value === 'rate') {
+              return { color: '#81c784', grad: 'url(#gradRate)' };
             }
-            if (diff !== null) {
-              return { color: '#81c784', grad: 'url(#gradGreen)' };
-            }
-            return { color: '#aaaaaa', grad: 'url(#gradFlat)' };
+            return { color: '#69A1B6', grad: 'url(#gradTotal)' };
           });
 
           const taperProgress = computed(() => {
