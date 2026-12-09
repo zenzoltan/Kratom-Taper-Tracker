@@ -2029,7 +2029,7 @@
               @pointercancel="onStatsPeriodSwipeEnd"
             >
               <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(-1)"><</button>
-              <div class="stats-period-center">
+              <div class="stats-period-center" :style="statsPeriodOffset !== 0 ? { cursor: 'pointer' } : {}" @click="resetStatsPeriod">
                 <span class="stats-period-label">{{ statsPeriodLabel }}</span>
               </div>
               <button type="button" class="stats-period-btn" @click="shiftStatsPeriod(1)">></button>
@@ -4664,6 +4664,17 @@
             try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
           };
 
+          const resetStatsPeriod = () => {
+            if (statsSwipeDidSwipe) {
+              statsSwipeDidSwipe = false;
+              return;
+            }
+            if (statsPeriodOffset.value !== 0) {
+              statsPeriodOffset.value = 0;
+              selectedChartIdx.value = null;
+            }
+          };
+
           const saveToLocalCache = (sName, dStr, data) => {
             safeStorageSet(`taper_fast_cache_v24_${sName}_${dStr}`, data);
             historyCacheVersion.value++;
@@ -7272,7 +7283,7 @@
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate, formattedDoseDate,
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
-            onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd,
+            onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd, resetStatsPeriod,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
             showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
