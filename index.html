@@ -708,9 +708,7 @@
         cursor: default;
       }
       .dose-rows-list {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
+        display: block;
         margin-top: 2px;
         padding: 2px 0;
         background: transparent;
@@ -725,12 +723,15 @@
         background: transparent;
         border: none;
         padding: 2px 0;
+        margin-bottom: 2px;
         min-height: 30px;
         min-width: 0;
       }
+      .dose-row-pill:last-child {
+        margin-bottom: 0;
+      }
       .dose-rail {
         position: relative;
-        height: 100%;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -785,8 +786,12 @@
       .dose-pill-input {
         width: 100%;
         min-width: 0;
-        height: auto;
-        padding: 4px 6px;
+        height: 26px;
+        line-height: 26px;
+        padding: 0 6px;
+        margin: 0;
+        -webkit-appearance: none;
+        appearance: none;
         background: #121212;
         color: #d8d8d8;
         border: none;
