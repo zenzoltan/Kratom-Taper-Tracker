@@ -1289,7 +1289,7 @@
       .chart-legend-line.dashed {
         height: 0;
         background: transparent !important;
-        border-top: 2px dashed #B45B0F;
+        border-top: 2px dashed #E5BF80;
         border-radius: 0;
       }
       .chart-container {
@@ -1363,11 +1363,11 @@
       }
       .journey-bar-track {
         width: 100%;
-        height: 5px;
+        height: 4px;
         background: #1e1e1e;
         border-radius: 999px;
         overflow: hidden;
-        margin: 6px 0 8px 0;
+        margin: 2px 0 10px 0;
       }
       .journey-bar-fill {
         height: 100%;
@@ -1376,9 +1376,67 @@
         min-width: 0;
         transition: width 0.25s ease;
       }
-      .journey-saved-row {
-        padding-top: 7px;
+      .progress-expand-panel {
+        padding: 2px 0 8px 0;
+      }
+      .progress-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .progress-meta-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .progress-meta-cell:nth-child(2) {
+        align-items: center;
+        text-align: center;
+      }
+      .progress-meta-cell:nth-child(3) {
+        align-items: flex-end;
+        text-align: right;
+      }
+      .progress-meta-lbl {
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #666;
+      }
+      .progress-meta-val {
+        font-size: 11px;
+        font-weight: 600;
+        color: #d4d4d4;
+        white-space: nowrap;
+      }
+      .progress-saved-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding-top: 8px;
         border-top: 1px solid #1e1e1e;
+      }
+      .progress-saved-left {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .progress-saved-lbl {
+        font-size: 11px;
+        color: #888;
+      }
+      .progress-saved-sub {
+        font-size: 9.5px;
+        color: #5a5a5a;
+      }
+      .progress-saved-val {
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
       }
       .stats-compare-box {
         background: #121212;
@@ -1928,7 +1986,7 @@
               <span class="metric-kpi-label">Gram</span>
               <span class="metric-kpi-val">{{ statsMetricAvgs.total }}</span>
             </button>
-            <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.rate }" style="--kpi-color: #B45B0F;" @click="toggleStatsMetric('rate')">
+            <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.rate }" style="--kpi-color: #E5BF80;" @click="toggleStatsMetric('rate')">
               <span class="metric-kpi-label">Rate</span>
               <span class="metric-kpi-val">{{ statsMetricAvgs.rate }}</span>
             </button>
@@ -1998,8 +2056,8 @@
                   <stop offset="100%" stop-color="#69A1B6" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradRate" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#B45B0F" stop-opacity="0.28"/>
-                  <stop offset="100%" stop-color="#B45B0F" stop-opacity="0.0"/>
+                  <stop offset="0%" stop-color="#E5BF80" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#E5BF80" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradAwake" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#B6C7B5" stop-opacity="0.30"/>
@@ -2024,7 +2082,7 @@
 
               <template v-if="!chartData.isMulti">
                 <polygon v-if="chartLines.actual && chartData.areaPoints" :points="chartData.areaPoints" :fill="chartTheme.grad" />
-                <polyline v-if="chartLines.target && chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#B45B0F" stroke-opacity="0.9" stroke-width="1.6" stroke-dasharray="4,3" />
+                <polyline v-if="chartLines.target && chartData.targetPoints" :points="chartData.targetPoints" fill="none" stroke="#E5BF80" stroke-opacity="0.9" stroke-width="1.6" stroke-dasharray="4,3" />
                 <polyline v-if="chartLines.actual && chartData.polyPoints" :points="chartData.polyPoints" fill="none" :stroke="chartTheme.color" :stroke-opacity="(chartLines.ma7 && chartData.ma7Points) ? 0.55 : 1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
                 <polyline v-if="chartLines.ma7 && chartData.ma7Points" :points="chartData.ma7Points" fill="none" stroke="#CBE1EC" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
                 <template v-if="chartLines.actual">
@@ -2068,7 +2126,7 @@
                     :cx="pt.x"
                     :cy="pt.targetY"
                     r="3.8"
-                    :fill="chartData.isMulti ? pt.color : '#B45B0F'"
+                    :fill="chartData.isMulti ? pt.color : '#E5BF80'"
                     stroke="#fff"
                     stroke-width="1.4"
                   />
@@ -2216,23 +2274,37 @@
                 <span :style="{ color: comparisons.month.diffCost.color }">{{ comparisons.month.diffCost.text }}</span>
               </div>
             </div>
-          </div>
 
-          <div v-if="activeStatsMetric !== 'awake'" class="stats-journey-box" style="margin-top: 10px; margin-bottom: 0;">
-            <div class="journey-top-row">
-              <span class="journey-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }} ({{ taperProgress.startRate }} → {{ taperProgress.curRate }})</span>
-              <span class="journey-val">
-                <strong :style="{ color: taperProgress.isEst ? '#64b5f6' : '#81c784' }">{{ taperProgress.pctText }}</strong>
-                <span class="journey-sep">·</span>
-                <span>{{ taperProgress.zeroDateText }}</span>
-              </span>
-            </div>
-            <div class="journey-bar-track">
-              <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? '#64b5f6' : '#81c784' }"></div>
-            </div>
-            <div class="journey-saved-row">
-              <span class="journey-label">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}<template v-if="taperSavings.baseText"> ({{ taperSavings.baseText }})</template></span>
-              <strong :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
+            <div v-if="activeStatsMetric !== 'awake'" class="compare-item">
+              <div class="compare-row" @click="toggleCompare('progress')">
+                <span class="compare-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }}</span>
+                <span class="compare-vals">
+                  <span :style="{ color: taperProgress.isEst ? '#64b5f6' : '#81c784' }">{{ taperProgress.pctText }}</span>
+                </span>
+              </div>
+              <div v-if="expandedCompare === 'progress'" class="progress-expand-panel">
+                <div class="journey-bar-track">
+                  <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? '#64b5f6' : '#81c784' }"></div>
+                </div>
+                <div class="progress-meta-grid">
+                  <div class="progress-meta-cell">
+                    <span class="progress-meta-lbl">Start</span>
+                    <span class="progress-meta-val">{{ taperProgress.startRate }} g/h</span>
+                  </div>
+                  <div class="progress-meta-cell">
+                    <span class="progress-meta-lbl">{{ taperProgress.isEst ? 'Target' : 'Current' }}</span>
+                    <span class="progress-meta-val">{{ taperProgress.curRate }}</span>
+                  </div>
+                  <div class="progress-meta-cell">
+                    <span class="progress-meta-lbl">Goal</span>
+                    <span class="progress-meta-val">{{ taperProgress.zeroDateText }}</span>
+                  </div>
+                </div>
+                <div class="progress-saved-footer">
+                  <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}</span>
+                  <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
+                </div>
+              </div>
             </div>
           </div>
           </div>
@@ -2847,7 +2919,7 @@
           });
           const METRIC_COLORS = {
             total: '#69A1B6',
-            rate: '#B45B0F',
+            rate: '#E5BF80',
             awake: '#B6C7B5'
           };
           const activeStatsRange = ref(7);
@@ -6930,7 +7002,7 @@
               return { color: '#B6C7B5', grad: 'url(#gradAwake)' };
             }
             if (activeStatsMetric.value === 'rate') {
-              return { color: '#B45B0F', grad: 'url(#gradRate)' };
+              return { color: '#E5BF80', grad: 'url(#gradRate)' };
             }
             return { color: '#69A1B6', grad: 'url(#gradTotal)' };
           });
@@ -7069,29 +7141,20 @@
               }
             }
 
-            const savedGrams = Math.max(0, rawSaved);
-            const savedMoneyText = formatMoneyValue(savedGrams * pricePerGram.value);
+            const savedGrams = isEst ? Math.max(0, rawSaved) : rawSaved;
+            const roundedG = Math.abs(savedGrams) < 0.05 ? 0 : savedGrams;
+            const gSign = roundedG > 0 ? '+' : '';
+            const savedMoneyVal = roundedG * pricePerGram.value;
+            const mSign = savedMoneyVal > 0 ? '+' : '';
+            const savedMoneyText = `${mSign}${formatMoneyValue(savedMoneyVal)}`;
             const activeColor = isEst ? '#64b5f6' : '#81c784';
-
-            let curDailyG = null;
-            if (isEst) {
-              const refDt = filterDt !== 'all' ? filterDt : normalizeDayType(profile, refDateStr, '');
-              const refRate = getDailyTargetRate(refDateStr, profile, refDt);
-              const refBuf = getBufferHoursForDay(profile, refDt);
-              curDailyG = Math.max(0, refRate * (16 + refBuf));
-            } else if (completedUpToRef.length > 0) {
-              const recent = completedUpToRef.slice(-Math.min(7, completedUpToRef.length));
-              curDailyG = recent.reduce((s, d) => s + d.total, 0) / recent.length;
-            }
-            const baseText = curDailyG !== null
-              ? `${curDailyG.toFixed(1)} vs ${baseAvg.toFixed(1)} g/d`
-              : `vs ${baseAvg.toFixed(1)} g/d`;
+            const color = roundedG > 0 ? activeColor : (roundedG < 0 ? '#ef5350' : '#888');
 
             return {
               isEst,
-              text: `${savedGrams.toFixed(1)} g · ${savedMoneyText}`,
-              baseText,
-              color: savedGrams > 0.05 ? activeColor : '#888'
+              text: `${gSign}${roundedG.toFixed(1)} g · ${savedMoneyText}`,
+              baseText: '',
+              color
             };
           });
 
