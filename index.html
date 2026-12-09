@@ -1093,6 +1093,64 @@
       .range-tab.active .metric-dot {
         opacity: 1;
       }
+      .metric-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .metric-kpi-card {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        padding: 7px 8px 7px 11px;
+        background: #131313;
+        border: 1px solid #1e1e1e;
+        border-radius: 10px;
+        cursor: pointer;
+        text-align: left;
+        opacity: 0.45;
+        transition: opacity 0.15s, background 0.15s, border-color 0.15s;
+      }
+      .metric-kpi-card::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: var(--kpi-color, #888);
+        opacity: 0.4;
+        transition: opacity 0.15s;
+      }
+      .metric-kpi-card.active {
+        opacity: 1;
+        background: #1c1c1c;
+        border-color: #2b2b2b;
+      }
+      .metric-kpi-card.active::before {
+        opacity: 1;
+      }
+      .metric-kpi-label {
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #777;
+        transition: color 0.15s;
+      }
+      .metric-kpi-card.active .metric-kpi-label {
+        color: var(--kpi-color, #ccc);
+      }
+      .metric-kpi-val {
+        font-size: clamp(11.5px, 3.1vw, 13px);
+        font-weight: 600;
+        color: #ececec;
+        white-space: nowrap;
+      }
       .stats-chart-panel {
         background: #121212;
         border-radius: 10px;
@@ -1194,39 +1252,45 @@
       }
       .chart-legend-row {
         display: flex;
-        background: #101010;
-        border-radius: 8px;
-        padding: 3px;
-        gap: 3px;
-        margin: 0 0 10px 0;
-      }
-      .chart-legend-btn {
-        flex: 1;
-        display: flex;
         align-items: center;
         justify-content: center;
-        gap: 5px;
-        padding: 6px 4px;
+        background: transparent;
+        padding: 0 0 6px 0;
+        gap: 18px;
+        margin: 0;
+      }
+      .chart-legend-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 3px 4px;
         background: transparent;
         color: #777;
         border: none;
         border-radius: 6px;
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 600;
         cursor: pointer;
-        opacity: 0.6;
-        transition: opacity 0.15s, color 0.15s, background 0.15s;
+        opacity: 0.34;
+        transition: opacity 0.15s, color 0.15s;
       }
       .chart-legend-btn.active {
         opacity: 1;
-        color: #fff;
-        background: #282828;
+        color: #d8d8d8;
+        background: transparent;
       }
-      .chart-legend-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
+      .chart-legend-line {
+        width: 14px;
+        height: 2px;
+        border-radius: 2px;
         flex-shrink: 0;
+      }
+      .chart-legend-line.dashed {
+        height: 0;
+        background: transparent !important;
+        border-top: 2px dashed #635032;
+        border-radius: 0;
       }
       .chart-container {
         position: relative;
@@ -1859,15 +1923,18 @@
             <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
-          <div class="range-tabs" style="margin-bottom: 6px;">
-            <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.total }" @click="toggleStatsMetric('total')">
-              <span class="metric-dot" style="background: #69A1B6;"></span>Gram
+          <div class="metric-kpi-grid">
+            <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.total }" style="--kpi-color: #69A1B6;" @click="toggleStatsMetric('total')">
+              <span class="metric-kpi-label">Gram</span>
+              <span class="metric-kpi-val">{{ statsMetricAvgs.total }}</span>
             </button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.rate }" @click="toggleStatsMetric('rate')">
-              <span class="metric-dot" style="background: #E1BE7E;"></span>Rate
+            <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.rate }" style="--kpi-color: #E1BE7E;" @click="toggleStatsMetric('rate')">
+              <span class="metric-kpi-label">Rate</span>
+              <span class="metric-kpi-val">{{ statsMetricAvgs.rate }}</span>
             </button>
-            <button type="button" class="range-tab" :class="{ active: activeStatsMetrics.awake }" @click="toggleStatsMetric('awake')">
-              <span class="metric-dot" style="background: #B45B0F;"></span>Awake
+            <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.awake }" style="--kpi-color: #B45B0F;" @click="toggleStatsMetric('awake')">
+              <span class="metric-kpi-label">Awake</span>
+              <span class="metric-kpi-val">{{ statsMetricAvgs.awake }}</span>
             </button>
           </div>
 
@@ -1895,13 +1962,13 @@
 
             <div class="chart-legend-row">
               <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
-                <span class="chart-legend-dot" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
+                <span class="chart-legend-line" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
               </button>
               <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
-                <span class="chart-legend-dot" style="background: #635032;"></span>Target
+                <span class="chart-legend-line dashed"></span>Target
               </button>
               <button type="button" class="chart-legend-btn" :class="{ active: chartLines.ma7 }" @click="toggleChartLine('ma7')">
-                <span class="chart-legend-dot" style="background: #81c784;"></span>Average
+                <span class="chart-legend-line" style="background: #81c784;"></span>Average
               </button>
             </div>
 
@@ -6083,6 +6150,25 @@
           );
 
           const chartRangeDays = computed(() => buildPeriodDays(statsPeriodOffset.value));
+          const statsMetricAvgs = computed(() => {
+            const avgFor = (metric) => {
+              const days = buildDaysWindow(activeStatsRange.value, statsPeriodOffset.value, metric, activeStatsDayType.value);
+              let vals = days.filter(d => d.hasData).map(d => d.val);
+              if (!vals.length) {
+                vals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v >= 0);
+              }
+              if (!vals.length) return '-';
+              const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+              if (metric === 'awake') return formatMinHHMM(avg);
+              if (metric === 'rate') return `${avg.toFixed(2)} g/h`;
+              return `${avg.toFixed(1)} g`;
+            };
+            return {
+              total: avgFor('total'),
+              rate: avgFor('rate'),
+              awake: avgFor('awake')
+            };
+          });
           const mainRangeDays = computed(() => buildDaysWindow(tileRange.value, 0, 'total', 'all'));
           const mainRangeRateDays = computed(() => buildDaysWindow(tileRange.value, 0, 'rate', 'all'));
 
@@ -7108,7 +7194,7 @@
             showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
-            chartStats, chartData, chartTheme, comparisons, taperProgress, taperSavings,
+            chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
