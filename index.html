@@ -1750,9 +1750,9 @@
             <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
           </div>
           <div class="stat-tile clickable" @click="showTileRangeModal = true">
-            <span class="stat-tile-label">Progress</span>
-            <span class="stat-tile-value" style="color: #81c784;">{{ taperProgress.pctText }}</span>
-            <span class="stat-tile-sub">Target: <span :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span></span>
+            <span class="stat-tile-label">On target</span>
+            <span class="stat-tile-value" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span>
+            <span class="stat-tile-sub">Over: {{ overLimitAnalysis.text }}</span>
           </div>
         </div>
 
@@ -1990,56 +1990,17 @@
         </div>
       </div>
 
-      <!-- Progress & On Target Modal -->
+      <!-- Tile Range Modal -->
       <div v-if="showTileRangeModal" class="modal-overlay" @click.self="showTileRangeModal = false">
-        <div class="modal-box" style="max-width: 340px;">
+        <div class="modal-box" style="max-width: 280px;">
           <div class="modal-header">
-            <span class="modal-title">Progress</span>
+            <span class="modal-title">Range</span>
             <button type="button" class="modal-close" @click="showTileRangeModal = false">×</button>
           </div>
-          <div style="background: #121212; border-radius: 10px; padding: 12px; margin-bottom: 10px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <span style="font-size: 11px; color: #888;">Progress</span>
-              <strong style="font-size: 13px; color: #81c784;">{{ taperProgress.pctText }}</strong>
-            </div>
-            <div class="journey-bar-track">
-              <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: '#81c784' }"></div>
-            </div>
-            <div class="progress-meta-grid">
-              <div class="progress-meta-cell">
-                <span class="progress-meta-lbl">Start</span>
-                <span class="progress-meta-val">{{ taperProgress.startRate }} g/h</span>
-              </div>
-              <div class="progress-meta-cell">
-                <span class="progress-meta-lbl">Current</span>
-                <span class="progress-meta-val">{{ taperProgress.curRate }}</span>
-              </div>
-              <div class="progress-meta-cell">
-                <span class="progress-meta-lbl">Goal</span>
-                <span class="progress-meta-val">{{ taperProgress.zeroDateText }}</span>
-              </div>
-            </div>
-            <div class="progress-saved-footer">
-              <span class="progress-saved-lbl">Saved</span>
-              <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
-            </div>
-          </div>
-          <div style="background: #121212; border-radius: 10px; padding: 10px 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-              <div style="display: flex; flex-direction: column; gap: 2px;">
-                <span class="progress-meta-lbl">On target</span>
-                <strong style="font-size: 13px;" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</strong>
-              </div>
-              <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                <span class="progress-meta-lbl">Over</span>
-                <strong style="font-size: 13px; color: #d4d4d4;">{{ overLimitAnalysis.text }}</strong>
-              </div>
-            </div>
-            <div class="range-tabs" style="margin-bottom: 0; background: #181818;">
-              <button type="button" class="range-tab" :class="{ active: tileRange === 7 }" @click="setTileRange(7)">7d</button>
-              <button type="button" class="range-tab" :class="{ active: tileRange === 30 }" @click="setTileRange(30)">30d</button>
-              <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90)">90d</button>
-            </div>
+          <div class="range-tabs" style="margin-bottom: 0;">
+            <button type="button" class="range-tab" :class="{ active: tileRange === 7 }" @click="setTileRange(7)">7d</button>
+            <button type="button" class="range-tab" :class="{ active: tileRange === 30 }" @click="setTileRange(30)">30d</button>
+            <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90)">90d</button>
           </div>
         </div>
       </div>
@@ -2334,6 +2295,38 @@
                 <span>{{ comparisons.month.todayCost }}</span>
                 <span>{{ comparisons.month.avgCost }}</span>
                 <span :style="{ color: comparisons.month.diffCost.color }">{{ comparisons.month.diffCost.text }}</span>
+              </div>
+            </div>
+
+            <div v-if="activeStatsMetric !== 'awake'" class="compare-item">
+              <div class="compare-row" @click="toggleCompare('progress')">
+                <span class="compare-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }}</span>
+                <span class="compare-vals">
+                  <span :style="{ color: taperProgress.isEst ? '#64b5f6' : '#81c784' }">{{ taperProgress.pctText }}</span>
+                </span>
+              </div>
+              <div v-if="expandedCompare === 'progress'" class="progress-expand-panel">
+                <div class="journey-bar-track">
+                  <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? '#64b5f6' : '#81c784' }"></div>
+                </div>
+                <div class="progress-meta-grid">
+                  <div class="progress-meta-cell">
+                    <span class="progress-meta-lbl">Start</span>
+                    <span class="progress-meta-val">{{ taperProgress.startRate }} g/h</span>
+                  </div>
+                  <div class="progress-meta-cell">
+                    <span class="progress-meta-lbl">{{ taperProgress.isEst ? 'Target' : 'Current' }}</span>
+                    <span class="progress-meta-val">{{ taperProgress.curRate }}</span>
+                  </div>
+                  <div class="progress-meta-cell">
+                    <span class="progress-meta-lbl">Goal</span>
+                    <span class="progress-meta-val">{{ taperProgress.zeroDateText }}</span>
+                  </div>
+                </div>
+                <div class="progress-saved-footer">
+                  <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}</span>
+                  <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
+                </div>
               </div>
             </div>
           </div>
@@ -4741,6 +4734,7 @@
 
           const setTileRange = (days) => {
             tileRange.value = days;
+            showTileRangeModal.value = false;
             if (days > 30) {
               preloadDaysCache(days);
             }
@@ -7047,13 +7041,14 @@
           const taperProgress = computed(() => {
             settingsVersion.value;
             const todayStr = getTodayDateStr();
-            const refDateStr = todayStr;
-            const isEst = false;
+            const rangeDays = chartRangeDays.value;
+            const refDateStr = rangeDays.length > 0 ? rangeDays[rangeDays.length - 1].date : todayStr;
+            const isEst = refDateStr > todayStr;
 
             const profile = sheetName.value;
             const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
-            let targetDt = activeDayType.value;
-            if (!(cloudSettings.value && cloudSettings.value[`${profile}_${targetDt}`])) {
+            let targetDt = activeStatsDayType.value !== 'all' ? activeStatsDayType.value : activeDayType.value;
+            if (activeStatsDayType.value === 'all' && !(cloudSettings.value && cloudSettings.value[`${profile}_${targetDt}`])) {
               targetDt = defaultPrimary;
             }
 
@@ -7114,10 +7109,11 @@
             pricePerGram.value;
             settingsVersion.value;
             const todayStr = getTodayDateStr();
-            const refDateStr = todayStr;
-            const isEst = false;
+            const rangeDays = chartRangeDays.value;
+            const refDateStr = rangeDays.length > 0 ? rangeDays[rangeDays.length - 1].date : todayStr;
+            const isEst = refDateStr > todayStr;
             const profile = sheetName.value;
-            const filterDt = 'all';
+            const filterDt = activeStatsDayType.value;
 
             const allCompletedDays = normalizedHistoryPoints.value
               .filter(d => {
