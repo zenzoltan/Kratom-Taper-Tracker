@@ -1399,7 +1399,7 @@
         background: #1e1e1e;
         border-radius: 999px;
         overflow: hidden;
-        margin: 2px 0 10px 0;
+        margin: 4px 0 10px 0;
       }
       .journey-bar-fill {
         height: 100%;
@@ -2298,7 +2298,7 @@
               </div>
             </div>
 
-            <div v-if="activeStatsMetric !== 'awake'" class="compare-item">
+            <div v-if="activeStatsMetric !== 'awake'" class="compare-item" style="margin-top: 14px;">
               <div class="compare-row" @click="toggleCompare('progress')">
                 <span class="compare-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }}</span>
                 <span class="compare-vals">
