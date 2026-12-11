@@ -2124,17 +2124,39 @@
         </div>
       </div>
 
-      <!-- Tile Range Modal -->
+      <!-- On Target Detail Modal -->
       <div v-if="showTileRangeModal" class="modal-overlay" @click.self="showTileRangeModal = false">
-        <div class="modal-box" style="max-width: 280px;">
+        <div class="modal-box" style="max-width: 330px;">
           <div class="modal-header">
-            <span class="modal-title">Range</span>
+            <span class="modal-title">On target · {{ onTargetSummary.text }}</span>
             <button type="button" class="modal-close" @click="showTileRangeModal = false">×</button>
           </div>
-          <div class="range-tabs" style="margin-bottom: 0;">
-            <button type="button" class="range-tab" :class="{ active: tileRange === 7 }" @click="setTileRange(7)">7d</button>
-            <button type="button" class="range-tab" :class="{ active: tileRange === 30 }" @click="setTileRange(30)">30d</button>
-            <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90)">90d</button>
+          <div class="range-tabs">
+            <button type="button" class="range-tab" :class="{ active: tileRange === 7 }" @click="setTileRange(7, false)">7d</button>
+            <button type="button" class="range-tab" :class="{ active: tileRange === 30 }" @click="setTileRange(30, false)">30d</button>
+            <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90, false)">90d</button>
+          </div>
+          <div class="tile-info-list" style="margin-bottom: 0;">
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">On target days</span>
+              <span class="tile-info-val" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span>
+            </div>
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">Over-limit doses</span>
+              <span class="tile-info-val" :style="{ color: Number(overLimitAnalysis.text) > 0 ? '#ef5350' : '#81c784' }">{{ overLimitAnalysis.text }}</span>
+            </div>
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">Avg rate ({{ tileRange }}d)</span>
+              <span class="tile-info-val">{{ onTargetDetails.avgRateText }}</span>
+            </div>
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">Avg target ({{ tileRange }}d)</span>
+              <span class="tile-info-val">{{ onTargetDetails.avgTargetText }}</span>
+            </div>
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">Current streak</span>
+              <span class="tile-info-val">{{ onTargetDetails.streakText }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -2148,7 +2170,7 @@
           </div>
 
           <template v-if="activeTileInfoModal === 'elapsed'">
-            <div class="tile-info-list">
+            <div class="tile-info-list" :style="(!isPastDate && elapsedTileDetails.maxAtTime) ? {} : { marginBottom: '0' }">
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Doses used</span>
                 <span class="tile-info-val">{{ elapsedTileDetails.usedCount }} / 8 ({{ elapsedTileDetails.leftCount }} left)</span>
@@ -2170,12 +2192,7 @@
                 <span class="tile-info-val">{{ elapsedTileDetails.bedWindowText }}</span>
               </div>
             </div>
-            <div v-if="elapsedTileDetails.intervals.length > 0" class="tile-info-intervals">
-              <div class="tile-info-subhdr">Intervals</div>
-              <div class="tile-info-chips">
-                <span v-for="(iv, iIdx) in elapsedTileDetails.intervals" :key="iIdx" class="tile-info-chip">{{ iv }}</span>
-              </div>
-            </div>
+
             <div v-if="!isPastDate && elapsedTileDetails.maxAtTime" class="tile-info-actions">
               <button type="button" class="tile-info-action-btn" @click="jumpToMaxDoseTime">Jump to {{ elapsedTileDetails.maxAtTime }}</button>
             </div>
@@ -5124,9 +5141,9 @@
             runNext();
           };
 
-          const setTileRange = (days) => {
+          const setTileRange = (days, closeModal = true) => {
             tileRange.value = days;
-            showTileRangeModal.value = false;
+            if (closeModal) showTileRangeModal.value = false;
             if (days > 30) {
               preloadDaysCache(days);
             }
@@ -6818,6 +6835,28 @@
             return { text: `${onCount}/${validDays.length}d - ${pct}%`, color };
           });
 
+          const onTargetDetails = computed(() => {
+            const validDays = mainRangeRateDays.value.filter(d => d.hasData && d.targetVal > 0);
+            if (!validDays.length) {
+              return { avgRateText: '-', avgTargetText: '-', streakText: '-' };
+            }
+            const avgRate = validDays.reduce((s, d) => s + d.val, 0) / validDays.length;
+            const avgTarget = validDays.reduce((s, d) => s + d.targetVal, 0) / validDays.length;
+            const tol = 0.015;
+
+            let streak = 0;
+            for (let i = validDays.length - 1; i >= 0; i--) {
+              if (validDays[i].val <= validDays[i].targetVal + tol) streak++;
+              else break;
+            }
+
+            return {
+              avgRateText: `${avgRate.toFixed(2)} g/h`,
+              avgTargetText: `${avgTarget.toFixed(2)} g/h`,
+              streakText: `${streak}d`
+            };
+          });
+
           const overLimitAnalysis = computed(() => {
             historyCacheVersion.value;
             settingsVersion.value;
@@ -7677,7 +7716,7 @@
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
             onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd, resetStatsPeriod,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
