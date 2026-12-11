@@ -2080,20 +2080,20 @@
           <div class="taper-status-box">
             <div class="taper-status-item">
               <div class="taper-status-top">
-                <span class="taper-status-lbl">Rate taper</span>
-                <span class="taper-status-vals">{{ settingsTaperStatus.startRate }} → {{ settingsTaperStatus.curRate }} · <strong :style="{ color: '#81c784' }">{{ settingsTaperStatus.ratePct }}%</strong></span>
+                <span class="taper-status-lbl">Max step · Day {{ settingsTaperStatus.capDayInStep }}/{{ settingsTaperStatus.stepDays }}</span>
+                <span class="taper-status-vals">{{ settingsTaperStatus.curCap }} → <strong :style="{ color: '#5EA8F0' }">{{ settingsTaperStatus.nextCap }}</strong> · {{ settingsTaperStatus.nextCapDate }}</span>
               </div>
               <div class="taper-status-track">
-                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.ratePct + '%', background: '#81c784' }"></div>
+                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.capStepPct + '%', background: '#5EA8F0' }"></div>
               </div>
             </div>
             <div class="taper-status-item">
               <div class="taper-status-top">
-                <span class="taper-status-lbl">Max taper</span>
-                <span class="taper-status-vals">{{ settingsTaperStatus.startCap }} → {{ settingsTaperStatus.curCap }} · <strong :style="{ color: '#5EA8F0' }">{{ settingsTaperStatus.capPct }}%</strong></span>
+                <span class="taper-status-lbl">Rate step · Day {{ settingsTaperStatus.rateDayInStep }}/{{ settingsTaperStatus.stepDays }}</span>
+                <span class="taper-status-vals">{{ settingsTaperStatus.curRate }} → <strong :style="{ color: '#81c784' }">{{ settingsTaperStatus.nextRate }}</strong> · {{ settingsTaperStatus.nextRateDate }}</span>
               </div>
               <div class="taper-status-track">
-                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.capPct + '%', background: '#5EA8F0' }"></div>
+                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.rateStepPct + '%', background: '#81c784' }"></div>
               </div>
             </div>
           </div>
@@ -2182,7 +2182,7 @@
           </template>
 
           <template v-else>
-            <div class="tile-info-list">
+            <div class="tile-info-list" style="margin-bottom: 0;">
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Min dose</span>
                 <span class="tile-info-val">{{ averageTileDetails.minDose }}</span>
@@ -2198,12 +2198,6 @@
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Shortest / Longest gap</span>
                 <span class="tile-info-val">{{ averageTileDetails.minGap }} / {{ averageTileDetails.maxGap }}</span>
-              </div>
-            </div>
-            <div v-if="averageTileDetails.doses.length > 0" class="tile-info-intervals" style="margin-bottom: 0;">
-              <div class="tile-info-subhdr">Doses today</div>
-              <div class="tile-info-chips">
-                <span v-for="(ds, dIdx) in averageTileDetails.doses" :key="dIdx" class="tile-info-chip">{{ ds }}</span>
               </div>
             </div>
           </template>
@@ -4229,39 +4223,60 @@
             const lookupDate = doseDate.value || getTodayDateStr();
             const profile = sheetName.value;
             const dayType = activeDayType.value;
-            const rawMode = (cloudSettings.value && cloudSettings.value[`${profile}_${dayType}`]) || null;
-            const hist = getNormalizedModeHistory(profile, rawMode);
+            const mode = getModeSettings(profile, dayType, lookupDate) || {};
+            const effDateStr = getEffectiveDateForMode(lookupDate, mode);
+            const stepDays = Math.max(1, Number(settingsForm.days) || getStepDays(profile, dayType, lookupDate));
+            const stepDrop = Math.max(0.01, getParsedAmount(settingsForm.stepDrop) || getStepDrop(profile, dayType, lookupDate));
+            const isHold = !!(settingsForm.hold || mode.hold);
 
-            let earliestRate = 1.19;
-            let earliestCap = 3.67;
-            if (hist.length > 0) {
-              const rates = hist
-                .map(h => h && h.rateAnchor && !isNaN(parseFloat(h.rateAnchor.rate)) ? parseFloat(h.rateAnchor.rate) : null)
-                .filter(v => v !== null && v > 0);
-              if (rates.length > 0) earliestRate = Math.max(...rates);
+            const parseDateObj = (dStr) => {
+              const p = String(dStr || '').split('-');
+              if (p.length !== 3) return null;
+              return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+            };
+            const formatDateShort = (dObj, remDays) => {
+              if (isHold) return 'Hold';
+              if (!dObj) return '-';
+              const target = new Date(dObj.getTime());
+              target.setDate(target.getDate() + remDays);
+              const mm = String(target.getMonth() + 1).padStart(2, '0');
+              const dd = String(target.getDate()).padStart(2, '0');
+              return `${mm}-${dd} (${remDays}d)`;
+            };
 
-              const caps = hist
-                .map(h => h && h.capAnchor && !isNaN(parseFloat(h.capAnchor.cap)) ? parseFloat(h.capAnchor.cap) : null)
-                .filter(v => v !== null && v > 0);
-              if (caps.length > 0) earliestCap = Math.max(...caps);
-            }
+            const curDateObj = parseDateObj(effDateStr) || new Date();
+
+            const calcCycle = (anchorObj, fallbackDateStr) => {
+              const baseObj = parseDateObj((anchorObj && anchorObj.dateStr) ? anchorObj.dateStr : fallbackDateStr);
+              if (!baseObj) return { dayInStep: 1, remDays: stepDays, pct: Math.round((1 / stepDays) * 100) };
+              const diffDays = Math.max(0, Math.floor((curDateObj.getTime() - baseObj.getTime()) / 86400000));
+              const dayInStep = (diffDays % stepDays) + 1;
+              const remDays = stepDays - (diffDays % stepDays);
+              const pct = Math.min(100, Math.max(0, Math.round((dayInStep / stepDays) * 100)));
+              return { dayInStep, remDays, pct };
+            };
+
+            const capCycle = calcCycle(mode.capAnchor, '2026-11-10');
+            const rateCycle = calcCycle(mode.rateAnchor, '2026-11-18');
+
+            const curCapNum = Math.max(0, getParsedAmount(settingsForm.max) || getDoseCap(lookupDate, profile, dayType));
+            const nextCapNum = Math.max(0, parseFloat((curCapNum - stepDrop).toFixed(2)));
 
             const curRateNum = Math.max(0, getParsedAmount(settingsForm.rate) || getRecommendationRate(lookupDate, profile, dayType));
-            const curCapNum = Math.max(0, getParsedAmount(settingsForm.max) || getDoseCap(lookupDate, profile, dayType));
-
-            const startRate = Math.max(earliestRate, curRateNum);
-            const startCap = Math.max(earliestCap, curCapNum);
-
-            const ratePct = startRate > 0 ? Math.min(100, Math.max(0, ((startRate - curRateNum) / startRate) * 100)) : 0;
-            const capPct = startCap > 0 ? Math.min(100, Math.max(0, ((startCap - curCapNum) / startCap) * 100)) : 0;
+            const nextRateNum = Math.max(0, parseFloat((curRateNum - stepDrop).toFixed(2)));
 
             return {
-              startRate: `${startRate.toFixed(2)}`,
-              curRate: `${curRateNum.toFixed(2)} g/h`,
-              ratePct: Math.round(ratePct),
-              startCap: `${startCap.toFixed(2)}`,
+              stepDays,
+              capDayInStep: capCycle.dayInStep,
               curCap: `${curCapNum.toFixed(2)} g`,
-              capPct: Math.round(capPct)
+              nextCap: `${nextCapNum.toFixed(2)} g`,
+              nextCapDate: formatDateShort(curDateObj, capCycle.remDays),
+              capStepPct: capCycle.pct,
+              rateDayInStep: rateCycle.dayInStep,
+              curRate: `${curRateNum.toFixed(2)} g/h`,
+              nextRate: `${nextRateNum.toFixed(2)} g/h`,
+              nextRateDate: formatDateShort(curDateObj, rateCycle.remDays),
+              rateStepPct: rateCycle.pct
             };
           });
 
