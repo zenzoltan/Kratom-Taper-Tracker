@@ -1110,6 +1110,115 @@
       .modal-secondary-btn:active {
         background: #1f1f1f;
       }
+      .tile-info-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .tile-info-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #121212;
+        border-radius: 9px;
+        padding: 8px 11px;
+        font-size: 12px;
+      }
+      .tile-info-lbl {
+        color: #888;
+      }
+      .tile-info-val {
+        color: #ececec;
+        font-weight: 600;
+      }
+      .tile-info-intervals {
+        background: #121212;
+        border-radius: 9px;
+        padding: 8px 11px;
+        margin-bottom: 10px;
+      }
+      .tile-info-subhdr {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        font-weight: 700;
+        color: #666;
+        margin-bottom: 6px;
+      }
+      .tile-info-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .tile-info-chip {
+        background: #1c1c1c;
+        color: #ccc;
+        border-radius: 6px;
+        padding: 3px 7px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .tile-info-actions {
+        display: flex;
+        gap: 8px;
+      }
+      .tile-info-action-btn {
+        flex: 1;
+        padding: 9px 10px;
+        background: #1e251e;
+        color: #81c784;
+        border: 1px solid #2b382b;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tile-info-action-btn:active {
+        background: #273327;
+      }
+      .taper-status-box {
+        background: #121212;
+        border-radius: 10px;
+        padding: 10px 11px;
+        margin-bottom: 12px;
+      }
+      .taper-status-item + .taper-status-item {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid #1e1e1e;
+      }
+      .taper-status-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 11px;
+        margin-bottom: 5px;
+      }
+      .taper-status-lbl {
+        color: #888;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 9px;
+        letter-spacing: 0.4px;
+      }
+      .taper-status-vals {
+        color: #dcdcdc;
+        font-weight: 600;
+        font-size: 11px;
+      }
+      .taper-status-track {
+        width: 100%;
+        height: 4px;
+        background: #1e1e1e;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .taper-status-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.2s ease;
+      }
       .range-tabs {
         display: flex;
         background: #121212;
@@ -1717,7 +1826,7 @@
             <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
             <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
-          <div class="stat-tile">
+          <div class="stat-tile clickable" @click="openTileInfo('elapsed')">
             <span class="stat-tile-label">Elapsed</span>
             <span class="stat-tile-value">{{ liveElapsed }}</span>
             <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
@@ -1748,7 +1857,7 @@
             <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.dailyTotal : '0.00') }}</span>
             <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
           </div>
-          <div class="stat-tile">
+          <div class="stat-tile clickable" @click="openTileInfo('average')">
             <span class="stat-tile-label">Average</span>
             <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.avgDose : '0.00 g') }}</span>
             <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
@@ -1968,6 +2077,27 @@
             </div>
           </div>
 
+          <div class="taper-status-box">
+            <div class="taper-status-item">
+              <div class="taper-status-top">
+                <span class="taper-status-lbl">Rate taper</span>
+                <span class="taper-status-vals">{{ settingsTaperStatus.startRate }} → {{ settingsTaperStatus.curRate }} · <strong :style="{ color: '#81c784' }">{{ settingsTaperStatus.ratePct }}%</strong></span>
+              </div>
+              <div class="taper-status-track">
+                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.ratePct + '%', background: '#81c784' }"></div>
+              </div>
+            </div>
+            <div class="taper-status-item">
+              <div class="taper-status-top">
+                <span class="taper-status-lbl">Max taper</span>
+                <span class="taper-status-vals">{{ settingsTaperStatus.startCap }} → {{ settingsTaperStatus.curCap }} · <strong :style="{ color: '#5EA8F0' }">{{ settingsTaperStatus.capPct }}%</strong></span>
+              </div>
+              <div class="taper-status-track">
+                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.capPct + '%', background: '#5EA8F0' }"></div>
+              </div>
+            </div>
+          </div>
+
           <div class="settings-toggle-row">
             <label style="margin: 0;">Taper hold</label>
             <button
@@ -2006,6 +2136,77 @@
             <button type="button" class="range-tab" :class="{ active: tileRange === 30 }" @click="setTileRange(30)">30d</button>
             <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90)">90d</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Tile Info Modal (Elapsed / Average) -->
+      <div v-if="activeTileInfoModal" class="modal-overlay" @click.self="activeTileInfoModal = null">
+        <div class="modal-box" style="max-width: 330px;">
+          <div class="modal-header">
+            <span class="modal-title">{{ activeTileInfoModal === 'elapsed' ? 'Elapsed · Timing' : 'Average · Breakdown' }}</span>
+            <button type="button" class="modal-close" @click="activeTileInfoModal = null">×</button>
+          </div>
+
+          <template v-if="activeTileInfoModal === 'elapsed'">
+            <div class="tile-info-list">
+              <div class="tile-info-row">
+                <span class="tile-info-lbl">Doses used</span>
+                <span class="tile-info-val">{{ elapsedTileDetails.usedCount }} / 8 ({{ elapsedTileDetails.leftCount }} left)</span>
+              </div>
+              <div class="tile-info-row">
+                <span class="tile-info-lbl">Current headroom</span>
+                <span class="tile-info-val" :style="{ color: elapsedTileDetails.headroomColor }">{{ elapsedTileDetails.headroomText }}</span>
+              </div>
+              <div v-if="elapsedTileDetails.zeroAtText !== '-'" class="tile-info-row">
+                <span class="tile-info-lbl">Zero debt at</span>
+                <span class="tile-info-val" style="color: #ef5350;">{{ elapsedTileDetails.zeroAtText }}</span>
+              </div>
+              <div v-if="elapsedTileDetails.maxAtText !== '-'" class="tile-info-row">
+                <span class="tile-info-lbl">Max dose ({{ currentCap.toFixed(2) }} g) at</span>
+                <span class="tile-info-val" style="color: #81c784;">{{ elapsedTileDetails.maxAtText }}</span>
+              </div>
+              <div class="tile-info-row">
+                <span class="tile-info-lbl">Bedtime window</span>
+                <span class="tile-info-val">{{ elapsedTileDetails.bedWindowText }}</span>
+              </div>
+            </div>
+            <div v-if="elapsedTileDetails.intervals.length > 0" class="tile-info-intervals">
+              <div class="tile-info-subhdr">Intervals</div>
+              <div class="tile-info-chips">
+                <span v-for="(iv, iIdx) in elapsedTileDetails.intervals" :key="iIdx" class="tile-info-chip">{{ iv }}</span>
+              </div>
+            </div>
+            <div v-if="!isPastDate && elapsedTileDetails.maxAtTime" class="tile-info-actions">
+              <button type="button" class="tile-info-action-btn" @click="jumpToMaxDoseTime">Jump to {{ elapsedTileDetails.maxAtTime }}</button>
+            </div>
+          </template>
+
+          <template v-else>
+            <div class="tile-info-list">
+              <div class="tile-info-row">
+                <span class="tile-info-lbl">Min dose</span>
+                <span class="tile-info-val">{{ averageTileDetails.minDose }}</span>
+              </div>
+              <div class="tile-info-row">
+                <span class="tile-info-lbl">Max dose</span>
+                <span class="tile-info-val" :style="{ color: averageTileDetails.maxOverCap ? '#ef5350' : '#ececec' }">{{ averageTileDetails.maxDose }}</span>
+              </div>
+              <div class="tile-info-row">
+                <span class="tile-info-lbl">Avg vs Cap ({{ currentCap.toFixed(2) }} g)</span>
+                <span class="tile-info-val" :style="{ color: averageTileDetails.avgVsCapColor }">{{ averageTileDetails.avgVsCapText }}</span>
+              </div>
+              <div class="tile-info-row">
+                <span class="tile-info-lbl">Shortest / Longest gap</span>
+                <span class="tile-info-val">{{ averageTileDetails.minGap }} / {{ averageTileDetails.maxGap }}</span>
+              </div>
+            </div>
+            <div v-if="averageTileDetails.doses.length > 0" class="tile-info-intervals" style="margin-bottom: 0;">
+              <div class="tile-info-subhdr">Doses today</div>
+              <div class="tile-info-chips">
+                <span v-for="(ds, dIdx) in averageTileDetails.doses" :key="dIdx" class="tile-info-chip">{{ ds }}</span>
+              </div>
+            </div>
+          </template>
         </div>
       </div>
 
@@ -2973,6 +3174,10 @@
           const showSummaryCost = ref(false);
           const tileRange = ref(7);
           const showTileRangeModal = ref(false);
+          const activeTileInfoModal = ref(null);
+          const openTileInfo = (type) => {
+            activeTileInfoModal.value = type;
+          };
 
           const toggleChartLine = (key) => {
             const keys = ['actual', 'target', 'ma7'];
@@ -3890,6 +4095,174 @@
               return { text: `Max in ${formatMinutesToHM(minsToMax)}`, color: '#81c784' };
             }
             return null;
+          });
+
+          const formatClockFromNow = (addMins) => {
+            const d = new Date(Date.now() + Math.max(0, addMins) * 60000);
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          };
+
+          const elapsedTileDetails = computed(() => {
+            nowTick.value;
+            const validDoses = (stats.value && Array.isArray(stats.value.allDoses))
+              ? stats.value.allDoses
+                  .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time)
+                  .slice()
+                  .sort((a, b) => (parseTimeToMinutes(a.time) || 0) - (parseTimeToMinutes(b.time) || 0))
+              : [];
+            const usedCount = validDoses.length;
+            const leftCount = Math.max(0, 8 - usedCount);
+
+            const intervals = [];
+            for (let i = 1; i < validDoses.length; i++) {
+              const m1 = parseTimeToMinutes(validDoses[i - 1].time);
+              const m2 = parseTimeToMinutes(validDoses[i].time);
+              if (m1 !== null && m2 !== null) {
+                let diff = m2 - m1;
+                if (diff < 0) diff += 1440;
+                intervals.push(`#${i}→#${i + 1}: ${formatMinutesToHM(diff)}`);
+              }
+            }
+
+            let headroomText = '-';
+            let headroomColor = '#ececec';
+            let zeroAtText = '-';
+            let maxAtText = '-';
+            let maxAtTime = '';
+
+            if (stats.value && stats.value.found) {
+              const rawNet = getCurrentRawNetNeeded(stats.value);
+              const recRate = currentRecRate.value;
+              const nextCap = currentCap.value;
+              if (rawNet !== null) {
+                const sign = rawNet > 0.005 ? '+' : '';
+                headroomText = `${sign}${rawNet.toFixed(2)} g`;
+                headroomColor = rawNet < -0.005 ? '#ef5350' : '#81c784';
+                if (!isPastDate.value && doseDate.value === getTodayDateStr() && recRate > 0 && usedCount < 8) {
+                  if (rawNet < -0.005) {
+                    const minsToZero = Math.ceil((Math.abs(rawNet) / recRate) * 60);
+                    zeroAtText = `${formatClockFromNow(minsToZero)} (in ${formatMinutesToHM(minsToZero)})`;
+                  }
+                  if (nextCap > 0 && rawNet < nextCap - 0.005) {
+                    const minsToMax = Math.ceil(((nextCap - rawNet) / recRate) * 60);
+                    const clk = formatClockFromNow(minsToMax);
+                    maxAtTime = clk;
+                    maxAtText = `${clk} (in ${formatMinutesToHM(minsToMax)})`;
+                  }
+                }
+              }
+            }
+
+            let bedWindowText = '-';
+            const wVal = (wakeTime.value || (stats.value && stats.value.wakeTime) || '').trim();
+            const wakeM = parseTimeToMinutes(wVal);
+            if (wakeM !== null) {
+              const bedM = (wakeM + 960) % 1440;
+              const bedStr = `${String(Math.floor(bedM / 60)).padStart(2, '0')}:${String(bedM % 60).padStart(2, '0')}`;
+              if (!isPastDate.value && doseDate.value === getTodayDateStr()) {
+                const now = new Date();
+                let awakeNow = (now.getHours() * 60 + now.getMinutes()) - wakeM;
+                if (awakeNow < 0) awakeNow += 1440;
+                const rem = 960 - awakeNow;
+                bedWindowText = rem >= 0 ? `${bedStr} (${formatMinutesToHM(rem)} left)` : `${bedStr} (+${formatMinutesToHM(-rem)} over)`;
+              } else {
+                bedWindowText = bedStr;
+              }
+            }
+
+            return { usedCount, leftCount, headroomText, headroomColor, zeroAtText, maxAtText, maxAtTime, bedWindowText, intervals };
+          });
+
+          const jumpToMaxDoseTime = () => {
+            const target = elapsedTileDetails.value.maxAtTime;
+            if (!target || isPastDate.value) return;
+            isManualTimeSet.value = true;
+            time.value = target;
+            isUserModified.value = false;
+            if (stats.value) applyDoseRecommendation(stats.value, target, true);
+            activeTileInfoModal.value = null;
+          };
+
+          const averageTileDetails = computed(() => {
+            const validDoses = (stats.value && Array.isArray(stats.value.allDoses))
+              ? stats.value.allDoses
+                  .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time)
+                  .slice()
+                  .sort((a, b) => (parseTimeToMinutes(a.time) || 0) - (parseTimeToMinutes(b.time) || 0))
+              : [];
+            if (!validDoses.length) {
+              return { minDose: '-', maxDose: '-', maxOverCap: false, avgVsCapText: '-', avgVsCapColor: '#888', minGap: '-', maxGap: '-', doses: [] };
+            }
+            const amts = validDoses.map(d => getParsedAmount(d.amount));
+            const minA = Math.min(...amts);
+            const maxA = Math.max(...amts);
+            const avgA = amts.reduce((a, b) => a + b, 0) / amts.length;
+            const cap = currentCap.value;
+            const diffCap = avgA - cap;
+            const sign = diffCap > 0.005 ? '+' : '';
+
+            const gaps = [];
+            for (let i = 1; i < validDoses.length; i++) {
+              const m1 = parseTimeToMinutes(validDoses[i - 1].time);
+              const m2 = parseTimeToMinutes(validDoses[i].time);
+              if (m1 !== null && m2 !== null) {
+                let diff = m2 - m1;
+                if (diff < 0) diff += 1440;
+                gaps.push(diff);
+              }
+            }
+
+            return {
+              minDose: `${minA.toFixed(2)} g`,
+              maxDose: `${maxA.toFixed(2)} g`,
+              maxOverCap: maxA > cap + 0.011,
+              avgVsCapText: `${sign}${diffCap.toFixed(2)} g`,
+              avgVsCapColor: diffCap > 0.005 ? '#ef5350' : '#81c784',
+              minGap: gaps.length ? formatMinutesToHM(Math.min(...gaps)) : '-',
+              maxGap: gaps.length ? formatMinutesToHM(Math.max(...gaps)) : '-',
+              doses: validDoses.map(d => `${d.time} · ${getParsedAmount(d.amount).toFixed(2)} g`)
+            };
+          });
+
+          const settingsTaperStatus = computed(() => {
+            settingsVersion.value;
+            const lookupDate = doseDate.value || getTodayDateStr();
+            const profile = sheetName.value;
+            const dayType = activeDayType.value;
+            const rawMode = (cloudSettings.value && cloudSettings.value[`${profile}_${dayType}`]) || null;
+            const hist = getNormalizedModeHistory(profile, rawMode);
+
+            let earliestRate = 1.19;
+            let earliestCap = 3.67;
+            if (hist.length > 0) {
+              const rates = hist
+                .map(h => h && h.rateAnchor && !isNaN(parseFloat(h.rateAnchor.rate)) ? parseFloat(h.rateAnchor.rate) : null)
+                .filter(v => v !== null && v > 0);
+              if (rates.length > 0) earliestRate = Math.max(...rates);
+
+              const caps = hist
+                .map(h => h && h.capAnchor && !isNaN(parseFloat(h.capAnchor.cap)) ? parseFloat(h.capAnchor.cap) : null)
+                .filter(v => v !== null && v > 0);
+              if (caps.length > 0) earliestCap = Math.max(...caps);
+            }
+
+            const curRateNum = Math.max(0, getParsedAmount(settingsForm.rate) || getRecommendationRate(lookupDate, profile, dayType));
+            const curCapNum = Math.max(0, getParsedAmount(settingsForm.max) || getDoseCap(lookupDate, profile, dayType));
+
+            const startRate = Math.max(earliestRate, curRateNum);
+            const startCap = Math.max(earliestCap, curCapNum);
+
+            const ratePct = startRate > 0 ? Math.min(100, Math.max(0, ((startRate - curRateNum) / startRate) * 100)) : 0;
+            const capPct = startCap > 0 ? Math.min(100, Math.max(0, ((startCap - curCapNum) / startCap) * 100)) : 0;
+
+            return {
+              startRate: `${startRate.toFixed(2)}`,
+              curRate: `${curRateNum.toFixed(2)} g/h`,
+              ratePct: Math.round(ratePct),
+              startCap: `${startCap.toFixed(2)}`,
+              curCap: `${curCapNum.toFixed(2)} g`,
+              capPct: Math.round(capPct)
+            };
           });
 
           const eodProjectionText = computed(() => {
@@ -7289,7 +7662,7 @@
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
             onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd, resetStatsPeriod,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
