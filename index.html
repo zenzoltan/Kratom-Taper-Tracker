@@ -3670,6 +3670,14 @@
           const rateUnitLabel = computed(() => isMg.value ? 'mg/h' : 'g/h');
           const setUnitMode = (u) => {
             const next = u === 'mg' ? 'mg' : 'g';
+            if (unitMode.value !== next && settingsForm.stash) {
+              const curVal = parseFloat(String(settingsForm.stash).replace(',', '.'));
+              if (!isNaN(curVal) && curVal > 0) {
+                settingsForm.stash = next === 'mg'
+                  ? String(Math.round(curVal * 1000))
+                  : String(parseFloat((curVal / 1000).toFixed(2)));
+              }
+            }
             unitMode.value = next;
             safeStorageSet(UNIT_CACHE_KEY, next);
           };
@@ -3830,6 +3838,7 @@
             const todayStr = getTodayDateStr();
             const out = { ...settingsObj };
             for (const key of Object.keys(out)) {
+              if (key === 'SHARED_STASH') continue;
               const rawMode = out[key];
               if (!rawMode || typeof rawMode !== 'object') continue;
               const hasFutureEntry = Array.isArray(rawMode.history) && rawMode.history.some(e => e && e.fromDate && e.fromDate > todayStr);
@@ -3933,21 +3942,56 @@
           });
 
           const stashVersion = ref(0);
+          const SHARED_STASH_KEY = 'taper_stash_shared_v1';
+          let stashSyncTimer = null;
+          const otherHistoryPoints = ref([]);
+          const otherTodayStats = ref(null);
 
-          const getStashObj = (profile = sheetName.value) => {
+          const getSharedStashObj = () => {
             stashVersion.value;
-            return safeStorageGet(`taper_stash_v1_${profile}`, true);
+            let st = safeStorageGet(SHARED_STASH_KEY, true);
+            if (!st && cloudSettings.value && cloudSettings.value.SHARED_STASH && cloudSettings.value.SHARED_STASH.amount > 0) {
+              st = cloudSettings.value.SHARED_STASH;
+              safeStorageSet(SHARED_STASH_KEY, st);
+            }
+            if (!st) {
+              const sZ = safeStorageGet('taper_stash_v1_Zoli', true);
+              const sK = safeStorageGet('taper_stash_v1_Kori', true);
+              const pick = (sZ && sZ.amount > 0 && sK && sK.amount > 0)
+                ? ((sZ.dateStr || '') >= (sK.dateStr || '') ? sZ : sK)
+                : ((sZ && sZ.amount > 0) ? sZ : ((sK && sK.amount > 0) ? sK : null));
+              if (pick) {
+                st = { amount: pick.amount, dateStr: pick.dateStr || getTodayDateStr() };
+                safeStorageSet(SHARED_STASH_KEY, st);
+              }
+            }
+            return st;
           };
+
           const saveStashFromInput = () => {
             const raw = parseFloat(String(settingsForm.stash || '').replace(',', '.'));
-            const key = `taper_stash_v1_${sheetName.value}`;
+            let payloadObj;
             if (isNaN(raw) || raw <= 0) {
-              try { localStorage.removeItem(key); } catch (_) {}
+              try { localStorage.removeItem(SHARED_STASH_KEY); } catch (_) {}
+              payloadObj = { amount: 0, dateStr: '' };
             } else {
               const grams = isMg.value ? (raw / 1000) : raw;
-              safeStorageSet(key, { amount: parseFloat(grams.toFixed(2)), dateStr: getTodayDateStr() });
+              payloadObj = { amount: parseFloat(grams.toFixed(2)), dateStr: getTodayDateStr() };
+              safeStorageSet(SHARED_STASH_KEY, payloadObj);
             }
+            cloudSettings.value = { ...cloudSettings.value, SHARED_STASH: payloadObj };
+            safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
             stashVersion.value++;
+            if (payloadObj.amount > 0) loadOtherProfileData();
+
+            if (stashSyncTimer) clearTimeout(stashSyncTimer);
+            stashSyncTimer = setTimeout(() => {
+              enqueueWrite({
+                action: 'saveSettings',
+                key: 'SHARED_STASH',
+                payload: JSON.stringify(payloadObj)
+              });
+            }, 500);
           };
 
           const showStatsModal = ref(false);
@@ -4245,6 +4289,17 @@
                 const migrated = migrateSettingsMap(res.settings, true);
                 cloudSettings.value = migrated;
                 safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, migrated);
+                const hasPendingStash = localWriteQueue.value.some(
+                  j => j.params && j.params.action === 'saveSettings' && j.params.key === 'SHARED_STASH'
+                );
+                if (!hasPendingStash && migrated.SHARED_STASH && typeof migrated.SHARED_STASH === 'object') {
+                  if (migrated.SHARED_STASH.amount > 0) {
+                    safeStorageSet(SHARED_STASH_KEY, migrated.SHARED_STASH);
+                  } else {
+                    try { localStorage.removeItem(SHARED_STASH_KEY); } catch (_) {}
+                  }
+                  stashVersion.value++;
+                }
                 settingsVersion.value++;
                 checkAndScheduleDoseNotifications();
                 if (stats.value && !isUserModified.value) applyDoseRecommendation(stats.value);
@@ -6084,9 +6139,40 @@
             }
           };
 
+          const loadOtherProfileData = () => {
+            const otherProf = sheetName.value === 'Kori' ? 'Zoli' : 'Kori';
+            const todayStr = getTodayDateStr();
+            const cachedToday = safeStorageGet(`taper_fast_cache_v24_${otherProf}_${todayStr}`, true);
+            if (cachedToday && cachedToday.found) {
+              otherTodayStats.value = cachedToday;
+            }
+            callApi({ action: 'getStats', sheetName: otherProf, dateStr: todayStr }, (data) => {
+              if (data && data.found) {
+                otherTodayStats.value = data;
+                saveToLocalCache(otherProf, todayStr, data);
+              }
+            }, null, 1, true);
+            callApi({ action: 'getHistory', sheetName: otherProf, days: 180 }, (res) => {
+              if (res && res.success && Array.isArray(res.history)) {
+                otherHistoryPoints.value = res.history
+                  .filter(item => item.date && item.date <= todayStr && parseFloat(item.total) > 0)
+                  .map(item => ({
+                    date: item.date,
+                    total: parseFloat(item.total),
+                    rate: parseRateNumber(item.rate),
+                    count: parseInt(item.count, 10) || 0,
+                    dayType: item.dayType || ''
+                  }))
+                  .sort((a, b) => a.date.localeCompare(b.date));
+              }
+            }, null, 1, true);
+          };
+
           const loadHistoryInBackground = () => {
             const activeProfile = sheetName.value;
             const todayStr = getTodayDateStr();
+            const st = getSharedStashObj();
+            if (st && st.amount > 0) loadOtherProfileData();
             fullHistoryPoints.value = getLocalCachedHistory();
             callApi({ action: 'getHistory', sheetName: activeProfile, days: 1000 }, (res) => {
               if (sheetName.value !== activeProfile) return;
@@ -6264,6 +6350,11 @@
             safeStorageSet('taper_active_profile', sheetName.value);
             activeDayType.value = sheetName.value === 'Zoli' ? resolveZoliDayType(doseDate.value, null) : 'Munkanap';
             activeStatsDayType.value = 'all';
+            const prevTodayObj = (doseDate.value === getTodayDateStr() && stats.value && stats.value.found)
+              ? stats.value
+              : todayDayStats.value;
+            otherHistoryPoints.value = Array.isArray(fullHistoryPoints.value) ? [...fullHistoryPoints.value] : [];
+            otherTodayStats.value = prevTodayObj || null;
             stats.value = null;
             wakeTime.value = '';
             isUserModified.value = false;
@@ -7039,25 +7130,112 @@
             autoSaveSettings();
           };
 
+          const getProfileTodayStatsObj = (prof, todayStr) => {
+            if (prof === sheetName.value && doseDate.value === todayStr && stats.value && stats.value.found) {
+              return stats.value;
+            }
+            if (prof === sheetName.value && todayDayStats.value && todayDayStats.value.found) {
+              return todayDayStats.value;
+            }
+            if (prof !== sheetName.value && otherTodayStats.value && otherTodayStats.value.found) {
+              return otherTodayStats.value;
+            }
+            const cached = safeStorageGet(`taper_fast_cache_v24_${prof}_${todayStr}`, true);
+            return (cached && cached.found) ? cached : null;
+          };
+
+          const getProfileTodayActual = (prof, todayStr) => {
+            const tObj = getProfileTodayStatsObj(prof, todayStr);
+            if (!tObj) return 0;
+            if (Array.isArray(tObj.allDoses)) {
+              const sum = tObj.allDoses
+                .filter(d => d.hasData && getParsedAmount(d.amount) > 0)
+                .reduce((s, d) => s + getParsedAmount(d.amount), 0);
+              if (sum > 0) return sum;
+            }
+            const tot = parseFloat(String(tObj.dailyTotal || '0').replace(' g', '').replace(',', '.').trim());
+            return (!isNaN(tot) && tot > 0) ? tot : 0;
+          };
+
+          const getProfileTodayCount = (prof, todayStr) => {
+            const tObj = getProfileTodayStatsObj(prof, todayStr);
+            if (!tObj || !Array.isArray(tObj.allDoses)) return 0;
+            return tObj.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0).length;
+          };
+
+          const getProfileConsumedSince = (prof, startDateStr, todayStr) => {
+            const byDate = new Map();
+            const prefix = `taper_fast_cache_v24_${prof}_`;
+            try {
+              for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k || !k.startsWith(prefix)) continue;
+                const dStr = k.substring(prefix.length);
+                if (dStr < startDateStr || dStr >= todayStr) continue;
+                const parsed = safeStorageGet(k, true);
+                if (!parsed || !parsed.found) continue;
+                const tot = parseFloat(String(parsed.dailyTotal || '0').replace(' g', '').replace(',', '.').trim());
+                if (!isNaN(tot) && tot > 0) byDate.set(dStr, tot);
+              }
+            } catch (_) {}
+
+            const histArr = prof === sheetName.value ? fullHistoryPoints.value : otherHistoryPoints.value;
+            for (const p of (histArr || [])) {
+              if (!p || !p.date || p.date < startDateStr || p.date >= todayStr) continue;
+              if (p.total > 0) byDate.set(p.date, p.total);
+            }
+
+            let sum = 0;
+            for (const val of byDate.values()) sum += val;
+            if (startDateStr <= todayStr) {
+              sum += getProfileTodayActual(prof, todayStr);
+            }
+            return sum;
+          };
+
           const stashInfo = computed(() => {
             stashVersion.value;
             settingsVersion.value;
             historyCacheVersion.value;
-            const st = getStashObj(sheetName.value);
+            const st = getSharedStashObj();
             if (!st || !(st.amount > 0)) return { visible: false, text: '', color: '#888' };
 
             const todayStr = getTodayDateStr();
-            const usedSince = normalizedHistoryPoints.value
-              .filter(p => p.date >= (st.dateStr || todayStr) && p.date <= todayStr)
-              .reduce((s, p) => s + (p.total || 0), 0);
-            const rem = Math.max(0, st.amount - usedSince);
+            const startDate = st.dateStr || todayStr;
+            const usedKori = getProfileConsumedSince('Kori', startDate, todayStr);
+            const usedZoli = getProfileConsumedSince('Zoli', startDate, todayStr);
+            const rem = Math.max(0, st.amount - (usedKori + usedZoli));
             if (rem <= 0.01) {
               return { visible: true, text: `Remaining: ${formatMass(0)} · Empty`, color: '#ef5350' };
             }
 
             let simRem = rem;
+            let remTodayBoth = 0;
+            for (const prof of ['Kori', 'Zoli']) {
+              const tObj = getProfileTodayStatsObj(prof, todayStr);
+              const dtToday = (prof === sheetName.value && doseDate.value === todayStr)
+                ? activeDayType.value
+                : normalizeDayType(prof, todayStr, tObj ? tObj.dayType : '');
+              const tRate = getDailyTargetRate(todayStr, prof, dtToday);
+              const dayTarget = tRate * (16 + getBufferHoursForDay(prof, dtToday));
+              const actualToday = getProfileTodayActual(prof, todayStr);
+              const cntToday = getProfileTodayCount(prof, todayStr);
+              const maxDToday = getMaxDoses(prof, dtToday, todayStr);
+              if (cntToday < maxDToday && dayTarget > actualToday) {
+                remTodayBoth += (dayTarget - actualToday);
+              }
+            }
+
+            if (simRem < remTodayBoth) {
+              return {
+                visible: true,
+                text: `Left: ${formatMass(rem)} · ~0d (today)`,
+                color: '#ef5350'
+              };
+            }
+            simRem -= remTodayBoth;
+
             let daysLast = 0;
-            const profile = sheetName.value;
             const maxSim = 1200;
             let reachedZeroTarget = false;
             const tp = todayStr.split('-');
@@ -7066,15 +7244,17 @@
             while (simRem > 0 && daysLast < maxSim) {
               cur.setDate(cur.getDate() + 1);
               const dStr = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
-              const dt = normalizeDayType(profile, dStr, '');
-              const tRate = getDailyTargetRate(dStr, profile, dt);
-              if (tRate <= 0.005) {
+              const dtK = normalizeDayType('Kori', dStr, '');
+              const dtZ = normalizeDayType('Zoli', dStr, '');
+              const gK = getDailyTargetRate(dStr, 'Kori', dtK) * (16 + getBufferHoursForDay('Kori', dtK));
+              const gZ = getDailyTargetRate(dStr, 'Zoli', dtZ) * (16 + getBufferHoursForDay('Zoli', dtZ));
+              const combinedGrams = gK + gZ;
+              if (combinedGrams <= 0.01) {
                 reachedZeroTarget = true;
                 break;
               }
-              const dayGrams = tRate * (16 + getBufferHoursForDay(profile, dt));
-              if (simRem < dayGrams) break;
-              simRem -= dayGrams;
+              if (simRem < combinedGrams) break;
+              simRem -= combinedGrams;
               daysLast++;
             }
 
@@ -7218,8 +7398,9 @@
             settingsForm.stepDropPct = String(getStepDropPct(sheetName.value, activeDayType.value, lookupDate));
             settingsForm.maxDoses = getMaxDoses(sheetName.value, activeDayType.value, lookupDate);
             settingsForm.halfLife = String(getHalfLifeHours(sheetName.value, activeDayType.value, lookupDate));
-            const stObj = getStashObj(sheetName.value);
+            const stObj = getSharedStashObj();
             settingsForm.stash = (stObj && stObj.amount > 0) ? (isMg.value ? String(Math.round(stObj.amount * 1000)) : String(stObj.amount)) : '';
+            if (stObj && stObj.amount > 0) loadOtherProfileData();
 
             settingsForm.hold = !!(mode && mode.hold);
             const effDateStr = getEffectiveDateForMode(lookupDate, mode);
