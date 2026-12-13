@@ -1796,6 +1796,76 @@
         background: #242424;
         color: #fff;
       }
+      .cal-nav-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .cal-month-label {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #e0e0e0;
+        letter-spacing: 0.3px;
+      }
+      .cal-weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+        margin-bottom: 6px;
+        text-align: center;
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #666;
+      }
+      .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+      }
+      .cal-spacer {
+        aspect-ratio: 1 / 1;
+      }
+      .heatmap-cell.selected {
+        box-shadow: inset 0 0 0 1.5px #5EA8F0;
+      }
+      .cal-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid #1e1e1e;
+        font-size: 10.5px;
+        color: #777;
+      }
+      .cal-legend {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 9.5px;
+      }
+      .cal-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .cal-legend-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 2px;
+      }
+      html.light-mode .cal-month-label {
+        color: #1c1c1e;
+      }
+      html.light-mode .cal-weekdays {
+        color: #777;
+      }
+      html.light-mode .cal-footer {
+        border-color: #e4e5ea;
+        color: #6e6e73;
+      }
       .heatmap-grid {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
@@ -2295,9 +2365,8 @@
             @pointercancel="onDateSwipeEnd"
           >
             <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
-            <div class="date-display-wrap">
+            <div class="date-display-wrap" style="cursor: pointer;">
               <span class="date-display-text">{{ formattedDoseDate }}</span>
-              <input type="date" id="doseDate" class="date-native-overlay" v-model="doseDate" @click="onDateOverlayClick" @change="onDateChange" required>
             </div>
             <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
@@ -2571,6 +2640,44 @@
               </button>
             </div>
           </template>
+        </div>
+      </div>
+
+      <!-- Heatmap Calendar Modal -->
+      <div v-if="showCalendarModal" class="modal-overlay" @click.self="showCalendarModal = false">
+        <div class="modal-box" style="max-width: 330px;">
+          <div class="modal-header" style="margin-bottom: 10px;">
+            <span class="modal-title">Calendar</span>
+            <button type="button" class="modal-close" @click="showCalendarModal = false">×</button>
+          </div>
+          <div class="cal-nav-row">
+            <button type="button" class="stats-period-btn" @click="shiftCalendarMonth(-1)"><</button>
+            <span class="cal-month-label" style="cursor: pointer;" @click="resetCalendarMonth">{{ calendarMonthLabel }}</span>
+            <button type="button" class="stats-period-btn" @click="shiftCalendarMonth(1)">></button>
+          </div>
+          <div class="cal-weekdays">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          </div>
+          <div class="cal-grid">
+            <span v-for="n in calendarMonthData.leadingBlanks" :key="'b-' + n" class="cal-spacer"></span>
+            <button
+              v-for="cell in calendarMonthData.cells"
+              :key="cell.date"
+              type="button"
+              class="heatmap-cell"
+              :class="[cell.status, { today: cell.isToday, selected: cell.isSelected }]"
+              :title="cell.title"
+              @click="selectCalendarDate(cell.date)"
+            >{{ cell.dayNum }}</button>
+          </div>
+          <div class="cal-footer">
+            <span :style="{ color: calendarMonthData.summaryColor, fontWeight: 600 }">{{ calendarMonthData.summaryText }}</span>
+            <div class="cal-legend">
+              <span class="cal-legend-item"><span class="cal-legend-dot" :style="{ background: greenMain }"></span>On</span>
+              <span class="cal-legend-item"><span class="cal-legend-dot" style="background: #ef5350;"></span>Over</span>
+              <span class="cal-legend-item"><span class="cal-legend-dot" style="background: #ffb74d;"></span>Hold</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -3256,26 +3363,6 @@
                   <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }}</span>
                   <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
                 </div>
-              </div>
-            </div>
-
-            <div class="compare-item">
-              <div class="compare-row" @click="toggleCompare('heatmap')">
-                <span class="compare-label">Heatmap</span>
-                <span class="compare-vals">
-                  <span :style="{ color: heatmapSummary.color }">{{ heatmapSummary.text }}</span>
-                </span>
-              </div>
-              <div v-if="expandedCompare === 'heatmap'" class="heatmap-grid">
-                <button
-                  v-for="cell in heatmapCells"
-                  :key="cell.date"
-                  type="button"
-                  class="heatmap-cell"
-                  :class="[cell.status, { today: cell.isToday }]"
-                  :title="cell.title"
-                  @click="jumpToHeatmapDate(cell.date)"
-                >{{ cell.dayNum }}</button>
               </div>
             </div>
 
@@ -6155,7 +6242,48 @@
             try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
             if (dateSwipeDidSwipe) {
               setTimeout(() => { suppressDateOverlayClick = false; }, 160);
+            } else if (e.type === 'pointerup') {
+              onDateOverlayClick(e);
             }
+          };
+
+          const showCalendarModal = ref(false);
+          const calendarYear = ref(new Date().getFullYear());
+          const calendarMonth = ref(new Date().getMonth());
+
+          const openCalendarModal = () => {
+            const parts = String(doseDate.value || getTodayDateStr()).split('-');
+            if (parts.length === 3) {
+              calendarYear.value = parseInt(parts[0], 10);
+              calendarMonth.value = parseInt(parts[1], 10) - 1;
+            } else {
+              const now = new Date();
+              calendarYear.value = now.getFullYear();
+              calendarMonth.value = now.getMonth();
+            }
+            showCalendarModal.value = true;
+          };
+
+          const shiftCalendarMonth = (delta) => {
+            let m = calendarMonth.value + delta;
+            let y = calendarYear.value;
+            while (m < 0) { m += 12; y--; }
+            while (m > 11) { m -= 12; y++; }
+            calendarYear.value = y;
+            calendarMonth.value = m;
+          };
+
+          const resetCalendarMonth = () => {
+            const now = new Date();
+            calendarYear.value = now.getFullYear();
+            calendarMonth.value = now.getMonth();
+          };
+
+          const selectCalendarDate = (dStr) => {
+            if (!dStr) return;
+            doseDate.value = dStr;
+            showCalendarModal.value = false;
+            onDateChange();
           };
 
           const onDateOverlayClick = (e) => {
@@ -6170,7 +6298,9 @@
               e.stopPropagation();
               doseDate.value = todayStr;
               onDateChange();
+              return;
             }
+            openCalendarModal();
           };
 
           let statsSwipeActive = false;
@@ -9009,6 +9139,74 @@
             };
           });
 
+          const calendarMonthLabel = computed(() => {
+            const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            return `${calendarYear.value} · ${months[calendarMonth.value] || ''}`;
+          });
+
+          const calendarMonthData = computed(() => {
+            historyCacheVersion.value;
+            settingsVersion.value;
+            const y = calendarYear.value;
+            const m = calendarMonth.value;
+            const todayStr = getTodayDateStr();
+            const firstDow = new Date(y, m, 1).getDay();
+            const leadingBlanks = (firstDow + 6) % 7;
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+            const byDate = new Map();
+            for (const p of normalizedHistoryPoints.value) {
+              byDate.set(p.date, p);
+            }
+
+            const tol = 0.015;
+            const cells = [];
+            let onCnt = 0;
+            let dataCnt = 0;
+
+            for (let day = 1; day <= daysInMonth; day++) {
+              const dStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+              const rec = byDate.get(dStr);
+              const dt = (rec && rec.dayType) ? rec.dayType : activeDayType.value;
+              const rateVal = (rec && rec.rate !== null && !isNaN(rec.rate) && rec.rate > 0) ? rec.rate : null;
+              const targetRate = getDailyTargetRate(dStr, sheetName.value, dt);
+              const mode = getModeSettings(sheetName.value, dt, dStr);
+              const isHold = !!(mode && mode.hold && mode.holdDate && dStr >= mode.holdDate);
+
+              let status = 'empty';
+              if (rateVal !== null && targetRate > 0) {
+                dataCnt++;
+                if (isHold) {
+                  status = 'hold';
+                } else if (rateVal <= targetRate + tol) {
+                  status = 'on';
+                  onCnt++;
+                } else {
+                  status = 'over';
+                }
+              }
+
+              cells.push({
+                date: dStr,
+                dayNum: String(day),
+                status,
+                isToday: dStr === todayStr,
+                isSelected: dStr === doseDate.value,
+                title: rateVal !== null ? `${dStr}: ${formatRate(rateVal)} / ${formatRate(targetRate)}` : dStr
+              });
+            }
+
+            let summaryText = 'No data';
+            let summaryColor = '#666';
+            if (dataCnt > 0) {
+              const pct = Math.round((onCnt / dataCnt) * 100);
+              summaryText = `${onCnt}/${dataCnt}d · ${pct}%`;
+              summaryColor = pct >= 70 ? greenMain.value : (pct >= 40 ? '#ffb74d' : '#ef5350');
+            }
+
+            return { leadingBlanks, cells, summaryText, summaryColor };
+          });
+
           const heatmapCells = computed(() => {
             historyCacheVersion.value;
             settingsVersion.value;
@@ -9248,6 +9446,7 @@
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, saveStashFromInput,
+            showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
