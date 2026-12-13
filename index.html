@@ -14,7 +14,7 @@
           if (localStorage.getItem('taper_theme_v1') === 'light') {
             document.documentElement.classList.add('light-mode');
             var m = document.querySelector('meta[name="theme-color"]');
-            if (m) m.setAttribute('content', '#dcdde2');
+            if (m) m.setAttribute('content', '#e8e9ed');
           }
         } catch (_) {}
       })();
@@ -171,7 +171,7 @@
       }
       .fg-date {
         flex: 0 0 auto;
-        width: clamp(158px, 45vw, 192px);
+        width: clamp(168px, 49.5vw, 211px);
         justify-self: center;
       }
       .fg-wake {
@@ -257,16 +257,17 @@
         padding: 0 4px;
       }
       .top-row input,
-      .top-row select,
-      .top-row .date-display-text {
+      .top-row select {
         font-size: clamp(10.5px, 3.1vw, 13px);
+      }
+      .top-row .date-display-text {
+        font-size: clamp(11px, 3.25vw, 13.65px);
       }
       .date-picker-container {
         display: flex;
         align-items: center;
-        background: #26272a;
-        border-radius: 999px;
-        height: 32px;
+        background: transparent;
+        height: 34px;
         padding: 0 4px;
         overflow: hidden;
         touch-action: pan-y;
@@ -285,7 +286,7 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        font-size: clamp(11px, 3.1vw, 13px);
+        font-size: clamp(11.5px, 3.25vw, 13.65px);
         user-select: none;
       }
       .date-nav-btn:active {
@@ -1875,20 +1876,20 @@
       /* --- LIGHT MODE --- */
       html.light-mode,
       html.light-mode body {
-        background: #dcdde2;
+        background: #e8e9ed;
         color: #1c1c1e;
       }
       html.light-mode .profile-avatar,
       html.light-mode .settings-btn {
-        background: #cfd1d8;
+        background: #dadce2;
         color: #1c1c1e;
       }
       html.light-mode .profile-toggle-btn:active .profile-avatar,
       html.light-mode .settings-btn:active {
-        background: #c2c4cc;
+        background: #ccced6;
       }
       html.light-mode .date-picker-container {
-        background: #cfd1d8;
+        background: transparent;
       }
       html.light-mode .date-display-text {
         color: #1c1c1e;
@@ -1900,7 +1901,7 @@
         color: #111;
       }
       html.light-mode .day-type-container {
-        background: #cfd1d8;
+        background: #dadce2;
       }
       html.light-mode .day-type-btn {
         color: #6e6e73;
@@ -1938,10 +1939,19 @@
         color: #555;
       }
       html.light-mode .timeline-bar {
-        background: #cbced6;
+        background: #d4d6de;
       }
       html.light-mode .timeline-awake-fill {
-        background: rgba(67, 160, 71, 0.16);
+        background: rgba(22, 163, 74, 0.22);
+      }
+      html.light-mode .timeline-zero-line {
+        background: #16a34a;
+      }
+      html.light-mode .timeline-next-max-line {
+        background: rgba(22, 163, 74, 0.58);
+      }
+      html.light-mode .timeline-next-max-label {
+        color: #15803d;
       }
       html.light-mode .timeline-wake-line {
         background: rgba(20, 20, 22, 0.55);
@@ -1950,7 +1960,17 @@
         background: #1c1c1e;
       }
       html.light-mode .timeline-dot {
-        border-color: #dcdde2;
+        background: #16a34a;
+        border-color: #e8e9ed;
+      }
+      html.light-mode .timeline-dot.future {
+        background: rgba(22, 163, 74, 0.45);
+      }
+      html.light-mode .timeline-dot.ghost {
+        background: rgba(22, 163, 74, 0.62);
+      }
+      html.light-mode .timeline-ghost-label {
+        color: #15803d;
       }
       html.light-mode .timeline-hour-lbl {
         color: #888;
@@ -1988,8 +2008,11 @@
         color: #000000;
         border-color: #c5c8d0;
       }
+      html.light-mode .dose-rail-dot {
+        background: #16a34a;
+      }
       html.light-mode .dose-rail-dot.empty {
-        background: #dcdde2;
+        background: #e8e9ed;
         border-color: #9fa3ad;
       }
       html.light-mode .dose-pill-gap {
@@ -2036,8 +2059,20 @@
         color: #666;
       }
       html.light-mode .settings-toggle-btn.active {
-        background: rgba(67, 160, 71, 0.16);
-        color: #2e7d32;
+        background: rgba(22, 163, 74, 0.18);
+        color: #15803d;
+      }
+      html.light-mode .tile-info-action-btn {
+        background: rgba(22, 163, 74, 0.14);
+        color: #15803d;
+        border-color: rgba(22, 163, 74, 0.35);
+      }
+      html.light-mode .stats-cost-row,
+      html.light-mode .compare-cost-detail {
+        color: #16a34a;
+      }
+      html.light-mode .journey-bar-fill {
+        background: #16a34a;
       }
       html.light-mode .settings-toggle-btn.hold-active {
         background: rgba(245, 124, 0, 0.16);
@@ -2121,7 +2156,7 @@
       }
       html.light-mode .chart-tooltip {
         background: #ffffff;
-        border-color: #dcdde2;
+        border-color: #e2e4e9;
         color: #1c1c1e;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
       }
@@ -2152,12 +2187,12 @@
         color: #6e1c1a;
       }
       html.light-mode .clean-banner {
-        background: rgba(67, 160, 71, 0.14);
-        border-color: rgba(67, 160, 71, 0.3);
-        color: #2e7d32;
+        background: rgba(22, 163, 74, 0.16);
+        border-color: rgba(22, 163, 74, 0.36);
+        color: #15803d;
       }
       html.light-mode .clean-banner-sub {
-        color: #388e3c;
+        color: #16a34a;
       }
       html.light-mode .stats-dt-btn {
         color: #6e6e73;
@@ -2171,7 +2206,7 @@
         background: #e5e7ec;
         color: #666;
       }
-      html.light-mode .heatmap-cell.on { background: rgba(67, 160, 71, 0.28); color: #1b5e20; }
+      html.light-mode .heatmap-cell.on { background: rgba(22, 163, 74, 0.28); color: #14532d; }
       html.light-mode .heatmap-cell.over { background: rgba(229, 57, 53, 0.28); color: #b71c1c; }
       html.light-mode .heatmap-cell.hold { background: rgba(245, 124, 0, 0.25); color: #e65100; }
       html.light-mode .heatmap-cell.today { box-shadow: inset 0 0 0 1.5px rgba(28, 28, 30, 0.55); }
@@ -2329,7 +2364,13 @@
         >
           <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
           <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
-            <path :d="timelineHalfLifePath" fill="rgba(94, 168, 240, 0.22)" stroke="rgba(94, 168, 240, 0.6)" stroke-width="0.6" vector-effect="non-scaling-stroke" />
+            <path
+              :d="timelineHalfLifePath"
+              :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
+              :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'"
+              :stroke-width="themeMode === 'light' ? '1.15' : '0.8'"
+              vector-effect="non-scaling-stroke"
+            />
           </svg>
           <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
           <div v-if="timelineZeroDebtPosition" class="timeline-zero-line" :style="timelineZeroDebtPosition"></div>
@@ -2698,10 +2739,10 @@
             <div class="taper-status-item">
               <div class="taper-status-top">
                 <span class="taper-status-lbl">Rate step · Day {{ settingsTaperStatus.rateDayInStep }}/{{ settingsTaperStatus.stepDays }}</span>
-                <span class="taper-status-vals">{{ settingsTaperStatus.curRate }} → <strong :style="{ color: '#81c784' }">{{ settingsTaperStatus.nextRate }}</strong> · {{ settingsTaperStatus.nextRateDate }}</span>
+                <span class="taper-status-vals">{{ settingsTaperStatus.curRate }} → <strong :style="{ color: greenMain }">{{ settingsTaperStatus.nextRate }}</strong> · {{ settingsTaperStatus.nextRateDate }}</span>
               </div>
               <div class="taper-status-track">
-                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.rateStepPct + '%', background: '#81c784' }"></div>
+                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.rateStepPct + '%', background: greenMain }"></div>
               </div>
             </div>
           </div>
@@ -2776,7 +2817,7 @@
             </div>
             <div class="tile-info-row">
               <span class="tile-info-lbl">Over-limit doses</span>
-              <span class="tile-info-val" :style="{ color: Number(overLimitAnalysis.text) > 0 ? '#ef5350' : '#81c784' }">{{ overLimitAnalysis.text }}</span>
+              <span class="tile-info-val" :style="{ color: Number(overLimitAnalysis.text) > 0 ? '#ef5350' : greenMain }">{{ overLimitAnalysis.text }}</span>
             </div>
             <div class="tile-info-row">
               <span class="tile-info-lbl">Avg rate ({{ tileRange }}d)</span>
@@ -2822,7 +2863,7 @@
               </div>
               <div v-if="elapsedTileDetails.maxAtText !== '-'" class="tile-info-row">
                 <span class="tile-info-lbl">Max dose ({{ formatMass(currentCap) }}) at</span>
-                <span class="tile-info-val" style="color: #81c784;">{{ elapsedTileDetails.maxAtText }}</span>
+                <span class="tile-info-val" :style="{ color: greenMain }">{{ elapsedTileDetails.maxAtText }}</span>
               </div>
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Bedtime window</span>
@@ -2898,7 +2939,7 @@
             </div>
 
             <div class="metric-kpi-grid">
-              <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.total }" style="--kpi-color: #81c784;" @click="toggleStatsMetric('total')">{{ isMg ? 'mg' : 'Gram' }}</button>
+              <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.total }" :style="{ '--kpi-color': greenMain }" @click="toggleStatsMetric('total')">{{ isMg ? 'mg' : 'Gram' }}</button>
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.rate }" style="--kpi-color: #ef5350;" @click="toggleStatsMetric('rate')">Rate</button>
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.awake }" style="--kpi-color: #5EA8F0;" @click="toggleStatsMetric('awake')">Awake</button>
             </div>
@@ -2937,8 +2978,8 @@
             >
               <defs>
                 <linearGradient id="gradTotal" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#81c784" stop-opacity="0.28"/>
-                  <stop offset="100%" stop-color="#81c784" stop-opacity="0.0"/>
+                  <stop offset="0%" :stop-color="greenMain" :stop-opacity="themeMode === 'light' ? '0.34' : '0.28'"/>
+                  <stop offset="100%" :stop-color="greenMain" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradRate" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#ef5350" stop-opacity="0.28"/>
@@ -3164,12 +3205,12 @@
               <div class="compare-row" @click="toggleCompare('progress')">
                 <span class="compare-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }}</span>
                 <span class="compare-vals">
-                  <span :style="{ color: taperProgress.isEst ? '#64b5f6' : '#81c784' }">{{ taperProgress.pctText }}</span>
+                  <span :style="{ color: taperProgress.isEst ? estBlue : greenMain }">{{ taperProgress.pctText }}</span>
                 </span>
               </div>
               <div v-if="expandedCompare === 'progress'" class="progress-expand-panel">
                 <div class="journey-bar-track">
-                  <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? '#64b5f6' : '#81c784' }"></div>
+                  <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? estBlue : greenMain }"></div>
                 </div>
                 <div class="progress-meta-grid">
                   <div class="progress-meta-cell">
@@ -3642,6 +3683,7 @@
           const isManualTimeSet = ref(false);
           const isDraggingDose = ref(false);
           let doseDragStartX = 0;
+          let doseDragStartVal = 0;
           let doseDidDrag = false;
           let suppressDoseClick = false;
           let doseResetTimer = null;
@@ -3661,8 +3703,11 @@
             safeStorageSet(THEME_CACHE_KEY, next);
             document.documentElement.classList.toggle('light-mode', next === 'light');
             const metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#dcdde2' : '#181818');
+            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#e8e9ed' : '#181818');
           };
+          const greenMain = computed(() => themeMode.value === 'light' ? '#16a34a' : '#81c784');
+          const greenSoft = computed(() => themeMode.value === 'light' ? '#15803d' : '#a5d6a7');
+          const estBlue = computed(() => themeMode.value === 'light' ? '#2563eb' : '#64b5f6');
 
           const unitMode = ref(safeStorageGet(UNIT_CACHE_KEY, false) === 'mg' ? 'mg' : 'g');
           const isMg = computed(() => unitMode.value === 'mg');
@@ -4001,16 +4046,20 @@
             rate: false,
             awake: false
           });
-          const METRIC_COLORS = {
-            total: '#81c784',
+          const metricColors = computed(() => ({
+            total: greenMain.value,
             rate: '#ef5350',
-            awake: '#5EA8F0'
-          };
-          const METRIC_SHADES = {
-            total: { actual: '#81c784', target: '#b9e6bb', avg: '#4b8c4e' },
+            awake: themeMode.value === 'light' ? '#1d76f2' : '#5EA8F0'
+          }));
+          const metricShades = computed(() => ({
+            total: themeMode.value === 'light'
+              ? { actual: '#16a34a', target: '#4ade80', avg: '#15803d' }
+              : { actual: '#81c784', target: '#b9e6bb', avg: '#4b8c4e' },
             rate:  { actual: '#ef5350', target: '#f69b99', avg: '#a82f2d' },
-            awake: { actual: '#5EA8F0', target: '#A5D3FA', avg: '#2E6FB2' }
-          };
+            awake: themeMode.value === 'light'
+              ? { actual: '#1d76f2', target: '#60a5fa', avg: '#1e40af' }
+              : { actual: '#5EA8F0', target: '#A5D3FA', avg: '#2E6FB2' }
+          }));
           const activeStatsRange = ref(7);
           const activeStatsDayType = ref('all');
           const statsPeriodOffset = ref(0);
@@ -4079,11 +4128,14 @@
           let isScrubbingTimeline = false;
 
           const getTimelineDotReadoutColor = (dot) => {
-            if (!dot) return '#ffffff';
+            if (!dot) return themeMode.value === 'light' ? '#1c1c1e' : '#ffffff';
             if (dot.isOver) {
               return dot.isFuture ? 'rgba(239, 83, 80, 0.55)' : '#ef5350';
             }
-            return dot.isFuture ? 'rgba(129, 199, 132, 0.55)' : '#81c784';
+            if (dot.isFuture) {
+              return themeMode.value === 'light' ? 'rgba(22, 163, 74, 0.65)' : 'rgba(129, 199, 132, 0.55)';
+            }
+            return greenMain.value;
           };
 
           const selectTimelineDot = (dot) => {
@@ -4766,7 +4818,7 @@
           const doseFillState = computed(() => {
             nowTick.value;
             const isLight = themeMode.value === 'light';
-            const greenFill = isLight ? 'rgba(102, 187, 106, 0.45)' : 'rgba(129, 199, 132, 0.22)';
+            const greenFill = isLight ? 'rgba(22, 163, 74, 0.34)' : 'rgba(129, 199, 132, 0.22)';
             const redFill = isLight ? 'rgba(239, 83, 80, 0.36)' : 'rgba(239, 83, 80, 0.26)';
             const cap = currentCap.value;
             if (isPastDate.value || cap <= 0) {
@@ -4810,11 +4862,19 @@
           const doseFillPercent = computed(() => doseFillState.value.percent);
           const doseFillColor = computed(() => doseFillState.value.color);
 
+          const DOSE_DRAG_DEADZONE_PX = 10;
+          const DOSE_SLIDER_SENSITIVITY = 0.4;
+
           const updateDoseFromPointer = (e, el) => {
             const rect = el.getBoundingClientRect();
             if (!rect.width) return;
-            const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-            const val = Math.round(ratio * currentCap.value * 100) / 100;
+            const rawDx = e.clientX - doseDragStartX;
+            const effectiveDx = rawDx > 0
+              ? Math.max(0, rawDx - DOSE_DRAG_DEADZONE_PX)
+              : Math.min(0, rawDx + DOSE_DRAG_DEADZONE_PX);
+            const deltaRatio = (effectiveDx / rect.width) * DOSE_SLIDER_SENSITIVITY;
+            const rawVal = Math.min(currentCap.value, Math.max(0, doseDragStartVal + deltaRatio * currentCap.value));
+            const val = Math.round(rawVal * 100) / 100;
             isUserModified.value = true;
             amount.value = val.toFixed(2);
           };
@@ -4824,13 +4884,14 @@
             clearDoseResetTimer();
             isDraggingDose.value = true;
             doseDragStartX = e.clientX;
+            doseDragStartVal = Math.min(currentCap.value, Math.max(0, getParsedAmount(amount.value)));
             doseDidDrag = false;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
           };
 
           const onDosePointerMove = (e) => {
             if (!isDraggingDose.value) return;
-            if (!doseDidDrag && Math.abs(e.clientX - doseDragStartX) > 6) {
+            if (!doseDidDrag && Math.abs(e.clientX - doseDragStartX) > DOSE_DRAG_DEADZONE_PX) {
               doseDidDrag = true;
               const inp = document.getElementById('amount');
               if (inp && document.activeElement === inp) inp.blur();
@@ -4919,7 +4980,7 @@
             if (isNaN(rVal)) return '#888';
             if (String(rawRateStr).includes('mg/h')) rVal = rVal / 1000;
             const target = currentRecRate.value;
-            return (rVal <= target + 0.01) ? '#81c784' : '#ef5350';
+            return (rVal <= target + 0.01) ? greenMain.value : '#ef5350';
           });
 
           const liveAwake = computed(() => {
@@ -5070,13 +5131,13 @@
                 text: `Zero in ${formatMinutesToHM(minsToZero)}`,
                 color: '#ef5350',
                 subText: minsToFull !== null ? `Full in ${formatMinutesToHM(minsToFull)}` : '',
-                subColor: '#81c784'
+                subColor: greenMain.value
               };
             }
 
             if (nextCap > 0 && rawNet < nextCap - 0.005) {
               const minsToMax = Math.ceil(((nextCap - rawNet) / recRate) * 60);
-              return { text: `Max in ${formatMinutesToHM(minsToMax)}`, color: '#81c784' };
+              return { text: `Max in ${formatMinutesToHM(minsToMax)}`, color: greenMain.value };
             }
             return null;
           });
@@ -5120,7 +5181,7 @@
               const nextCap = currentCap.value;
               if (rawNet !== null) {
                 headroomText = formatMassSigned(rawNet);
-                headroomColor = rawNet < -0.005 ? '#ef5350' : '#81c784';
+                headroomColor = rawNet < -0.005 ? '#ef5350' : greenMain.value;
                 if (!isPastDate.value && doseDate.value === getTodayDateStr() && recRate > 0 && usedCount < currentMaxDoses.value) {
                   if (rawNet < -0.005) {
                     const minsToZero = Math.ceil((Math.abs(rawNet) / recRate) * 60);
@@ -5200,7 +5261,7 @@
               maxDose: formatMass(maxA),
               maxOverCap: maxA > cap + 0.011,
               avgVsCapText: formatMassSigned(diffCap),
-              avgVsCapColor: diffCap > 0.005 ? '#ef5350' : '#81c784',
+              avgVsCapColor: diffCap > 0.005 ? '#ef5350' : greenMain.value,
               minGap: gaps.length ? formatMinutesToHM(Math.min(...gaps)) : '-',
               maxGap: gaps.length ? formatMinutesToHM(Math.max(...gaps)) : '-',
               doses: validDoses.map(d => `${d.time} · ${formatMass(getParsedAmount(d.amount))}`)
@@ -5321,7 +5382,7 @@
             if (pastTotals.length === 0) return '#888';
             const avg7d = pastTotals.reduce((a, b) => a + b, 0) / pastTotals.length;
             if (estNum > avg7d + 0.005) return '#ef5350';
-            if (estNum < avg7d - 0.005) return '#81c784';
+            if (estNum < avg7d - 0.005) return greenMain.value;
             return '#888';
           });
 
@@ -5336,7 +5397,7 @@
                 weekDiffText: '-',
                 weekDiffColor: '#aaa',
                 rateText: formatRate(currentRecRate.value),
-                rateColor: '#a5d6a7'
+                rateColor: greenSoft.value
               };
             }
 
@@ -5382,7 +5443,7 @@
                 const avgTotal = totals.reduce((a, b) => a + b, 0) / totals.length;
                 const diff = newTotalVal - avgTotal;
                 weekDiffText = formatMassSigned(diff);
-                weekDiffColor = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
+                weekDiffColor = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? greenMain.value : '#888');
               }
             }
 
@@ -5409,7 +5470,7 @@
                   weekDiffText,
                   weekDiffColor,
                   rateText: formatRate(recRate),
-                  rateColor: '#81c784'
+                  rateColor: greenMain.value
                 };
               }
             }
@@ -5427,7 +5488,7 @@
             const consumedForRate = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate, targetM);
             const rateTotalVal = (isNeg || isPastView) ? consumedForRate : (consumedForRate + ghostTotal + amtVal);
             const resultingRate = rateTotalVal / effH;
-            const col = (resultingRate <= recRate + 0.011) ? '#81c784' : '#ef5350';
+            const col = (resultingRate <= recRate + 0.011) ? greenMain.value : '#ef5350';
             return {
               visible: true,
               pastOnly: false,
@@ -6852,7 +6913,7 @@
                 if (effH && effH > 0 && consumed > 0) {
                   const rVal = consumed / effH;
                   rateText = formatRate(rVal);
-                  rateColor = rVal <= recRate + 0.011 ? '#81c784' : '#ef5350';
+                  rateColor = rVal <= recRate + 0.011 ? greenMain.value : '#ef5350';
                 }
               }
             }
@@ -7259,7 +7320,7 @@
             }
 
             if (reachedZeroTarget) {
-              return { visible: true, text: `Left: ${formatMass(rem)} · Enough to 0`, color: '#81c784' };
+              return { visible: true, text: `Left: ${formatMass(rem)} · Enough to 0`, color: greenMain.value };
             }
             const endD = new Date(parseInt(tp[0], 10), parseInt(tp[1], 10) - 1, parseInt(tp[2], 10));
             endD.setDate(endD.getDate() + daysLast);
@@ -7267,7 +7328,7 @@
             return {
               visible: true,
               text: `Left: ${formatMass(rem)} · ~${daysLast}d (until ${endStr})`,
-              color: daysLast <= 7 ? '#ef5350' : '#81c784'
+              color: daysLast <= 7 ? '#ef5350' : greenMain.value
             };
           });
 
@@ -7492,7 +7553,7 @@
             const h = Math.floor(abs / 60);
             const m = abs % 60;
             const text = `${sign}${h}:${String(m).padStart(2, '0')}`;
-            const color = r > 5 ? '#ef5350' : (r < -5 ? '#81c784' : '#aaa');
+            const color = r > 5 ? '#ef5350' : (r < -5 ? greenMain.value : '#888');
             return { text, color, raw: r };
           };
 
@@ -7956,7 +8017,7 @@
             const rawVal = diffGrams * pricePerGram.value;
             const rounded = cur === 'Ft' ? Math.round(rawVal) : Math.round(rawVal * 100) / 100;
             const sign = rounded > 0 ? '+' : '';
-            const color = rounded > 0 ? '#ef5350' : (rounded < 0 ? '#81c784' : '#aaa');
+            const color = rounded > 0 ? '#ef5350' : (rounded < 0 ? greenMain.value : '#888');
             return { text: `${sign}${formatMoneyValue(rounded)}`, color };
           };
 
@@ -7997,7 +8058,7 @@
             if (!isRate) {
               const rawDiff = (curAvg - prevAvg) * activeStatsRange.value;
               const diff = Math.abs(rawDiff) < 0.005 ? 0 : rawDiff;
-              const color = diff > 0 ? '#ef5350' : (diff < 0 ? '#81c784' : '#aaa');
+              const color = diff > 0 ? '#ef5350' : (diff < 0 ? greenMain.value : '#888');
               const hufDiff = formatHufDiff(diff);
               return {
                 text: formatMassSigned(diff),
@@ -8008,7 +8069,7 @@
             }
             const rawDiff = curAvg - prevAvg;
             const diff = Math.abs(rawDiff) < 0.005 ? 0 : rawDiff;
-            const color = diff > 0 ? '#ef5350' : (diff < 0 ? '#81c784' : '#aaa');
+            const color = diff > 0 ? '#ef5350' : (diff < 0 ? greenMain.value : '#888');
             return {
               text: formatRateSigned(diff),
               color,
@@ -8082,7 +8143,8 @@
             const tol = 0.015;
             const onCount = validDays.filter(d => d.val <= d.targetVal + tol).length;
             const pct = Math.round((onCount / validDays.length) * 100);
-            const color = pct >= 70 ? '#81c784' : (pct >= 40 ? '#fff' : '#ef5350');
+            const neutralMid = themeMode.value === 'light' ? '#1c1c1e' : '#fff';
+            const color = pct >= 70 ? greenMain.value : (pct >= 40 ? neutralMid : '#ef5350');
             return { text: `${onCount}/${validDays.length}d - ${pct}%`, color };
           });
 
@@ -8364,8 +8426,8 @@
             }
             const isMulti = activeList.length > 1;
             const seriesList = activeList.map(m => {
-              const s = buildChartSeries(m, isMulti ? METRIC_COLORS[m] : chartTheme.value.color);
-              const sh = METRIC_SHADES[m] || METRIC_SHADES.total;
+              const s = buildChartSeries(m, isMulti ? metricColors.value[m] : chartTheme.value.color);
+              const sh = metricShades.value[m] || metricShades.value.total;
               return { ...s, targetColor: sh.target, avgColor: sh.avg };
             });
             const primary = seriesList.find(s => s.metric === activeStatsMetric.value) || seriesList[0];
@@ -8486,7 +8548,7 @@
 
           const formatDiffObj = (diff, unit) => {
             if (diff === null || isNaN(diff)) return { text: '-', color: '#666', raw: null };
-            const color = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
+            const color = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? greenMain.value : '#888');
             const text = (unit === 'g/h') ? formatRateSigned(diff) : formatMassSigned(diff);
             return { text, color, raw: diff };
           };
@@ -8710,13 +8772,10 @@
           });
 
           const chartTheme = computed(() => {
-            if (activeStatsMetric.value === 'awake') {
-              return { color: '#5EA8F0', targetColor: '#A5D3FA', avgColor: '#2E6FB2', grad: 'url(#gradAwake)' };
-            }
-            if (activeStatsMetric.value === 'rate') {
-              return { color: '#ef5350', targetColor: '#f69b99', avgColor: '#a82f2d', grad: 'url(#gradRate)' };
-            }
-            return { color: '#81c784', targetColor: '#b9e6bb', avgColor: '#4b8c4e', grad: 'url(#gradTotal)' };
+            const m = activeStatsMetric.value === 'awake' ? 'awake' : (activeStatsMetric.value === 'rate' ? 'rate' : 'total');
+            const sh = metricShades.value[m];
+            const grad = m === 'awake' ? 'url(#gradAwake)' : (m === 'rate' ? 'url(#gradRate)' : 'url(#gradTotal)');
+            return { color: sh.actual, targetColor: sh.target, avgColor: sh.avg, grad };
           });
 
           const taperProgress = computed(() => {
@@ -8863,7 +8922,7 @@
             const savedMoneyVal = roundedG * pricePerGram.value;
             const mSign = savedMoneyVal > 0 ? '+' : '';
             const savedMoneyText = `${mSign}${formatMoneyValue(savedMoneyVal)}`;
-            const activeColor = isEst ? '#64b5f6' : '#81c784';
+            const activeColor = isEst ? estBlue.value : greenMain.value;
             const color = roundedG > 0 ? activeColor : (roundedG < 0 ? '#ef5350' : '#888');
 
             return {
@@ -8910,7 +8969,7 @@
             const pct = Math.round((onCnt / cells.length) * 100);
             return {
               text: `${onCnt}/${cells.length}d · ${pct}%`,
-              color: pct >= 70 ? '#81c784' : (pct >= 40 ? '#ffb74d' : '#ef5350')
+              color: pct >= 70 ? greenMain.value : (pct >= 40 ? '#ffb74d' : '#ef5350')
             };
           });
 
@@ -9125,7 +9184,7 @@
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
-            themeMode, setThemeMode, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
+            themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
