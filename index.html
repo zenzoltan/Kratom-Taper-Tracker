@@ -7264,8 +7264,7 @@
               }
               rows.push(cols.join(','));
             }
-            triggerDownload(`taper-history-${profile}-${getTodayDateStr()}.csv`, rows.join('
-'), 'text/csv;charset=utf-8;');
+            triggerDownload(`taper-history-${profile}-${getTodayDateStr()}.csv`, rows.join('\n'), 'text/csv;charset=utf-8;');
           };
 
           const autoSaveSettings = () => {
