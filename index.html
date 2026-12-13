@@ -512,9 +512,9 @@
       }
       .timeline-bar {
         position: relative;
-        height: 16px;
+        height: clamp(30px, 4.05dvh, 33px);
         background: #121212;
-        border-radius: 8px;
+        border-radius: 999px;
         overflow: visible;
         touch-action: none;
         user-select: none;
@@ -525,7 +525,7 @@
         top: 0;
         bottom: 0;
         background: rgba(129, 199, 132, 0.1);
-        border-radius: 8px;
+        border-radius: 999px;
         pointer-events: none;
       }
       .timeline-wake-line {
@@ -1076,6 +1076,40 @@
         text-align: center;
         padding: 6px 4px;
         border-radius: 8px;
+      }
+      .settings-modal-box {
+        padding: 13px 14px;
+      }
+      .settings-modal-box .modal-header {
+        margin-bottom: 8px;
+      }
+      .settings-modal-box .modal-section {
+        margin-bottom: 8px;
+      }
+      .settings-modal-box .slider-header {
+        margin-bottom: 3px;
+      }
+      .settings-modal-box .modal-inputs-row {
+        gap: 6px;
+        margin-bottom: 7px;
+      }
+      .settings-modal-box .modal-input-block {
+        padding: 5px 4px;
+      }
+      .settings-modal-box .modal-input-block label {
+        margin-bottom: 3px;
+      }
+      .settings-modal-box .modal-num-input {
+        padding: 4px 4px;
+        font-size: 12.5px;
+      }
+      .settings-modal-box .settings-toggle-row {
+        padding: 6px 10px;
+        margin-bottom: 6px;
+      }
+      .settings-modal-box .stash-meta {
+        margin-top: -2px;
+        margin-bottom: 6px;
       }
       .settings-toggle-row {
         display: flex;
@@ -2365,8 +2399,13 @@
           <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
           <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
             <path
-              :d="timelineHalfLifePath"
+              :d="timelineHalfLifePath.fill"
               :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
+              stroke="none"
+            />
+            <path
+              :d="timelineHalfLifePath.stroke"
+              fill="none"
               :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'"
               :stroke-width="themeMode === 'light' ? '1.15' : '0.8'"
               vector-effect="non-scaling-stroke"
@@ -2398,7 +2437,7 @@
             :key="idx"
             class="timeline-dot"
             :class="{ future: dot.isFuture, over: dot.isOver, selected: activeSelectedDot && activeSelectedDot.index === idx }"
-            :style="{ left: dot.percent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
+            :style="{ left: dot.percent + '%', top: dot.topPercent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
             @click.stop="selectTimelineDot(dot)"
           ></div>
         </div>
@@ -2537,7 +2576,7 @@
 
       <!-- Settings Modal -->
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
-        <div class="modal-box">
+        <div class="modal-box settings-modal-box">
           <div class="modal-header">
             <span class="modal-title">Settings · {{ sheetName }} - {{ activeDayTypeLabel }}</span>
             <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
@@ -2726,27 +2765,6 @@
           </div>
           <div v-if="stashInfo.visible" class="stash-meta" :style="{ color: stashInfo.color }">{{ stashInfo.text }}</div>
 
-          <div class="taper-status-box">
-            <div class="taper-status-item">
-              <div class="taper-status-top">
-                <span class="taper-status-lbl">Max step · Day {{ settingsTaperStatus.capDayInStep }}/{{ settingsTaperStatus.stepDays }}</span>
-                <span class="taper-status-vals">{{ settingsTaperStatus.curCap }} → <strong :style="{ color: '#5EA8F0' }">{{ settingsTaperStatus.nextCap }}</strong> · {{ settingsTaperStatus.nextCapDate }}</span>
-              </div>
-              <div class="taper-status-track">
-                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.capStepPct + '%', background: '#5EA8F0' }"></div>
-              </div>
-            </div>
-            <div class="taper-status-item">
-              <div class="taper-status-top">
-                <span class="taper-status-lbl">Rate step · Day {{ settingsTaperStatus.rateDayInStep }}/{{ settingsTaperStatus.stepDays }}</span>
-                <span class="taper-status-vals">{{ settingsTaperStatus.curRate }} → <strong :style="{ color: greenMain }">{{ settingsTaperStatus.nextRate }}</strong> · {{ settingsTaperStatus.nextRateDate }}</span>
-              </div>
-              <div class="taper-status-track">
-                <div class="taper-status-fill" :style="{ width: settingsTaperStatus.rateStepPct + '%', background: greenMain }"></div>
-              </div>
-            </div>
-          </div>
-
           <div class="settings-toggle-row">
             <label style="margin: 0;">Appearance</label>
             <div class="settings-pill-group">
@@ -2870,6 +2888,27 @@
                 <span class="tile-info-val">{{ elapsedTileDetails.bedWindowText }}</span>
               </div>
             </div>
+
+            <div class="taper-status-box" style="margin-top: 10px; margin-bottom: 0;">
+              <div class="taper-status-item">
+                <div class="taper-status-top">
+                  <span class="taper-status-lbl">Max step · Day {{ settingsTaperStatus.capDayInStep }}/{{ settingsTaperStatus.stepDays }}</span>
+                  <span class="taper-status-vals">{{ settingsTaperStatus.curCap }} → <strong :style="{ color: '#5EA8F0' }">{{ settingsTaperStatus.nextCap }}</strong> · {{ settingsTaperStatus.nextCapDate }}</span>
+                </div>
+                <div class="taper-status-track">
+                  <div class="taper-status-fill" :style="{ width: settingsTaperStatus.capStepPct + '%', background: '#5EA8F0' }"></div>
+                </div>
+              </div>
+              <div class="taper-status-item">
+                <div class="taper-status-top">
+                  <span class="taper-status-lbl">Rate step · Day {{ settingsTaperStatus.rateDayInStep }}/{{ settingsTaperStatus.stepDays }}</span>
+                  <span class="taper-status-vals">{{ settingsTaperStatus.curRate }} → <strong :style="{ color: greenMain }">{{ settingsTaperStatus.nextRate }}</strong> · {{ settingsTaperStatus.nextRateDate }}</span>
+                </div>
+                <div class="taper-status-track">
+                  <div class="taper-status-fill" :style="{ width: settingsTaperStatus.rateStepPct + '%', background: greenMain }"></div>
+                </div>
+              </div>
+            </div>
           </template>
 
           <template v-else>
@@ -2906,7 +2945,6 @@
           <div class="stats-folder-tabs">
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
-            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 90 }" @click="setStatsRange(90)">Quarter</button>
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 0 }" @click="setStatsRange(0)">All</button>
           </div>
 
@@ -2924,18 +2962,6 @@
                 <span class="stats-period-label">{{ statsPeriodLabel }}</span>
               </div>
               <button type="button" class="stats-period-btn" :disabled="activeStatsRange === 0" :style="activeStatsRange === 0 ? { opacity: 0.25 } : {}" @click="shiftStatsPeriod(1)">></button>
-            </div>
-
-            <div class="stats-dt-row">
-              <button type="button" class="stats-dt-btn" :class="{ active: activeStatsDayType === 'all' }" @click="setStatsDayType('all')">All</button>
-              <template v-if="sheetName === 'Kori'">
-                <button type="button" class="stats-dt-btn" :class="{ active: activeStatsDayType === 'Munkanap' }" @click="setStatsDayType('Munkanap')">Work</button>
-                <button type="button" class="stats-dt-btn" :class="{ active: activeStatsDayType === 'Szabadnap' }" @click="setStatsDayType('Szabadnap')">Break</button>
-              </template>
-              <template v-else>
-                <button type="button" class="stats-dt-btn" :class="{ active: activeStatsDayType === 'Exercise' }" @click="setStatsDayType('Exercise')">Active</button>
-                <button type="button" class="stats-dt-btn" :class="{ active: activeStatsDayType === 'Rest' }" @click="setStatsDayType('Rest')">Rest</button>
-              </template>
             </div>
 
             <div class="metric-kpi-grid">
@@ -5007,6 +5033,7 @@
             return `${String(Math.floor(diffMin / 60)).padStart(2, '0')}:${String(diffMin % 60).padStart(2, '0')}`;
           });
 
+          const ABSORPTION_MIN = 25;
           const calcActiveLevelAtMinute = (dosesList, targetMin, hlHours) => {
             if (!hlHours || hlHours <= 0 || !Array.isArray(dosesList) || !dosesList.length) return 0;
             let level = 0;
@@ -5014,9 +5041,14 @@
               const dM = parseTimeToMinutes(d.time);
               const amt = getParsedAmount(d.amount);
               if (dM === null || amt <= 0) continue;
-              let dtMin = targetMin - dM;
-              if (dtMin < 0) continue;
-              level += amt * Math.pow(0.5, (dtMin / 60) / hlHours);
+              const dtMin = targetMin - dM;
+              if (dtMin <= 0) continue;
+              if (dtMin < ABSORPTION_MIN) {
+                const frac = 0.5 * (1 - Math.cos(Math.PI * (dtMin / ABSORPTION_MIN)));
+                level += amt * frac;
+              } else {
+                level += amt * Math.pow(0.5, ((dtMin - ABSORPTION_MIN) / 60) / hlHours);
+              }
             }
             return level;
           };
@@ -5046,25 +5078,43 @@
           const timelineHalfLifePath = computed(() => {
             nowTick.value;
             const hl = currentHalfLife.value;
-            if (!hl || hl <= 0 || !stats.value || !stats.value.found || !Array.isArray(stats.value.allDoses)) return '';
+            if (!hl || hl <= 0 || !stats.value || !stats.value.found || !Array.isArray(stats.value.allDoses)) return null;
             const valid = stats.value.allDoses
               .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null);
-            if (!valid.length) return '';
+            if (!valid.length) return null;
 
+            const firstDoseMin = Math.min(...valid.map(d => parseTimeToMinutes(d.time)));
+            const minuteSet = new Set();
+            minuteSet.add(firstDoseMin);
+            for (let m = 0; m <= 1440; m += 15) {
+              if (m >= firstDoseMin) minuteSet.add(m);
+            }
+            valid.forEach(d => {
+              const dm = parseTimeToMinutes(d.time);
+              if (dm !== null && dm >= firstDoseMin && dm <= 1440) {
+                for (const off of [0, 5, 10, 15, 20, ABSORPTION_MIN]) {
+                  if (dm + off <= 1440) minuteSet.add(dm + off);
+                }
+              }
+            });
+            const sortedMins = Array.from(minuteSet).sort((a, b) => a - b);
             const samples = [];
             let maxLvl = 0;
-            const step = 15;
-            for (let m = 0; m <= 1440; m += step) {
+            for (const m of sortedMins) {
               const lvl = calcActiveLevelAtMinute(valid, m, hl);
               if (lvl > maxLvl) maxLvl = lvl;
               samples.push({ x: (m / 1440) * 100, lvl });
             }
-            if (maxLvl <= 0.01) return '';
+            if (maxLvl <= 0.01 || samples.length < 2) return null;
             const pts = samples.map(s => {
               const y = 16 - (s.lvl / maxLvl) * 14.5;
               return `${s.x.toFixed(1)},${y.toFixed(1)}`;
             });
-            return `M 0,16 L ${pts.join(' L ')} L 100,16 Z`;
+            const xStart = ((firstDoseMin / 1440) * 100).toFixed(1);
+            return {
+              fill: `M ${xStart},16 L ${pts.join(' L ')} L 100,16 Z`,
+              stroke: `M ${pts.join(' L ')}`
+            };
           });
 
           const cleanCounter = computed(() => {
@@ -5688,6 +5738,24 @@
             const wakeM = parseTimeToMinutes(baseWake);
             let firstAwakeTime = null;
 
+            const hl = currentHalfLife.value;
+            let hlMaxLvl = 0;
+            if (hl && hl > 0 && validDoses.length) {
+              const mSet = new Set();
+              for (let m = 0; m <= 1440; m += 15) mSet.add(m);
+              validDoses.forEach(d => {
+                const dm = parseTimeToMinutes(d.time);
+                if (dm !== null && dm >= 0 && dm <= 1440) {
+                  mSet.add(dm);
+                  if (dm + ABSORPTION_MIN <= 1440) mSet.add(dm + ABSORPTION_MIN);
+                }
+              });
+              for (const m of mSet) {
+                const lvl = calcActiveLevelAtMinute(validDoses, m, hl);
+                if (lvl > hlMaxLvl) hlMaxLvl = lvl;
+              }
+            }
+
             const rawDots = [];
             validDoses.forEach((d, index) => {
               const dM = parseTimeToMinutes(d.time);
@@ -5715,9 +5783,17 @@
               const isOver = !isPreWake && (amtNum > maxAllowed + 0.011);
               const overAmount = isOver ? (amtNum - Math.max(0, maxAllowed)) : 0;
 
+              let topPercent = 50;
+              if (hl && hl > 0 && hlMaxLvl > 0.01) {
+                const lvlAtDot = calcActiveLevelAtMinute(validDoses, dM, hl);
+                const ySvg = 16 - (lvlAtDot / hlMaxLvl) * 14.5;
+                topPercent = Math.min(92, Math.max(8, (ySvg / 16) * 100));
+              }
+
               rawDots.push({
                 index,
                 percent: Math.min(100, Math.max(0, (dM / 1440) * 100)),
+                topPercent: parseFloat(topPercent.toFixed(1)),
                 amtNum,
                 isOver,
                 overAmount,
