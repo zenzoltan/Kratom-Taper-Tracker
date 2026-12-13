@@ -8,6 +8,17 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#181818">
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('taper_theme_v1') === 'light') {
+            document.documentElement.classList.add('light-mode');
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute('content', '#f2f2f4');
+          }
+        } catch (_) {}
+      })();
+    </script>
     <link rel="manifest" href="manifest.json?v=8">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -188,13 +199,13 @@
         font-family: inherit;
         line-height: inherit;
         cursor: text;
+        user-select: text;
+        -webkit-user-select: text;
+        -webkit-appearance: none;
+        appearance: none;
       }
       .tile-wake-input::placeholder {
         color: #555;
-      }
-      .tile-wake-input[readonly] {
-        user-select: none;
-        -webkit-user-select: none;
       }
       .settings-btn {
         background: #2c2d30;
@@ -1650,6 +1661,286 @@
       .compare-cost-detail span:nth-child(3) {
         text-align: right;
       }
+
+      /* --- LIGHT MODE --- */
+      html.light-mode,
+      html.light-mode body {
+        background: #f2f2f4;
+        color: #1c1c1e;
+      }
+      html.light-mode .profile-avatar,
+      html.light-mode .settings-btn {
+        background: #e4e5e9;
+        color: #1c1c1e;
+      }
+      html.light-mode .profile-toggle-btn:active .profile-avatar,
+      html.light-mode .settings-btn:active {
+        background: #d5d7dd;
+      }
+      html.light-mode .date-picker-container {
+        background: #e4e5e9;
+      }
+      html.light-mode .date-display-text {
+        color: #1c1c1e;
+      }
+      html.light-mode .date-nav-btn {
+        color: #666;
+      }
+      html.light-mode .date-nav-btn:active {
+        color: #111;
+      }
+      html.light-mode .day-type-container {
+        background: #e4e5e9;
+      }
+      html.light-mode .day-type-btn {
+        color: #6e6e73;
+      }
+      html.light-mode .day-type-btn.active {
+        background: #ffffff;
+        color: #111111;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      }
+      html.light-mode .preview-grid {
+        color: #6e6e73;
+      }
+      html.light-mode .preview-item {
+        color: #1c1c1e;
+      }
+      html.light-mode .dose-input-wrap {
+        background: #ffffff;
+        border: 1px solid #e2e3e8;
+      }
+      html.light-mode .dose-btn-left,
+      html.light-mode .dose-btn-right {
+        background: #f0f1f4;
+        border-color: #e0e2e7;
+        color: #555;
+      }
+      html.light-mode .dose-btn-left:active,
+      html.light-mode .dose-btn-right:active {
+        background: #e2e4ea;
+        color: #111;
+      }
+      html.light-mode .dose-input::placeholder {
+        color: #b0b3ba;
+      }
+      html.light-mode .timeline-selected-readout {
+        color: #555;
+      }
+      html.light-mode .timeline-bar {
+        background: #e2e4e8;
+      }
+      html.light-mode .timeline-awake-fill {
+        background: rgba(67, 160, 71, 0.14);
+      }
+      html.light-mode .timeline-wake-line {
+        background: rgba(20, 20, 22, 0.55);
+      }
+      html.light-mode .timeline-now-line {
+        background: #1c1c1e;
+      }
+      html.light-mode .timeline-dot {
+        border-color: #f2f2f4;
+      }
+      html.light-mode .timeline-hour-lbl {
+        color: #888;
+      }
+      html.light-mode .stat-tile {
+        background: #ffffff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      }
+      html.light-mode .stat-tile.clickable:active {
+        background: #eaecf0;
+      }
+      html.light-mode .stat-tile-label {
+        color: #86868b;
+      }
+      html.light-mode .stat-tile-value,
+      html.light-mode .tile-wake-input {
+        color: #1c1c1e;
+      }
+      html.light-mode .stat-tile-sub {
+        color: #6e6e73;
+      }
+      html.light-mode .tile-wake-input::placeholder {
+        color: #b0b3ba;
+      }
+      html.light-mode .dose-pill-input {
+        background: #ffffff;
+        color: #1c1c1e;
+        border: 1px solid #e4e5ea;
+      }
+      html.light-mode .dose-pill-input::placeholder {
+        color: #b0b3ba;
+      }
+      html.light-mode .dose-pill-input:focus {
+        background: #ffffff;
+        color: #000000;
+        border-color: #c5c8d0;
+      }
+      html.light-mode .dose-rail-dot.empty {
+        background: #f2f2f4;
+        border-color: #b5b8c0;
+      }
+      html.light-mode .dose-pill-gap {
+        color: #86868b;
+      }
+      html.light-mode .auto-plan-btn {
+        color: #6e6e73;
+      }
+      html.light-mode .auto-plan-btn:active:not(:disabled) {
+        color: #111;
+      }
+      html.light-mode .modal-overlay {
+        background: rgba(0, 0, 0, 0.36);
+      }
+      html.light-mode .modal-box {
+        background: #ffffff;
+        border-color: #e2e4e8;
+        color: #1c1c1e;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+      }
+      html.light-mode .modal-title {
+        color: #6e6e73;
+      }
+      html.light-mode .modal-close {
+        color: #777;
+      }
+      html.light-mode label {
+        color: #777;
+      }
+      html.light-mode .modal-input-block,
+      html.light-mode .settings-toggle-row,
+      html.light-mode .taper-status-box,
+      html.light-mode .tile-info-list,
+      html.light-mode .on-target-day-row,
+      html.light-mode .stats-compare-box {
+        background: #f4f5f7;
+      }
+      html.light-mode .modal-num-input {
+        background: #e8e9ed;
+        color: #1c1c1e;
+      }
+      html.light-mode .settings-toggle-btn {
+        background: #e2e4e9;
+        color: #666;
+      }
+      html.light-mode .settings-toggle-btn.active {
+        background: rgba(67, 160, 71, 0.16);
+        color: #2e7d32;
+      }
+      html.light-mode .settings-toggle-btn.hold-active {
+        background: rgba(245, 124, 0, 0.16);
+        color: #e65100;
+      }
+      html.light-mode .settings-slider::-webkit-slider-runnable-track {
+        background: linear-gradient(
+          to right,
+          #5EA8F0 0%,
+          #5EA8F0 var(--slider-pct, 50%),
+          #d6d8df var(--slider-pct, 50%),
+          #d6d8df 100%
+        );
+      }
+      html.light-mode .settings-slider::-moz-range-track {
+        background: #d6d8df;
+      }
+      html.light-mode .taper-status-lbl,
+      html.light-mode .tile-info-lbl,
+      html.light-mode .compare-label,
+      html.light-mode .progress-meta-lbl,
+      html.light-mode .progress-saved-lbl {
+        color: #6e6e73;
+      }
+      html.light-mode .taper-status-vals,
+      html.light-mode .tile-info-val,
+      html.light-mode .progress-meta-val,
+      html.light-mode .compare-detail strong,
+      html.light-mode .stats-summary-item strong,
+      html.light-mode .stats-period-label,
+      html.light-mode .on-target-day-date,
+      html.light-mode .on-target-day-rate {
+        color: #1c1c1e;
+      }
+      html.light-mode .taper-status-track,
+      html.light-mode .journey-bar-track {
+        background: #dfe1e6;
+      }
+      html.light-mode .tile-info-row,
+      html.light-mode .compare-item,
+      html.light-mode .progress-saved-footer,
+      html.light-mode .stats-cost-row {
+        border-color: #e4e5ea;
+      }
+      html.light-mode .range-tabs {
+        background: #eceef2;
+      }
+      html.light-mode .range-tab {
+        color: #6e6e73;
+      }
+      html.light-mode .range-tab.active {
+        background: #ffffff;
+        color: #111;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      }
+      html.light-mode .stats-folder-tab {
+        color: #777;
+      }
+      html.light-mode .stats-folder-tab.active {
+        background: #f4f5f7;
+        color: #111;
+      }
+      html.light-mode .stats-tab-body {
+        background: #f4f5f7;
+      }
+      html.light-mode .stats-period-btn {
+        color: #666;
+      }
+      html.light-mode .stats-period-btn:active {
+        background: #e2e4ea;
+        color: #111;
+      }
+      html.light-mode .metric-kpi-card {
+        color: #777;
+      }
+      html.light-mode .chart-legend-btn {
+        color: #777;
+      }
+      html.light-mode .chart-legend-btn.active {
+        color: #1c1c1e;
+      }
+      html.light-mode .chart-tooltip {
+        background: #ffffff;
+        border-color: #dcdde2;
+        color: #1c1c1e;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      }
+      html.light-mode .chart-container svg line[stroke="#222"] {
+        stroke: #e2e4e8;
+      }
+      html.light-mode .chart-container svg line[stroke="#444"] {
+        stroke: #b5b8c0;
+      }
+      html.light-mode .chart-container svg text {
+        fill: #777;
+      }
+      html.light-mode .stats-summary-item span {
+        color: #777;
+      }
+      html.light-mode .compare-detail {
+        color: #6e6e73;
+      }
+      html.light-mode .on-target-day-target {
+        color: #777;
+      }
+      html.light-mode .error-banner {
+        background: #fdecea;
+        border-color: #f5c2c0;
+        color: #8b1e1c;
+      }
+      html.light-mode .error-msg-text {
+        color: #6e1c1a;
+      }
     </style>
   </head>
   <body>
@@ -1738,11 +2029,11 @@
               type="text"
               id="amount"
               class="dose-input"
-              placeholder="0.00"
+              :placeholder="isMg ? '0' : '0.00'"
               inputmode="numeric"
               enterkeyhint="done"
-              :value="amount"
-              :style="{ color: isScrubbingPast ? '#8e8e8e' : (isAmountNegative ? '#ef5350' : '#ffffff') }"
+              :value="formatDisplayAmountStr(amount)"
+              :style="{ color: isScrubbingPast ? '#8e8e8e' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff')) }"
               @input="onAmountInput"
               @keydown.enter.prevent="autoSubmit"
               @blur="handleAmountBlur"
@@ -1762,7 +2053,7 @@
             class="timeline-selected-readout"
             :style="{ color: getTimelineDotReadoutColor(activeSelectedDot) }"
           >
-            {{ activeSelectedDot.time }} · {{ activeSelectedDot.amount }} g<template v-if="activeSelectedDot.isOver"> - +{{ activeSelectedDot.overAmount.toFixed(2) }} g</template>
+            {{ activeSelectedDot.time }} · {{ formatMass(getParsedAmount(activeSelectedDot.amount)) }}<template v-if="activeSelectedDot.isOver"> - +{{ formatMass(activeSelectedDot.overAmount) }}</template>
           </span>
           <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
             {{ timelineScrubTime }}
@@ -1824,7 +2115,7 @@
           <div class="stat-tile clickable" @click="openStatsModal('rate')">
             <span class="stat-tile-label">Rate</span>
             <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
-            <span class="stat-tile-sub">Target: {{ currentRecRate.toFixed(2) }} g/h<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+            <span class="stat-tile-sub">Target: {{ formatRate(currentRecRate) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
           <div class="stat-tile clickable" @click="openTileInfo('elapsed')">
             <span class="stat-tile-label">Elapsed</span>
@@ -1838,13 +2129,13 @@
               type="text"
               id="wakeTime"
               class="tile-wake-input"
-              :readonly="!isWakeEditing"
               placeholder="--:--"
               maxlength="5"
               inputmode="numeric"
               enterkeyhint="done"
               :value="wakeTime"
               @click.stop="startWakeEdit($event)"
+              @focus="isWakeEditing = true"
               @input="onWakeInput"
               @keydown.enter.prevent="finishWakeEdit($event)"
               @blur="isWakeEditing = false; onWakeBlur()"
@@ -1854,12 +2145,12 @@
           </div>
           <div class="stat-tile clickable" @click="openStatsModal('total')">
             <span class="stat-tile-label">Total</span>
-            <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.dailyTotal : '0.00') }}</span>
+            <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.dailyTotal : '0.00') }}</span>
             <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
           </div>
           <div class="stat-tile clickable" @click="openTileInfo('average')">
             <span class="stat-tile-label">Average</span>
-            <span class="stat-tile-value">{{ cleanDisplay(stats ? stats.avgDose : '0.00 g') }}</span>
+            <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.avgDose : '0.00 g') }}</span>
             <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
           </div>
           <div class="stat-tile clickable" @click="showTileRangeModal = true">
@@ -1910,8 +2201,8 @@
                   class="dose-pill-input"
                   inputmode="numeric"
                   enterkeyhint="done"
-                  :placeholder="getTableSuggestedAmount(item) || '0.00'"
-                  :value="item.amount"
+                  :placeholder="formatDisplayAmountStr(getTableSuggestedAmount(item)) || (isMg ? '0' : '0.00')"
+                  :value="formatDisplayAmountStr(item.amount)"
                   @input="onTableAmountInput($event, item)"
                   @beforeinput="handleTableAmountBeforeInput($event, item)"
                   @keydown="handleTableAmountKeydown($event, item)"
@@ -1993,41 +2284,41 @@
 
           <div class="modal-inputs-row">
             <div class="modal-input-block">
-              <label for="settingsMaxInput">Max (g)</label>
+              <label for="settingsMaxInput">Max ({{ unitLabel }})</label>
               <input
                 type="text"
                 id="settingsMaxInput"
                 class="modal-num-input"
                 inputmode="numeric"
                 enterkeyhint="done"
-                :value="settingsForm.max"
-                @input="settingsForm.max = formatAmountStr($event.target.value); autoSaveSettings()"
+                :value="formatDisplayAmountStr(settingsForm.max)"
+                @input="settingsForm.max = parseUserMassInputToGramStr($event.target.value); autoSaveSettings()"
                 @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
             <div class="modal-input-block">
-              <label for="settingsRateInput">Rate (g/h)</label>
+              <label for="settingsRateInput">Rate ({{ rateUnitLabel }})</label>
               <input
                 type="text"
                 id="settingsRateInput"
                 class="modal-num-input"
                 inputmode="numeric"
                 enterkeyhint="done"
-                :value="settingsForm.rate"
-                @input="settingsForm.rate = formatAmountStr($event.target.value); syncQuitDaysFromStep(); autoSaveSettings()"
+                :value="formatDisplayAmountStr(settingsForm.rate)"
+                @input="settingsForm.rate = parseUserMassInputToGramStr($event.target.value); syncQuitDaysFromStep(); autoSaveSettings()"
                 @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
             <div class="modal-input-block">
-              <label for="settingsDropInput">Drop (g/h)</label>
+              <label for="settingsDropInput">Drop ({{ rateUnitLabel }})</label>
               <input
                 type="text"
                 id="settingsDropInput"
                 class="modal-num-input"
                 inputmode="numeric"
                 enterkeyhint="done"
-                :value="settingsForm.stepDrop"
-                @input="settingsForm.stepDrop = formatAmountStr($event.target.value); syncQuitDaysFromStep(); autoSaveSettings()"
+                :value="formatDisplayAmountStr(settingsForm.stepDrop)"
+                @input="settingsForm.stepDrop = parseUserMassInputToGramStr($event.target.value); syncQuitDaysFromStep(); autoSaveSettings()"
                 @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
@@ -2095,6 +2386,22 @@
               <div class="taper-status-track">
                 <div class="taper-status-fill" :style="{ width: settingsTaperStatus.rateStepPct + '%', background: '#81c784' }"></div>
               </div>
+            </div>
+          </div>
+
+          <div class="settings-toggle-row">
+            <label style="margin: 0;">Appearance</label>
+            <div class="day-type-container" style="height: 26px;">
+              <button type="button" class="day-type-btn" :class="{ active: themeMode === 'dark' }" @click="setThemeMode('dark')">Dark</button>
+              <button type="button" class="day-type-btn" :class="{ active: themeMode === 'light' }" @click="setThemeMode('light')">Light</button>
+            </div>
+          </div>
+
+          <div class="settings-toggle-row">
+            <label style="margin: 0;">Unit</label>
+            <div class="day-type-container" style="height: 26px;">
+              <button type="button" class="day-type-btn" :class="{ active: unitMode === 'g' }" @click="setUnitMode('g')">g</button>
+              <button type="button" class="day-type-btn" :class="{ active: unitMode === 'mg' }" @click="setUnitMode('mg')">mg</button>
             </div>
           </div>
 
@@ -2170,7 +2477,7 @@
           </div>
 
           <template v-if="activeTileInfoModal === 'elapsed'">
-            <div class="tile-info-list" :style="(!isPastDate && elapsedTileDetails.maxAtTime) ? {} : { marginBottom: '0' }">
+            <div class="tile-info-list" style="margin-bottom: 0;">
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Doses used</span>
                 <span class="tile-info-val">{{ elapsedTileDetails.usedCount }} / 8 ({{ elapsedTileDetails.leftCount }} left)</span>
@@ -2184,17 +2491,13 @@
                 <span class="tile-info-val" style="color: #ef5350;">{{ elapsedTileDetails.zeroAtText }}</span>
               </div>
               <div v-if="elapsedTileDetails.maxAtText !== '-'" class="tile-info-row">
-                <span class="tile-info-lbl">Max dose ({{ currentCap.toFixed(2) }} g) at</span>
+                <span class="tile-info-lbl">Max dose ({{ formatMass(currentCap) }}) at</span>
                 <span class="tile-info-val" style="color: #81c784;">{{ elapsedTileDetails.maxAtText }}</span>
               </div>
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Bedtime window</span>
                 <span class="tile-info-val">{{ elapsedTileDetails.bedWindowText }}</span>
               </div>
-            </div>
-
-            <div v-if="!isPastDate && elapsedTileDetails.maxAtTime" class="tile-info-actions">
-              <button type="button" class="tile-info-action-btn" @click="jumpToMaxDoseTime">Jump to {{ elapsedTileDetails.maxAtTime }}</button>
             </div>
           </template>
 
@@ -2206,10 +2509,10 @@
               </div>
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Max dose</span>
-                <span class="tile-info-val" :style="{ color: averageTileDetails.maxOverCap ? '#ef5350' : '#ececec' }">{{ averageTileDetails.maxDose }}</span>
+                <span class="tile-info-val" :style="{ color: averageTileDetails.maxOverCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ececec') }">{{ averageTileDetails.maxDose }}</span>
               </div>
               <div class="tile-info-row">
-                <span class="tile-info-lbl">Avg vs Cap ({{ currentCap.toFixed(2) }} g)</span>
+                <span class="tile-info-lbl">Avg vs Cap ({{ formatMass(currentCap) }})</span>
                 <span class="tile-info-val" :style="{ color: averageTileDetails.avgVsCapColor }">{{ averageTileDetails.avgVsCapText }}</span>
               </div>
               <div class="tile-info-row">
@@ -2252,17 +2555,17 @@
             </div>
 
             <div class="metric-kpi-grid">
-              <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.total }" style="--kpi-color: #81c784;" @click="toggleStatsMetric('total')">Gram</button>
+              <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.total }" style="--kpi-color: #81c784;" @click="toggleStatsMetric('total')">{{ isMg ? 'mg' : 'Gram' }}</button>
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.rate }" style="--kpi-color: #ef5350;" @click="toggleStatsMetric('rate')">Rate</button>
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.awake }" style="--kpi-color: #5EA8F0;" @click="toggleStatsMetric('awake')">Awake</button>
             </div>
 
             <div class="chart-legend-row">
               <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
-                <span class="chart-legend-line" :style="{ background: chartData.isMulti ? '#ccc' : chartTheme.color }"></span>Actual
+                <span class="chart-legend-line" :style="{ background: chartData.isMulti ? (themeMode === 'light' ? '#555' : '#ccc') : chartTheme.color }"></span>Actual
               </button>
               <button type="button" class="chart-legend-btn" :class="{ active: chartLines.target }" @click="toggleChartLine('target')">
-                <span class="chart-legend-line dashed" :style="{ borderTopColor: chartData.isMulti ? '#eee' : chartTheme.targetColor }"></span>Target
+                <span class="chart-legend-line dashed" :style="{ borderTopColor: chartData.isMulti ? (themeMode === 'light' ? '#999' : '#eee') : chartTheme.targetColor }"></span>Target
               </button>
               <button type="button" class="chart-legend-btn" :class="{ active: chartLines.ma7 }" @click="toggleChartLine('ma7')">
                 <span class="chart-legend-line" :style="{ background: chartData.isMulti ? '#888' : chartTheme.avgColor }"></span>Average
@@ -2528,7 +2831,7 @@
                 <div class="progress-meta-grid">
                   <div class="progress-meta-cell">
                     <span class="progress-meta-lbl">Start</span>
-                    <span class="progress-meta-val">{{ taperProgress.startRate }} g/h</span>
+                    <span class="progress-meta-val">{{ formatRate(parseFloat(taperProgress.startRate)) }}</span>
                   </div>
                   <div class="progress-meta-cell">
                     <span class="progress-meta-lbl">{{ taperProgress.isEst ? 'Target' : 'Current' }}</span>
@@ -2955,6 +3258,85 @@
           const settingsVersion = ref(0);
           const historyCacheVersion = ref(0);
           const cloudSettings = ref(safeStorageGet(CLOUD_SETTINGS_CACHE_KEY, true) || {});
+
+          const THEME_CACHE_KEY = 'taper_theme_v1';
+          const UNIT_CACHE_KEY = 'taper_unit_v1';
+
+          const themeMode = ref(safeStorageGet(THEME_CACHE_KEY, false) === 'light' ? 'light' : 'dark');
+          const setThemeMode = (mode) => {
+            const next = mode === 'light' ? 'light' : 'dark';
+            themeMode.value = next;
+            safeStorageSet(THEME_CACHE_KEY, next);
+            document.documentElement.classList.toggle('light-mode', next === 'light');
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#f2f2f4' : '#181818');
+          };
+
+          const unitMode = ref(safeStorageGet(UNIT_CACHE_KEY, false) === 'mg' ? 'mg' : 'g');
+          const isMg = computed(() => unitMode.value === 'mg');
+          const unitLabel = computed(() => isMg.value ? 'mg' : 'g');
+          const rateUnitLabel = computed(() => isMg.value ? 'mg/h' : 'g/h');
+          const setUnitMode = (u) => {
+            const next = u === 'mg' ? 'mg' : 'g';
+            unitMode.value = next;
+            safeStorageSet(UNIT_CACHE_KEY, next);
+          };
+
+          const formatMass = (grams, decimals = 2) => {
+            if (grams === null || grams === undefined || isNaN(grams)) return '-';
+            if (isMg.value) return `${Math.round(Number(grams) * 1000)} mg`;
+            return `${Number(grams).toFixed(decimals)} g`;
+          };
+          const formatMassSigned = (grams, decimals = 2) => {
+            if (grams === null || grams === undefined || isNaN(grams)) return '-';
+            if (isMg.value) {
+              const m = Math.round(Number(grams) * 1000);
+              return `${m > 0 ? '+' : ''}${m} mg`;
+            }
+            const sign = Number(grams) > 0.0005 ? '+' : '';
+            return `${sign}${Number(grams).toFixed(decimals)} g`;
+          };
+          const formatRate = (gPerH, decimals = 2) => {
+            if (gPerH === null || gPerH === undefined || isNaN(gPerH)) return '-';
+            if (isMg.value) return `${Math.round(Number(gPerH) * 1000)} mg/h`;
+            return `${Number(gPerH).toFixed(decimals)} g/h`;
+          };
+          const formatRateSigned = (gPerH, decimals = 2) => {
+            if (gPerH === null || gPerH === undefined || isNaN(gPerH)) return '-';
+            if (isMg.value) {
+              const m = Math.round(Number(gPerH) * 1000);
+              return `${m > 0 ? '+' : ''}${m} mg/h`;
+            }
+            const sign = Number(gPerH) > 0.0005 ? '+' : '';
+            return `${sign}${Number(gPerH).toFixed(decimals)} g/h`;
+          };
+          const formatDisplayAmountStr = (gramStr) => {
+            if (gramStr === null || gramStr === undefined || gramStr === '') return '';
+            if (!isMg.value) return String(gramStr);
+            const s = String(gramStr).trim();
+            if (!s) return '';
+            const n = parseFloat(s.replace(',', '.'));
+            if (isNaN(n)) return s;
+            return String(Math.round(n * 1000));
+          };
+          const parseUserMassInputToGramStr = (rawVal, allowNegative = false) => {
+            if (!isMg.value) return formatAmountStr(rawVal);
+            const str = String(rawVal || '').trim();
+            const neg = allowNegative && str.startsWith('-');
+            const digits = str.replace(/[^0-9]/g, '');
+            if (!digits) return '';
+            const mg = parseInt(digits, 10);
+            if (isNaN(mg)) return '';
+            const g = (neg ? -mg : mg) / 1000;
+            return g.toFixed(3).replace(/0$/, '');
+          };
+          const cleanDisplayMass = (str) => {
+            const c = cleanDisplay(str);
+            if (c === '-') return '-';
+            const num = parseFloat(c.replace(/[^0-9.\-]/g, ''));
+            if (isNaN(num)) return c;
+            return formatMass(num);
+          };
 
           const savedPricing = safeStorageGet(PRICING_CACHE_KEY, true);
           const pricing = reactive({
@@ -3814,7 +4196,7 @@
             }
             const inp = document.getElementById('amount');
             if (inp) {
-              inp.value = amount.value;
+              inp.value = formatDisplayAmountStr(amount.value);
               if (document.activeElement === inp) inp.blur();
             }
 
@@ -4014,14 +4396,15 @@
               filterMaxM
             );
             if (totalForRate <= 0) return '-';
-            return `${(totalForRate / effHours).toFixed(2)} g/h`;
+            return formatRate(totalForRate / effHours);
           });
 
           const rateColor = computed(() => {
             const rawRateStr = actualDayRate.value;
             if (rawRateStr === '-') return '#888';
-            const rVal = parseFloat(rawRateStr);
+            let rVal = parseFloat(rawRateStr);
             if (isNaN(rVal)) return '#888';
+            if (String(rawRateStr).includes('mg/h')) rVal = rVal / 1000;
             const target = currentRecRate.value;
             return (rVal <= target + 0.01) ? '#81c784' : '#ef5350';
           });
@@ -4146,8 +4529,7 @@
               const recRate = currentRecRate.value;
               const nextCap = currentCap.value;
               if (rawNet !== null) {
-                const sign = rawNet > 0.005 ? '+' : '';
-                headroomText = `${sign}${rawNet.toFixed(2)} g`;
+                headroomText = formatMassSigned(rawNet);
                 headroomColor = rawNet < -0.005 ? '#ef5350' : '#81c784';
                 if (!isPastDate.value && doseDate.value === getTodayDateStr() && recRate > 0 && usedCount < 8) {
                   if (rawNet < -0.005) {
@@ -4224,14 +4606,14 @@
             }
 
             return {
-              minDose: `${minA.toFixed(2)} g`,
-              maxDose: `${maxA.toFixed(2)} g`,
+              minDose: formatMass(minA),
+              maxDose: formatMass(maxA),
               maxOverCap: maxA > cap + 0.011,
-              avgVsCapText: `${sign}${diffCap.toFixed(2)} g`,
+              avgVsCapText: formatMassSigned(diffCap),
               avgVsCapColor: diffCap > 0.005 ? '#ef5350' : '#81c784',
               minGap: gaps.length ? formatMinutesToHM(Math.min(...gaps)) : '-',
               maxGap: gaps.length ? formatMinutesToHM(Math.max(...gaps)) : '-',
-              doses: validDoses.map(d => `${d.time} · ${getParsedAmount(d.amount).toFixed(2)} g`)
+              doses: validDoses.map(d => `${d.time} · ${formatMass(getParsedAmount(d.amount))}`)
             };
           });
 
@@ -4285,13 +4667,13 @@
             return {
               stepDays,
               capDayInStep: capCycle.dayInStep,
-              curCap: `${curCapNum.toFixed(2)} g`,
-              nextCap: `${nextCapNum.toFixed(2)} g`,
+              curCap: formatMass(curCapNum),
+              nextCap: formatMass(nextCapNum),
               nextCapDate: formatDateShort(curDateObj, capCycle.remDays),
               capStepPct: capCycle.pct,
               rateDayInStep: rateCycle.dayInStep,
-              curRate: `${curRateNum.toFixed(2)} g/h`,
-              nextRate: `${nextRateNum.toFixed(2)} g/h`,
+              curRate: formatRate(curRateNum),
+              nextRate: formatRate(nextRateNum),
               nextRateDate: formatDateShort(curDateObj, rateCycle.remDays),
               rateStepPct: rateCycle.pct
             };
@@ -4315,7 +4697,7 @@
             const rawNet = (effH * recRate) - consumedTotal;
             const addable = rawNet > 0 ? Math.min(rawNet, remainingSlots * cap) : 0;
             const projVal = consumedTotal + addable;
-            return `Est: ${projVal.toFixed(2)} g`;
+            return `Est: ${formatMass(projVal)}`;
           });
 
           const eodProjectionColor = computed(() => {
@@ -4326,8 +4708,9 @@
             if (textVal === '' || textVal === 'Est: -') return '#787878';
             const parts = textVal.split(' ');
             if (parts.length < 2) return '#787878';
-            const estNum = parseFloat(parts[1]);
+            let estNum = parseFloat(parts[1]);
             if (isNaN(estNum)) return '#787878';
+            if (textVal.includes('mg')) estNum = estNum / 1000;
 
             const pastTotals = [];
             for (let offset = 1; offset <= 7; offset++) {
@@ -4357,7 +4740,7 @@
                 total: '-',
                 weekDiffText: '-',
                 weekDiffColor: '#aaa',
-                rateText: `${currentRecRate.value.toFixed(2)} g/h`,
+                rateText: formatRate(currentRecRate.value),
                 rateColor: '#a5d6a7'
               };
             }
@@ -4380,7 +4763,7 @@
             });
             const consumedTotal = dosesUpToTarget.reduce((s, d) => s + getParsedAmount(d.amount), 0);
             const newTotalVal = isNeg ? consumedTotal : (consumedTotal + ghostTotal + amtVal);
-            const newTotal = newTotalVal.toFixed(2) + ' g';
+            const newTotal = formatMass(newTotalVal);
 
             let weekDiffText = '-';
             let weekDiffColor = '#888';
@@ -4403,8 +4786,7 @@
               if (totals.length > 0) {
                 const avgTotal = totals.reduce((a, b) => a + b, 0) / totals.length;
                 const diff = newTotalVal - avgTotal;
-                const sign = diff > 0 ? '+' : '';
-                weekDiffText = `${sign}${diff.toFixed(2)} g`;
+                weekDiffText = formatMassSigned(diff);
                 weekDiffColor = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
               }
             }
@@ -4431,7 +4813,7 @@
                   total: newTotal,
                   weekDiffText,
                   weekDiffColor,
-                  rateText: `${recRate.toFixed(2)} g/h`,
+                  rateText: formatRate(recRate),
                   rateColor: '#81c784'
                 };
               }
@@ -4457,7 +4839,7 @@
               total: newTotal,
               weekDiffText,
               weekDiffColor,
-              rateText: `${resultingRate.toFixed(2)} g/h`,
+              rateText: formatRate(resultingRate),
               rateColor: col
             };
           });
@@ -5373,13 +5755,11 @@
           const isWakeEditing = ref(false);
           const startWakeEdit = (e) => {
             isWakeEditing.value = true;
-            nextTick(() => {
-              const el = e?.target || document.getElementById('wakeTime');
-              if (el) {
-                el.focus();
-                el.select();
-              }
-            });
+            const el = e?.target || document.getElementById('wakeTime');
+            if (el) {
+              el.focus();
+              try { el.setSelectionRange(0, (el.value || '').length); } catch (_) {}
+            }
           };
 
           const finishWakeEdit = (e) => {
@@ -5427,8 +5807,16 @@
           const onAmountInput = (e) => {
             clearDoseResetTimer();
             isUserModified.value = true;
-            amount.value = formatAmountStr(e.target.value);
-            e.target.value = amount.value;
+            if (isMg.value) {
+              const raw = String(e.target.value || '');
+              const neg = raw.trim().startsWith('-');
+              const digits = raw.replace(/[^0-9]/g, '');
+              e.target.value = digits ? ((neg ? '-' : '') + digits) : (neg ? '-' : '');
+              amount.value = parseUserMassInputToGramStr(e.target.value, true);
+            } else {
+              amount.value = formatAmountStr(e.target.value);
+              e.target.value = amount.value;
+            }
           };
 
           const handleAmountBlur = () => {
@@ -5718,6 +6106,12 @@
           };
 
           const onTableAmountInput = (e, item) => {
+            if (isMg.value) {
+              const digits = String(e.target.value || '').replace(/[^0-9]/g, '');
+              e.target.value = digits;
+              item.amount = parseUserMassInputToGramStr(digits, false);
+              return;
+            }
             const formatted = formatAmountStr(e.target.value);
             item.amount = formatted;
             e.target.value = formatted;
@@ -5741,6 +6135,7 @@
           };
 
           const handleTableAmountBeforeInput = (e, item) => {
+            if (isMg.value) return;
             if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
               e.preventDefault();
               stepDeleteTableAmount(item);
@@ -5807,7 +6202,7 @@
                 const consumed = getEffectiveConsumedSinceWake(validUpTo, wakeM, recRate, curM);
                 if (effH && effH > 0 && consumed > 0) {
                   const rVal = consumed / effH;
-                  rateText = `${rVal.toFixed(2)} g/h`;
+                  rateText = formatRate(rVal);
                   rateColor = rVal <= recRate + 0.011 ? '#81c784' : '#ef5350';
                 }
               }
@@ -6570,7 +6965,8 @@
 
               let todayRate = null;
               if (doseDate.value === todayStr && actualDayRate.value !== '-') {
-                const parsedLive = parseFloat(actualDayRate.value);
+                let parsedLive = parseFloat(actualDayRate.value);
+                if (String(actualDayRate.value).includes('mg/h')) parsedLive = parsedLive / 1000;
                 if (!isNaN(parsedLive) && parsedLive > 0) {
                   todayRate = parsedLive;
                 }
@@ -6668,8 +7064,8 @@
               if (!vals.length) return '-';
               const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
               if (metric === 'awake') return formatMinHHMM(avg);
-              if (metric === 'rate') return `${avg.toFixed(2)} g/h`;
-              return `${avg.toFixed(1)} g`;
+              if (metric === 'rate') return formatRate(avg);
+              return formatMass(avg, 1);
             };
             return {
               total: avgFor('total'),
@@ -6744,11 +7140,10 @@
             if (!isRate) {
               const rawDiff = (curAvg - prevAvg) * activeStatsRange.value;
               const diff = Math.abs(rawDiff) < 0.005 ? 0 : rawDiff;
-              const sign = diff > 0 ? '+' : '';
               const color = diff > 0 ? '#ef5350' : (diff < 0 ? '#81c784' : '#aaa');
               const hufDiff = formatHufDiff(diff);
               return {
-                text: `${sign}${diff.toFixed(2)} g`,
+                text: formatMassSigned(diff),
                 color,
                 costText: hufDiff.text,
                 costColor: hufDiff.color
@@ -6756,10 +7151,9 @@
             }
             const rawDiff = curAvg - prevAvg;
             const diff = Math.abs(rawDiff) < 0.005 ? 0 : rawDiff;
-            const sign = diff > 0 ? '+' : '';
             const color = diff > 0 ? '#ef5350' : (diff < 0 ? '#81c784' : '#aaa');
             return {
-              text: `${sign}${diff.toFixed(2)} g/h`,
+              text: formatRateSigned(diff),
               color,
               costText: '-',
               costColor: '#666'
@@ -6851,8 +7245,8 @@
             }
 
             return {
-              avgRateText: `${avgRate.toFixed(2)} g/h`,
-              avgTargetText: `${avgTarget.toFixed(2)} g/h`,
+              avgRateText: formatRate(avgRate),
+              avgTargetText: formatRate(avgTarget),
               streakText: `${streak}d`
             };
           });
@@ -6953,14 +7347,12 @@
               };
             }
 
-            const unit = isRate ? 'g/h' : 'g';
-
             return {
               isEst,
-              total: isRate ? '-' : `${sum.toFixed(2)} g`,
-              avg: `${avg.toFixed(2)} ${unit}`,
-              min: `${minVal.toFixed(2)} ${unit}`,
-              max: `${maxVal.toFixed(2)} ${unit}`,
+              total: isRate ? '-' : formatMass(sum),
+              avg: isRate ? formatRate(avg) : formatMass(avg),
+              min: isRate ? formatRate(minVal) : formatMass(minVal),
+              max: isRate ? formatRate(maxVal) : formatMass(maxVal),
               totalCost: isRate ? '-' : formatHuf(sum),
               avgCost: isRate ? '-' : formatHuf(avg),
               minCost: isRate ? '-' : formatHuf(minVal),
@@ -7082,9 +7474,9 @@
               ma7Points,
               areaPoints: areaArr.join(' '),
               dots: days.length <= 31 ? validCoords : [],
-              yMaxLabel: isAwake ? formatMinHHMM(yMax) : yMax.toFixed(dec),
-              yMidLabel: isAwake ? formatMinHHMM((yMin + yMax) / 2) : ((yMin + yMax) / 2).toFixed(dec),
-              yMinLabel: isAwake ? formatMinHHMM(yMin) : yMin.toFixed(dec),
+              yMaxLabel: isAwake ? formatMinHHMM(yMax) : (isMg.value ? String(Math.round(yMax * 1000)) : yMax.toFixed(dec)),
+              yMidLabel: isAwake ? formatMinHHMM((yMin + yMax) / 2) : (isMg.value ? String(Math.round(((yMin + yMax) / 2) * 1000)) : ((yMin + yMax) / 2).toFixed(dec)),
+              yMinLabel: isAwake ? formatMinHHMM(yMin) : (isMg.value ? String(Math.round(yMin * 1000)) : yMin.toFixed(dec)),
               firstDate: days[0].date.substring(5),
               midDate: days.length > 2 ? days[Math.floor(days.length / 2)].date.substring(5) : '',
               lastDate: days[days.length - 1].date.substring(5)
@@ -7160,9 +7552,8 @@
                 return pt.hasData ? formatMinHHMM(pt.val) : '16:00';
               }
               const isRate = metric === 'rate';
-              const unit = isRate ? 'g/h' : 'g';
-              if (pt.hasData) return `${pt.val.toFixed(2)} ${unit}`;
-              if (pt.targetVal !== null && pt.targetVal >= 0) return `${pt.targetVal.toFixed(2)} ${unit}`;
+              if (pt.hasData) return isRate ? formatRate(pt.val) : formatMass(pt.val);
+              if (pt.targetVal !== null && pt.targetVal >= 0) return isRate ? formatRate(pt.targetVal) : formatMass(pt.targetVal);
               return '-';
             };
 
@@ -7192,14 +7583,16 @@
                 singleLabel = pt.hasData ? `${formatMinHHMM(pt.val)} / 16:00` : '16:00';
               } else {
                 const isRate = s.metric === 'rate';
-                const unit = isRate ? 'g/h' : 'g';
+                const unit = isRate ? rateUnitLabel.value : unitLabel.value;
                 const fmtTarget = (v) => {
+                  if (isMg.value) return String(Math.round(v * 1000));
                   if (!isRate) return v.toFixed(2);
                   const r3 = Math.round(v * 1000) / 1000;
                   return Math.abs(r3 * 100 - Math.round(r3 * 100)) < 0.001 ? r3.toFixed(2) : r3.toFixed(3);
                 };
+                const fmtActual = (v) => isMg.value ? String(Math.round(v * 1000)) : v.toFixed(2);
                 const tStr = (pt.targetVal !== null && pt.targetVal >= 0) ? ` / ${fmtTarget(pt.targetVal)}` : '';
-                singleLabel = pt.hasData ? `${pt.val.toFixed(2)}${tStr} ${unit}` : ((pt.targetVal !== null && pt.targetVal >= 0) ? `${fmtTarget(pt.targetVal)} ${unit}` : '-');
+                singleLabel = pt.hasData ? `${fmtActual(pt.val)}${tStr} ${unit}` : ((pt.targetVal !== null && pt.targetVal >= 0) ? `${fmtTarget(pt.targetVal)} ${unit}` : '-');
               }
             }
 
@@ -7236,9 +7629,9 @@
 
           const formatDiffObj = (diff, unit) => {
             if (diff === null || isNaN(diff)) return { text: '-', color: '#666', raw: null };
-            const sign = diff > 0 ? '+' : '';
             const color = diff > 0.005 ? '#ef5350' : (diff < -0.005 ? '#81c784' : '#aaa');
-            return { text: `${sign}${diff.toFixed(2)} ${unit}`, color, raw: diff };
+            const text = (unit === 'g/h') ? formatRateSigned(diff) : formatMassSigned(diff);
+            return { text, color, raw: diff };
           };
 
           const getCurrentAwakeMinutes = (tStats, todayStr) => {
@@ -7311,13 +7704,13 @@
               dose: formatDiffObj(doseDiff, 'g'),
               rate: formatDiffObj(rateDiff, 'g/h'),
               awakeStr: formatAwakeMin(awakeMinNow),
-              todayDose: todaySnap ? `${todaySnap.total.toFixed(2)} g` : '-',
-              prevDose: prevSnap ? `${prevSnap.total.toFixed(2)} g` : '-',
+              todayDose: todaySnap ? formatMass(todaySnap.total) : '-',
+              prevDose: prevSnap ? formatMass(prevSnap.total) : '-',
               todayCost: todaySnap ? formatHuf(todaySnap.total) : '-',
               prevCost: prevSnap ? formatHuf(prevSnap.total) : '-',
               diffCost: formatHufDiff(doseDiff),
-              todayRate: (todaySnap && todaySnap.rate !== null) ? `${todaySnap.rate.toFixed(2)} g/h` : '-',
-              prevRate: (prevSnap && prevSnap.rate !== null) ? `${prevSnap.rate.toFixed(2)} g/h` : '-'
+              todayRate: (todaySnap && todaySnap.rate !== null) ? formatRate(todaySnap.rate) : '-',
+              prevRate: (prevSnap && prevSnap.rate !== null) ? formatRate(prevSnap.rate) : '-'
             };
           };
 
@@ -7382,7 +7775,7 @@
             let avgCostStr = '-';
             if (totals.length > 0) {
               const avgTotal = totals.reduce((a, b) => a + b, 0) / totals.length;
-              avgDoseStr = `${avgTotal.toFixed(2)} g`;
+              avgDoseStr = formatMass(avgTotal);
               avgCostStr = formatHuf(avgTotal);
               doseDiff = todaySnap.total - avgTotal;
             }
@@ -7391,7 +7784,7 @@
             let avgRateStr = '-';
             if (rates.length > 0 && todaySnap.rate !== null) {
               const avgRate = rates.reduce((a, b) => a + b, 0) / rates.length;
-              avgRateStr = `${avgRate.toFixed(2)} g/h`;
+              avgRateStr = formatRate(avgRate);
               rateDiff = todaySnap.rate - avgRate;
             }
 
@@ -7399,12 +7792,12 @@
               dose: formatDiffObj(doseDiff, 'g'),
               rate: formatDiffObj(rateDiff, 'g/h'),
               awakeStr: formatAwakeMin(awakeMinNow),
-              todayDose: `${todaySnap.total.toFixed(2)} g`,
+              todayDose: formatMass(todaySnap.total),
               avgDose: avgDoseStr,
               todayCost: formatHuf(todaySnap.total),
               avgCost: avgCostStr,
               diffCost: formatHufDiff(doseDiff),
-              todayRate: todaySnap.rate !== null ? `${todaySnap.rate.toFixed(2)} g/h` : '-',
+              todayRate: todaySnap.rate !== null ? formatRate(todaySnap.rate) : '-',
               avgRate: avgRateStr
             };
           };
@@ -7529,7 +7922,7 @@
             return {
               isEst,
               startRate: startRate.toFixed(2),
-              curRate: `${curDisp} g/h`,
+              curRate: isMg.value ? formatRate(rawCurRate) : `${curDisp} g/h`,
               pct: parseFloat(pct.toFixed(1)),
               pctText: `${pct.toFixed(1)}%`,
               zeroDateText
@@ -7614,7 +8007,7 @@
 
             return {
               isEst,
-              text: `${gSign}${roundedG.toFixed(1)} g · ${savedMoneyText}`,
+              text: `${isMg.value ? formatMassSigned(roundedG) : `${gSign}${roundedG.toFixed(1)} g`} · ${savedMoneyText}`,
               baseText: '',
               color
             };
@@ -7721,6 +8114,8 @@
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
+            themeMode, setThemeMode, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
+            formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
             isWakeEditing, startWakeEdit, finishWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
