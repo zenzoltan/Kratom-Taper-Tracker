@@ -14,7 +14,7 @@
           if (localStorage.getItem('taper_theme_v1') === 'light') {
             document.documentElement.classList.add('light-mode');
             var m = document.querySelector('meta[name="theme-color"]');
-            if (m) m.setAttribute('content', '#f2f2f4');
+            if (m) m.setAttribute('content', '#dcdde2');
           }
         } catch (_) {}
       })();
@@ -1092,11 +1092,55 @@
         background: #282828;
         color: #888;
         border: none;
-        border-radius: 6px;
-        padding: 4px 10px;
+        border-radius: 999px;
+        padding: 5px 13px;
         font-size: 10.5px;
         font-weight: 700;
         cursor: pointer;
+      }
+      .settings-pill-group {
+        display: inline-flex;
+        align-items: center;
+        height: 28px;
+        background: #181818;
+        border-radius: 999px;
+        padding: 2px;
+        gap: 2px;
+      }
+      .settings-pill-btn {
+        height: 24px;
+        padding: 0 11px;
+        background: transparent;
+        color: #6e6e6e;
+        border: none;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.15s, color 0.15s;
+      }
+      .settings-pill-btn.circle {
+        width: 24px;
+        padding: 0;
+        border-radius: 50%;
+      }
+      .settings-pill-btn.active {
+        background: #2c2d30;
+        color: #ffffff;
+      }
+      html.light-mode .settings-pill-group {
+        background: #e2e4e9;
+      }
+      html.light-mode .settings-pill-btn {
+        color: #6e6e73;
+      }
+      html.light-mode .settings-pill-btn.active {
+        background: #ffffff;
+        color: #111111;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
       }
       .settings-toggle-btn.active {
         background: rgba(129, 199, 132, 0.22);
@@ -1665,32 +1709,32 @@
       /* --- LIGHT MODE --- */
       html.light-mode,
       html.light-mode body {
-        background: #f2f2f4;
+        background: #dcdde2;
         color: #1c1c1e;
       }
       html.light-mode .profile-avatar,
       html.light-mode .settings-btn {
-        background: #e4e5e9;
+        background: #cfd1d8;
         color: #1c1c1e;
       }
       html.light-mode .profile-toggle-btn:active .profile-avatar,
       html.light-mode .settings-btn:active {
-        background: #d5d7dd;
+        background: #c2c4cc;
       }
       html.light-mode .date-picker-container {
-        background: #e4e5e9;
+        background: #cfd1d8;
       }
       html.light-mode .date-display-text {
         color: #1c1c1e;
       }
       html.light-mode .date-nav-btn {
-        color: #666;
+        color: #555;
       }
       html.light-mode .date-nav-btn:active {
         color: #111;
       }
       html.light-mode .day-type-container {
-        background: #e4e5e9;
+        background: #cfd1d8;
       }
       html.light-mode .day-type-btn {
         color: #6e6e73;
@@ -1728,10 +1772,10 @@
         color: #555;
       }
       html.light-mode .timeline-bar {
-        background: #e2e4e8;
+        background: #cbced6;
       }
       html.light-mode .timeline-awake-fill {
-        background: rgba(67, 160, 71, 0.14);
+        background: rgba(67, 160, 71, 0.16);
       }
       html.light-mode .timeline-wake-line {
         background: rgba(20, 20, 22, 0.55);
@@ -1740,7 +1784,7 @@
         background: #1c1c1e;
       }
       html.light-mode .timeline-dot {
-        border-color: #f2f2f4;
+        border-color: #dcdde2;
       }
       html.light-mode .timeline-hour-lbl {
         color: #888;
@@ -1779,8 +1823,8 @@
         border-color: #c5c8d0;
       }
       html.light-mode .dose-rail-dot.empty {
-        background: #f2f2f4;
-        border-color: #b5b8c0;
+        background: #dcdde2;
+        border-color: #9fa3ad;
       }
       html.light-mode .dose-pill-gap {
         color: #86868b;
@@ -2391,17 +2435,17 @@
 
           <div class="settings-toggle-row">
             <label style="margin: 0;">Appearance</label>
-            <div class="day-type-container" style="height: 26px;">
-              <button type="button" class="day-type-btn" :class="{ active: themeMode === 'dark' }" @click="setThemeMode('dark')">Dark</button>
-              <button type="button" class="day-type-btn" :class="{ active: themeMode === 'light' }" @click="setThemeMode('light')">Light</button>
+            <div class="settings-pill-group">
+              <button type="button" class="settings-pill-btn" :class="{ active: themeMode === 'dark' }" @click="setThemeMode('dark')">Dark</button>
+              <button type="button" class="settings-pill-btn" :class="{ active: themeMode === 'light' }" @click="setThemeMode('light')">Light</button>
             </div>
           </div>
 
           <div class="settings-toggle-row">
             <label style="margin: 0;">Unit</label>
-            <div class="day-type-container" style="height: 26px;">
-              <button type="button" class="day-type-btn" :class="{ active: unitMode === 'g' }" @click="setUnitMode('g')">g</button>
-              <button type="button" class="day-type-btn" :class="{ active: unitMode === 'mg' }" @click="setUnitMode('mg')">mg</button>
+            <div class="settings-pill-group">
+              <button type="button" class="settings-pill-btn circle" :class="{ active: unitMode === 'g' }" @click="setUnitMode('g')">g</button>
+              <button type="button" class="settings-pill-btn" :class="{ active: unitMode === 'mg' }" @click="setUnitMode('mg')">mg</button>
             </div>
           </div>
 
@@ -3269,7 +3313,7 @@
             safeStorageSet(THEME_CACHE_KEY, next);
             document.documentElement.classList.toggle('light-mode', next === 'light');
             const metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#f2f2f4' : '#181818');
+            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#dcdde2' : '#181818');
           };
 
           const unitMode = ref(safeStorageGet(UNIT_CACHE_KEY, false) === 'mg' ? 'mg' : 'g');
@@ -4255,9 +4299,12 @@
 
           const doseFillState = computed(() => {
             nowTick.value;
+            const isLight = themeMode.value === 'light';
+            const greenFill = isLight ? 'rgba(102, 187, 106, 0.45)' : 'rgba(129, 199, 132, 0.22)';
+            const redFill = isLight ? 'rgba(239, 83, 80, 0.36)' : 'rgba(239, 83, 80, 0.26)';
             const cap = currentCap.value;
             if (isPastDate.value || cap <= 0) {
-              return { percent: 0, color: 'rgba(129, 199, 132, 0.22)' };
+              return { percent: 0, color: greenFill };
             }
 
             if (isDraggingDose.value) {
@@ -4268,7 +4315,7 @@
 
               return {
                 percent,
-                color: isOver ? 'rgba(239, 83, 80, 0.26)' : 'rgba(129, 199, 132, 0.22)'
+                color: isOver ? redFill : greenFill
               };
             }
 
@@ -4281,7 +4328,7 @@
                 const percent = Math.min(100, Math.max(0, (Math.abs(projected) / cap) * 100));
                 return {
                   percent,
-                  color: isNeg ? 'rgba(239, 83, 80, 0.26)' : 'rgba(129, 199, 132, 0.22)'
+                  color: isNeg ? redFill : greenFill
                 };
               }
             }
@@ -4290,7 +4337,7 @@
             const percent = amtVal > 0 ? Math.min(100, Math.max(0, (amtVal / cap) * 100)) : 0;
             return {
               percent,
-              color: isAmountNegative.value ? 'rgba(239, 83, 80, 0.26)' : 'rgba(129, 199, 132, 0.22)'
+              color: isAmountNegative.value ? redFill : greenFill
             };
           });
 
