@@ -1734,61 +1734,12 @@
         overflow: hidden;
         z-index: 1;
       }
-      .mood-row {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-      }
-      .mood-dot {
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        border: none;
-        background: #141414;
-        color: #666;
-        font-size: 10px;
-        font-weight: 700;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        transition: background 0.15s, color 0.15s, transform 0.1s;
-      }
-      .mood-dot:active {
-        transform: scale(0.9);
-      }
-      .mood-dot.active-1 { background: rgba(129, 199, 132, 0.28); color: #81c784; }
-      .mood-dot.active-2 { background: rgba(174, 213, 129, 0.28); color: #aed581; }
-      .mood-dot.active-3 { background: rgba(255, 213, 79, 0.26); color: #ffd54f; }
-      .mood-dot.active-4 { background: rgba(255, 183, 77, 0.28); color: #ffb74d; }
-      .mood-dot.active-5 { background: rgba(239, 83, 80, 0.28); color: #ef5350; }
       .stash-meta {
         font-size: 10px;
         color: #888;
         text-align: center;
         margin: -6px 0 12px 0;
         font-weight: 600;
-      }
-      .export-row {
-        display: flex;
-        gap: 8px;
-        margin-top: 12px;
-      }
-      .export-btn {
-        flex: 1;
-        padding: 8px 10px;
-        background: #121212;
-        color: #aaa;
-        border: 1px solid #262626;
-        border-radius: 8px;
-        font-size: 11px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      .export-btn:active {
-        background: #1f1f1f;
-        color: #fff;
       }
       .stats-dt-row {
         display: flex;
@@ -2208,19 +2159,6 @@
       html.light-mode .clean-banner-sub {
         color: #388e3c;
       }
-      html.light-mode .mood-dot {
-        background: #e4e6ec;
-        color: #6e6e73;
-      }
-      html.light-mode .export-btn {
-        background: #f4f5f7;
-        border-color: #dcdde2;
-        color: #444;
-      }
-      html.light-mode .export-btn:active {
-        background: #e5e7ec;
-        color: #111;
-      }
       html.light-mode .stats-dt-btn {
         color: #6e6e73;
       }
@@ -2544,16 +2482,6 @@
                   </svg>
                 </button>
               </div>
-              <div class="mood-row" title="Daily difficulty (1 easy – 5 hard)">
-                <button
-                  v-for="lvl in 5"
-                  :key="lvl"
-                  type="button"
-                  class="mood-dot"
-                  :class="dailyMood === lvl ? ('active-' + lvl) : ''"
-                  @click="setDailyMood(lvl)"
-                >{{ lvl }}</button>
-              </div>
               <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="5" y1="7" x2="19" y2="7"></line>
@@ -2826,10 +2754,6 @@
             </button>
           </div>
 
-          <div class="export-row">
-            <button type="button" class="export-btn" @click="exportBackupJson">Export JSON</button>
-            <button type="button" class="export-btn" @click="exportHistoryCsv">Export CSV</button>
-          </div>
         </div>
       </div>
 
@@ -2977,7 +2901,6 @@
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.total }" style="--kpi-color: #81c784;" @click="toggleStatsMetric('total')">{{ isMg ? 'mg' : 'Gram' }}</button>
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.rate }" style="--kpi-color: #ef5350;" @click="toggleStatsMetric('rate')">Rate</button>
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.awake }" style="--kpi-color: #5EA8F0;" @click="toggleStatsMetric('awake')">Awake</button>
-              <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.mood }" style="--kpi-color: #ffb74d;" @click="toggleStatsMetric('mood')">Feel</button>
             </div>
 
             <div class="chart-legend-row">
@@ -3024,10 +2947,6 @@
                 <linearGradient id="gradAwake" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#5EA8F0" stop-opacity="0.30"/>
                   <stop offset="100%" stop-color="#5EA8F0" stop-opacity="0.0"/>
-                </linearGradient>
-                <linearGradient id="gradMood" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#ffb74d" stop-opacity="0.28"/>
-                  <stop offset="100%" stop-color="#ffb74d" stop-opacity="0.0"/>
                 </linearGradient>
                 <linearGradient id="gradFlat" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#aaaaaa" stop-opacity="0.18"/>
@@ -4013,24 +3932,7 @@
             currency: 'Ft'
           });
 
-          const moodVersion = ref(0);
           const stashVersion = ref(0);
-
-          const getMoodForDate = (profile, dStr) => {
-            moodVersion.value;
-            const v = parseInt(safeStorageGet(`taper_diff_v1_${profile}_${dStr}`), 10);
-            return (v >= 1 && v <= 5) ? v : null;
-          };
-          const dailyMood = computed(() => getMoodForDate(sheetName.value, doseDate.value));
-          const setDailyMood = (lvl) => {
-            const key = `taper_diff_v1_${sheetName.value}_${doseDate.value}`;
-            if (dailyMood.value === lvl) {
-              try { localStorage.removeItem(key); } catch (_) {}
-            } else {
-              safeStorageSet(key, String(lvl));
-            }
-            moodVersion.value++;
-          };
 
           const getStashObj = (profile = sheetName.value) => {
             stashVersion.value;
@@ -4053,20 +3955,17 @@
           const activeStatsMetrics = reactive({
             total: true,
             rate: false,
-            awake: false,
-            mood: false
+            awake: false
           });
           const METRIC_COLORS = {
             total: '#81c784',
             rate: '#ef5350',
-            awake: '#5EA8F0',
-            mood: '#ffb74d'
+            awake: '#5EA8F0'
           };
           const METRIC_SHADES = {
             total: { actual: '#81c784', target: '#b9e6bb', avg: '#4b8c4e' },
             rate:  { actual: '#ef5350', target: '#f69b99', avg: '#a82f2d' },
-            awake: { actual: '#5EA8F0', target: '#A5D3FA', avg: '#2E6FB2' },
-            mood:  { actual: '#ffb74d', target: '#ffe0b2', avg: '#c77c02' }
+            awake: { actual: '#5EA8F0', target: '#A5D3FA', avg: '#2E6FB2' }
           };
           const activeStatsRange = ref(7);
           const activeStatsDayType = ref('all');
@@ -4358,14 +4257,13 @@
             activeStatsMetrics.total = (m === 'total');
             activeStatsMetrics.rate = (m === 'rate');
             activeStatsMetrics.awake = (m === 'awake');
-            activeStatsMetrics.mood = (m === 'mood');
             selectedChartIdx.value = null;
             showSummaryCost.value = false;
             expandedCompareCost.value = null;
           };
 
           const toggleStatsMetric = (m) => {
-            const keys = ['total', 'rate', 'awake', 'mood'];
+            const keys = ['total', 'rate', 'awake'];
             if (activeStatsMetrics[m]) {
               activeStatsMetrics[m] = false;
               if (activeStatsMetric.value === m) {
@@ -7193,79 +7091,6 @@
             };
           });
 
-          const triggerDownload = (filename, content, mimeType) => {
-            const blob = new Blob([content], { type: mimeType });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => {
-              document.body.removeChild(a);
-              URL.revokeObjectURL(url);
-            }, 150);
-          };
-
-          const exportBackupJson = () => {
-            const profile = sheetName.value;
-            const prefix = `taper_fast_cache_v24_${profile}_`;
-            const daysCache = {};
-            const moods = {};
-            try {
-              for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (!k) continue;
-                if (k.startsWith(prefix)) {
-                  daysCache[k.substring(prefix.length)] = safeStorageGet(k, true);
-                } else if (k.startsWith(`taper_diff_v1_${profile}_`)) {
-                  moods[k.substring(`taper_diff_v1_${profile}_`.length)] = safeStorageGet(k, false);
-                }
-              }
-            } catch (_) {}
-            const payload = {
-              exportedAt: new Date().toISOString(),
-              profile,
-              settings: cloudSettings.value,
-              pricing: { ...pricing },
-              stash: getStashObj(profile),
-              moods,
-              history: normalizedHistoryPoints.value,
-              daysCache
-            };
-            triggerDownload(`taper-backup-${profile}-${getTodayDateStr()}.json`, JSON.stringify(payload, null, 2), 'application/json');
-          };
-
-          const exportHistoryCsv = () => {
-            const profile = sheetName.value;
-            const maxD = currentMaxDoses.value;
-            const headers = ['Date', 'DayType', 'WakeTime', 'Total_g', 'Rate_gh', 'Target_gh', 'Difficulty'];
-            for (let k = 1; k <= maxD; k++) headers.push(`Dose${k}_Time`, `Dose${k}_g`);
-            const rows = [headers.join(',')];
-
-            for (const p of normalizedHistoryPoints.value) {
-              const cached = safeStorageGet(`taper_fast_cache_v24_${profile}_${p.date}`, true);
-              const wake = (cached && cached.wakeTime) ? cached.wakeTime : '';
-              const targetR = getDailyTargetRate(p.date, profile, p.dayType);
-              const mood = getMoodForDate(profile, p.date) || '';
-              const cols = [
-                p.date,
-                p.dayType || '',
-                wake,
-                p.total ? p.total.toFixed(2) : '',
-                p.rate ? p.rate.toFixed(3) : '',
-                targetR ? targetR.toFixed(3) : '',
-                mood
-              ];
-              const doses = (cached && Array.isArray(cached.allDoses)) ? cached.allDoses : [];
-              for (let k = 1; k <= maxD; k++) {
-                const d = doses.find(x => Number(x.doseNumber) === k);
-                cols.push(d && d.time ? d.time : '', d && getParsedAmount(d.amount) > 0 ? getParsedAmount(d.amount).toFixed(2) : '');
-              }
-              rows.push(cols.join(','));
-            }
-            triggerDownload(`taper-history-${profile}-${getTodayDateStr()}.csv`, rows.join('\n'), 'text/csv;charset=utf-8;');
-          };
 
           const autoSaveSettings = () => {
             const key = getSettingsKey(sheetName.value, activeDayType.value);
@@ -7838,7 +7663,6 @@
 
           const buildDaysWindow = (totalDays, periodOffset = 0, metric = 'total', filterDt = 'all') => {
             settingsVersion.value;
-            moodVersion.value;
             const byDate = new Map();
             for (const p of normalizedHistoryPoints.value) {
               byDate.set(p.date, p);
@@ -7867,11 +7691,7 @@
               const rec = byDate.get(dStr);
               const matchesDayType = filterDt === 'all' || (rec && rec.dayType === filterDt);
               let val = null;
-              if (metric === 'mood') {
-                if (matchesDayType || filterDt === 'all') {
-                  val = getMoodForDate(sheetName.value, dStr);
-                }
-              } else if (rec && matchesDayType) {
+              if (rec && matchesDayType) {
                 if (metric === 'rate') val = rec.rate;
                 else if (metric === 'awake') val = rec.awakeMin;
                 else val = rec.total;
@@ -7883,9 +7703,7 @@
                 : ((rec && rec.dayType) ? rec.dayType : activeDayType.value);
 
               let targetVal;
-              if (metric === 'mood') {
-                targetVal = 3;
-              } else if (metric === 'awake') {
+              if (metric === 'awake') {
                 targetVal = 960;
               } else {
                 const targetRate = getDailyTargetRate(dStr, sheetName.value, dayTypeForTarget);
@@ -7986,13 +7804,6 @@
             const curAvg = curVals.reduce((a, b) => a + b, 0) / curVals.length;
             const prevAvg = prevVals.reduce((a, b) => a + b, 0) / prevVals.length;
 
-            if (activeStatsMetric.value === 'mood') {
-              if (activeStatsRange.value === 0) return { text: '-', color: '#666', costText: '-', costColor: '#666' };
-              const diff = curAvg - prevAvg;
-              const sign = diff > 0.05 ? '+' : '';
-              const color = diff > 0.1 ? '#ef5350' : (diff < -0.1 ? '#81c784' : '#aaa');
-              return { text: `${sign}${diff.toFixed(1)}`, color, costText: '-', costColor: '#666' };
-            }
             if (activeStatsMetric.value === 'awake') {
               const md = formatMinDiff(curAvg - prevAvg);
               return {
@@ -8198,19 +8009,6 @@
             const minVal = Math.min(...sourceVals);
             const maxVal = Math.max(...sourceVals);
 
-            if (activeStatsMetric.value === 'mood') {
-              return {
-                isEst,
-                total: '-',
-                avg: `${avg.toFixed(1)}/5`,
-                min: `${minVal.toFixed(0)}/5`,
-                max: `${maxVal.toFixed(0)}/5`,
-                totalCost: '-',
-                avgCost: '-',
-                minCost: '-',
-                maxCost: '-'
-              };
-            }
             if (activeStatsMetric.value === 'awake') {
               return {
                 isEst,
@@ -8274,17 +8072,13 @@
 
             const isRate = metric === 'rate';
             const isAwake = metric === 'awake';
-            const isMood = metric === 'mood';
             const vals = validDays.map(d => d.val);
-            const allY = isMood ? [1, 5] : [...vals, ...targetVals];
+            const allY = [...vals, ...targetVals];
             const minVal = Math.min(...allY);
             const maxVal = Math.max(...allY);
 
             let yMin = minVal, yMax = maxVal;
-            if (isMood) {
-              yMin = 1;
-              yMax = 5;
-            } else if (yMax === yMin) {
+            if (yMax === yMin) {
               const s = isAwake ? 30 : (isRate ? 0.1 : 1);
               yMin = Math.max(0, yMin - s);
               yMax += s;
@@ -8315,16 +8109,10 @@
             let ma7Points = '';
             if (validCoords.length >= 2) {
               const histValByDate = new Map();
-              if (isMood) {
-                for (const d of days) {
-                  if (d.hasData) histValByDate.set(d.date, d.val);
-                }
-              } else {
-                for (const p of normalizedHistoryPoints.value) {
-                  const v = isAwake ? p.awakeMin : (isRate ? p.rate : p.total);
-                  if (v !== null && !isNaN(v) && v > 0) {
-                    histValByDate.set(p.date, v);
-                  }
+              for (const p of normalizedHistoryPoints.value) {
+                const v = isAwake ? p.awakeMin : (isRate ? p.rate : p.total);
+                if (v !== null && !isNaN(v) && v > 0) {
+                  histValByDate.set(p.date, v);
                 }
               }
               const maArr = [];
@@ -8362,9 +8150,9 @@
               ma7Points,
               areaPoints: areaArr.join(' '),
               dots: days.length <= 31 ? validCoords : [],
-              yMaxLabel: isMood ? '5' : (isAwake ? formatMinHHMM(yMax) : (isMg.value ? String(Math.round(yMax * 1000)) : yMax.toFixed(dec))),
-              yMidLabel: isMood ? '3' : (isAwake ? formatMinHHMM((yMin + yMax) / 2) : (isMg.value ? String(Math.round(((yMin + yMax) / 2) * 1000)) : ((yMin + yMax) / 2).toFixed(dec))),
-              yMinLabel: isMood ? '1' : (isAwake ? formatMinHHMM(yMin) : (isMg.value ? String(Math.round(yMin * 1000)) : yMin.toFixed(dec))),
+              yMaxLabel: isAwake ? formatMinHHMM(yMax) : (isMg.value ? String(Math.round(yMax * 1000)) : yMax.toFixed(dec)),
+              yMidLabel: isAwake ? formatMinHHMM((yMin + yMax) / 2) : (isMg.value ? String(Math.round(((yMin + yMax) / 2) * 1000)) : ((yMin + yMax) / 2).toFixed(dec)),
+              yMinLabel: isAwake ? formatMinHHMM(yMin) : (isMg.value ? String(Math.round(yMin * 1000)) : yMin.toFixed(dec)),
               firstDate: days[0].date.substring(5),
               midDate: days.length > 2 ? days[Math.floor(days.length / 2)].date.substring(5) : '',
               lastDate: days[days.length - 1].date.substring(5)
@@ -8372,7 +8160,7 @@
           };
 
           const chartData = computed(() => {
-            const activeList = ['total', 'rate', 'awake', 'mood'].filter(m => activeStatsMetrics[m]);
+            const activeList = ['total', 'rate', 'awake'].filter(m => activeStatsMetrics[m]);
             if (activeList.length === 0) {
               const fallback = buildChartSeries(activeStatsMetric.value || 'total', chartTheme.value.color);
               return {
@@ -8436,9 +8224,6 @@
             const items = [];
 
             const fmtVal = (metric, pt) => {
-              if (metric === 'mood') {
-                return pt.hasData ? `${pt.val}/5` : '-';
-              }
               if (metric === 'awake') {
                 return pt.hasData ? formatMinHHMM(pt.val) : '16:00';
               }
@@ -8470,9 +8255,7 @@
             if (!chartData.value.isMulti) {
               const s = seriesList[0];
               const pt = s.coords[idx];
-              if (s.metric === 'mood') {
-                singleLabel = pt.hasData ? `${pt.val} / 5` : '-';
-              } else if (s.metric === 'awake') {
+              if (s.metric === 'awake') {
                 singleLabel = pt.hasData ? `${formatMinHHMM(pt.val)} / 16:00` : '16:00';
               } else {
                 const isRate = s.metric === 'rate';
@@ -8746,9 +8529,6 @@
           });
 
           const chartTheme = computed(() => {
-            if (activeStatsMetric.value === 'mood') {
-              return { color: '#ffb74d', targetColor: '#ffe0b2', avgColor: '#c77c02', grad: 'url(#gradMood)' };
-            }
             if (activeStatsMetric.value === 'awake') {
               return { color: '#5EA8F0', targetColor: '#A5D3FA', avgColor: '#2E6FB2', grad: 'url(#gradAwake)' };
             }
@@ -8988,7 +8768,6 @@
 
             const fmtWdVal = (v) => {
               if (v <= 0) return '-';
-              if (activeStatsMetric.value === 'mood') return v.toFixed(1);
               if (activeStatsMetric.value === 'awake') return `${(v / 60).toFixed(1)}h`;
               if (activeStatsMetric.value === 'rate') return isMg.value ? `${Math.round(v * 1000)}` : v.toFixed(2);
               return isMg.value ? `${Math.round(v * 1000)}` : v.toFixed(1);
@@ -9152,7 +8931,7 @@
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
-            dailyMood, setDailyMood, stashInfo, saveStashFromInput, exportBackupJson, exportHistoryCsv,
+            stashInfo, saveStashFromInput,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
