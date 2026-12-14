@@ -2336,12 +2336,6 @@
         font-size: 11px;
         font-weight: 600;
       }
-      .smart-banner.low-stash {
-        background: rgba(239, 83, 80, 0.14);
-        border: 1px solid rgba(239, 83, 80, 0.3);
-        color: #ef9a9a;
-        cursor: pointer;
-      }
       .smart-banner.soft-hold {
         background: rgba(255, 183, 77, 0.14);
         border: 1px solid rgba(255, 183, 77, 0.3);
@@ -2573,11 +2567,6 @@
         font-size: 10.5px;
       }
       /* Light mode overrides for new components */
-      html.light-mode .smart-banner.low-stash {
-        background: rgba(229, 57, 53, 0.12);
-        border-color: rgba(229, 57, 53, 0.3);
-        color: #c62828;
-      }
       html.light-mode .smart-banner.soft-hold {
         background: rgba(245, 124, 0, 0.12);
         border-color: rgba(245, 124, 0, 0.32);
@@ -2647,7 +2636,7 @@
             @pointercancel="onDateSwipeEnd"
           >
             <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
-            <div class="date-display-wrap" style="cursor: pointer;">
+            <div class="date-display-wrap" style="cursor: pointer;" @click="onDateOverlayClick">
               <span class="date-display-text">{{ formattedDoseDate }}</span>
             </div>
             <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
@@ -2681,11 +2670,6 @@
         <div v-if="cleanCounter.visible" class="clean-banner">
           <span>Clean: {{ cleanCounter.daysText }}</span>
           <span class="clean-banner-sub">{{ cleanCounter.savedText }}</span>
-        </div>
-
-        <div v-if="lowStashAlert.visible" class="smart-banner low-stash" @click="openSettingsModal">
-          <span>Low stash · {{ lowStashAlert.text }}</span>
-          <span style="font-size: 10px; opacity: 0.85;">Settings →</span>
         </div>
 
         <div v-if="softHoldSuggestion.visible" class="smart-banner soft-hold">
@@ -6756,8 +6740,6 @@
             try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
             if (dateSwipeDidSwipe) {
               setTimeout(() => { suppressDateOverlayClick = false; }, 160);
-            } else if (e.type === 'pointerup') {
-              onDateOverlayClick(e);
             }
           };
 
@@ -6804,14 +6786,6 @@
             if (suppressDateOverlayClick) {
               e.preventDefault();
               e.stopPropagation();
-              return;
-            }
-            const todayStr = getTodayDateStr();
-            if (doseDate.value !== todayStr) {
-              e.preventDefault();
-              e.stopPropagation();
-              doseDate.value = todayStr;
-              onDateChange();
               return;
             }
             openCalendarModal();
@@ -10272,18 +10246,6 @@
             };
           });
 
-          // 7. Low-Stash Alert Banner (<= 5 days remaining)
-          const lowStashAlert = computed(() => {
-            const si = stashInfo.value;
-            if (!si || !si.visible || si.daysLast === null || si.daysLast > 5) {
-              return { visible: false, text: '' };
-            }
-            return {
-              visible: true,
-              text: si.daysLast === 0 ? `${formatMass(si.rem)} (runs out today)` : `${formatMass(si.rem)} (~${si.daysLast}d left)`
-            };
-          });
-
           // 8. Sleep-Protection Cutoff Indicator
           const sleepCutoffInfo = computed(() => {
             nowTick.value;
@@ -10485,7 +10447,7 @@
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, selectedPeakCell, onPatternsSwipeStart, onPatternsSwipeMove, onPatternsSwipeEnd,
             peakUsageMatrix, dailyPacingChart, radialPaceRing, doseRangeCandles, projectionCone,
-            microCutInfo, lowStashAlert, sleepCutoffInfo, softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
+            microCutInfo, sleepCutoffInfo, softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate, formattedDoseDate,
