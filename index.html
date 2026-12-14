@@ -2963,6 +2963,23 @@
         </div>
       </div>
 
+      <div v-if="showModesConfig" class="modal-overlay" @click.self="showModesConfig = false">
+        <div class="modal-box" style="max-width: 330px;">
+          <div class="modal-header">
+            <button type="button" class="modal-close" @click="backFromModes">‹</button>
+            <span class="modal-title">Modes config · {{ sheetName }}</span>
+            <button type="button" class="modal-close" @click="showModesConfig = false">×</button>
+          </div>
+          <div v-for="d in weekdayRows" :key="d.dow" class="settings-toggle-row">
+            <label style="margin: 0;">{{ d.label }}</label>
+            <div class="settings-pill-group">
+              <button type="button" class="settings-pill-btn" :class="{ active: !isRestDayUi(d.dow) }" @click="setWeekdayMode(d.dow, 'A')">{{ modeLabelA }}</button>
+              <button type="button" class="settings-pill-btn" :class="{ active: isRestDayUi(d.dow) }" @click="setWeekdayMode(d.dow, 'B')">{{ modeLabelB }}</button>
+            </div>
+          </div>
+          <div class="stash-meta">Sets the default mode per weekday. Days with a saved or manually chosen mode keep it.</div>
+        </div>
+      </div>
       <div v-if="showOnboarding" class="modal-overlay">
         <div class="modal-box" style="max-width: 330px;">
           <div class="modal-header"><span class="modal-title">Set up your taper</span></div>
@@ -3332,6 +3349,10 @@
           </div>
           <div v-if="stashInfo.visible" class="stash-meta" :style="{ color: stashInfo.color }">{{ stashInfo.text }}</div>
 
+          <div class="settings-toggle-row">
+            <label style="margin: 0;">Modes config</label>
+            <button type="button" class="settings-toggle-btn" @click="openModesConfig">Edit ›</button>
+          </div>
           <div class="settings-toggle-row">
             <label style="margin: 0;">Appearance</label>
             <div class="settings-pill-group">
@@ -4065,11 +4086,17 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
+      const weekdayModes = reactive({});
+      ['Kori', 'Zoli'].forEach(p => { const v = safeStorageGet('taper_weekday_modes_v1_' + p, true); if (Array.isArray(v) && v.length === 7) weekdayModes[p] = v; });
+      function getWeekdayArr(profile) {
+        return weekdayModes[profile] || (profile === 'Zoli' ? ['B', 'A', 'A', 'A', 'A', 'A', 'A'] : ['A', 'A', 'A', 'A', 'A', 'A', 'A']);
+      }
+      function isRestDay(profile, dow) { return getWeekdayArr(profile)[dow] === 'B'; }
       function getDefaultZoliDayType(dateStr) {
         const parts = String(dateStr || '').split('-');
         if (parts.length === 3) {
           const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-          if (d.getDay() === 0) return 'Rest';
+          return isRestDay('Zoli', d.getDay()) ? 'Rest' : 'Exercise';
         }
         return 'Exercise';
       }
@@ -4088,7 +4115,11 @@
           return resolveZoliDayType(dateStr, rawDayType);
         }
         const dt = String(rawDayType || '').toLowerCase();
-        return (dt === 'szabadnap' || dt === 'off') ? 'Szabadnap' : 'Munkanap';
+        if (dt === 'szabadnap' || dt === 'off') return 'Szabadnap';
+        if (dt === 'munkanap' || dt === 'work') return 'Munkanap';
+        const pp = String(dateStr || '').split('-');
+        if (pp.length === 3 && isRestDay(profileName, new Date(+pp[0], +pp[1] - 1, +pp[2]).getDay())) return 'Szabadnap';
+        return 'Munkanap';
       }
 
       function getParsedAmount(rawVal) {
@@ -4363,7 +4394,7 @@
           const wakeTime = ref('');
           const time = ref(new Date().toTimeString().substring(0, 5));
           const amount = ref('');
-          const activeDayType = ref(sheetName.value === 'Zoli' ? resolveZoliDayType(doseDate.value, null) : 'Munkanap');
+          const activeDayType = ref(normalizeDayType(sheetName.value, doseDate.value, null));
 
           const stats = ref(null);
           const tableDoses = ref([]);
@@ -7259,7 +7290,7 @@
           const onProfileChange = () => {
             clearDoseResetTimer();
             safeStorageSet('taper_active_profile', sheetName.value);
-            activeDayType.value = sheetName.value === 'Zoli' ? resolveZoliDayType(doseDate.value, null) : 'Munkanap';
+            activeDayType.value = normalizeDayType(sheetName.value, doseDate.value, null);
             activeStatsDayType.value = 'all';
             const prevTodayObj = (doseDate.value === getTodayDateStr() && stats.value && stats.value.found)
               ? stats.value
@@ -10594,7 +10625,7 @@
           const activeTab = computed(() => showStatsModal.value ? 'statistics' : (showProgressView.value ? 'progress' : 'today'));
           const goTab = (t) => {
             showStatsModal.value = false; showProgressView.value = false; showCalendarModal.value = false; showSettingsModal.value = false;
-            showTileRangeModal.value = false; activeTileInfoModal.value = null; showCheckinModal.value = false;
+            showTileRangeModal.value = false; activeTileInfoModal.value = null; showCheckinModal.value = false; showModesConfig.value = false;
             if (t === 'statistics') openStatsModal('total');
             else if (t === 'progress') { resetCalendarMonth(); showProgressView.value = true; }
           };
@@ -10608,6 +10639,24 @@
             return last.getFullYear() + '-' + String(last.getMonth() + 1).padStart(2, '0') + '-' + String(last.getDate()).padStart(2, '0');
           });
           const progressViewingNow = computed(() => !progressRefDate.value || progressRefDate.value === getTodayDateStr());
+
+          const showModesConfig = ref(false);
+          const weekdayRows = [{ dow: 1, label: 'Monday' }, { dow: 2, label: 'Tuesday' }, { dow: 3, label: 'Wednesday' }, { dow: 4, label: 'Thursday' }, { dow: 5, label: 'Friday' }, { dow: 6, label: 'Saturday' }, { dow: 0, label: 'Sunday' }];
+          const modeLabelA = computed(() => sheetName.value === 'Zoli' ? 'Active' : 'Work');
+          const modeLabelB = computed(() => sheetName.value === 'Zoli' ? 'Rest' : 'Break');
+          const isRestDayUi = (dow) => isRestDay(sheetName.value, dow);
+          const setWeekdayMode = (dow, m) => {
+            const arr = getWeekdayArr(sheetName.value).slice();
+            arr[dow] = m;
+            weekdayModes[sheetName.value] = arr;
+            safeStorageSet('taper_weekday_modes_v1_' + sheetName.value, arr);
+            const hasDoses = stats.value && Array.isArray(stats.value.allDoses) && stats.value.allDoses.some(d => d.hasData);
+            if (doseDate.value === getTodayDateStr() && !hasDoses && safeStorageGet(`taper_manual_dt_v1_${sheetName.value}_${doseDate.value}`) !== '1') {
+              activeDayType.value = normalizeDayType(sheetName.value, doseDate.value, null);
+            }
+          };
+          const openModesConfig = () => { showSettingsModal.value = false; showModesConfig.value = true; };
+          const backFromModes = () => { showModesConfig.value = false; openSettingsModal(); };
 
           const cleanDisplay = (str) => {
             if (!str) return '-';
@@ -10718,7 +10767,7 @@
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             showCheckinModal, checkinForm, checkinFields, openCheckin, saveCheckin, checkinSummary, batchInfo, batchNote, addBatch, symptomSuggestion, dismissSymptom, landingNear, apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
-            showProgressView, activeTab, goTab, progressRefDate, progressViewingNow,
+            showProgressView, activeTab, goTab, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding, batchFactor, batchEquiv,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
