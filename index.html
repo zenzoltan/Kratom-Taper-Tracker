@@ -756,6 +756,18 @@
         border-radius: 50%;
         background: #81c784;
       }
+      .bed-rail-button {
+        border: 0;
+        padding: 0;
+        background: transparent;
+        cursor: pointer;
+        align-self: stretch;
+      }
+      .bed-rail-button:disabled { cursor: default; }
+      .dose-rail-dot.bed,
+      .timeline-dot.bed { background: #ffb74d !important; }
+      html.light-mode .dose-rail-dot.bed,
+      html.light-mode .timeline-dot.bed { background: #d97706 !important; }
       .dose-rail-dot.over {
         background: #ef5350;
       }
@@ -2690,10 +2702,8 @@
             <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
             <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
           </div>
-          <div v-if="!preview.pastOnly && (microCutInfo.visible || sleepCutoffInfo.visible)" class="preview-sub-row">
-            <span v-if="microCutInfo.visible" :style="{ color: microCutInfo.color }">{{ microCutInfo.text }}</span>
-            <span v-else></span>
-            <span v-if="sleepCutoffInfo.visible" class="sleep-cutoff-badge" :style="{ color: sleepCutoffInfo.color }">☾ {{ sleepCutoffInfo.text }}</span>
+          <div v-if="!preview.pastOnly && microCutInfo.visible" class="preview-sub-row">
+            <span :style="{ color: microCutInfo.color }">{{ microCutInfo.text }}</span>
           </div>
         </div>
 
@@ -2702,17 +2712,6 @@
           <span class="clean-banner-sub">{{ cleanCounter.savedText }}</span>
         </div>
 
-        <div v-if="symptomSuggestion.visible" class="smart-banner soft-hold">
-          <span>Symptoms high 2 days · Hold taper 2d?</span>
-          <div class="smart-banner-actions">
-            <button type="button" class="smart-banner-btn" @click="applySoftHold2Days(); dismissSymptom()">Hold 2d</button>
-            <button type="button" class="smart-banner-btn dismiss" @click="dismissSymptom">×</button>
-          </div>
-        </div>
-        <div v-if="landingNear" class="smart-banner soft-hold">
-          <span>Landing phase · plan your last dose and aftercare</span>
-          <div class="smart-banner-actions"><button type="button" class="smart-banner-btn" @click="openCheckin">Open</button></div>
-        </div>
         <div v-if="softHoldSuggestion.visible" class="smart-banner soft-hold">
           <span>{{ softHoldSuggestion.text }}</span>
           <div class="smart-banner-actions">
@@ -2765,7 +2764,7 @@
             class="timeline-selected-readout"
             :style="{ color: getTimelineDotReadoutColor(activeSelectedDot) }"
           >
-            {{ activeSelectedDot.time }} · {{ formatMass(getParsedAmount(activeSelectedDot.amount)) }}<template v-if="activeSelectedDot.isOver"> - +{{ formatMass(activeSelectedDot.overAmount) }}</template>
+            {{ activeSelectedDot.time }} · {{ formatMass(getParsedAmount(activeSelectedDot.amount)) }}<template v-if="activeSelectedDot.isBed"> · Bed</template><template v-else-if="activeSelectedDot.isOver"> - +{{ formatMass(activeSelectedDot.overAmount) }}</template>
           </span>
           <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
             {{ timelineScrubTime }}
@@ -2830,7 +2829,7 @@
             v-for="(dot, idx) in timelineDots"
             :key="idx"
             class="timeline-dot"
-            :class="{ future: dot.isFuture, over: dot.isOver, selected: activeSelectedDot && activeSelectedDot.index === idx }"
+            :class="{ future: dot.isFuture, over: dot.isOver && !dot.isBed, bed: dot.isBed, selected: activeSelectedDot && activeSelectedDot.index === idx }"
             :style="{ left: dot.percent + '%', top: dot.topPercent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
             @click.stop="selectTimelineDot(dot)"
           ></div>
@@ -2888,10 +2887,10 @@
             <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.dailyTotal : '0.00') }}</span>
             <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
           </div>
-          <div class="stat-tile clickable" @click="openCheckin">
-            <span class="stat-tile-label">Check-in</span>
-            <span class="stat-tile-value" :style="{ color: checkinSummary.color }">{{ checkinSummary.text }}</span>
-            <span class="stat-tile-sub">{{ batchInfo }}</span>
+          <div class="stat-tile clickable" @click="openTileInfo('average')">
+            <span class="stat-tile-label">Average</span>
+            <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.avgDose : '0.00 g') }}</span>
+            <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
           </div>
           <div class="stat-tile clickable" @click="showTileRangeModal = true">
             <span class="stat-tile-label">On target</span>
@@ -2911,15 +2910,18 @@
                 :key="item.doseNumber"
                 class="dose-row-pill"
               >
-                <div class="dose-rail">
-                  <span
-                    class="dose-rail-dot"
-                    :class="{
-                      empty: !item.hasData && !item.time && !item.amount,
-                      over: getTableRowMeta(item, rIdx).isOver
-                    }"
-                  ></span>
-                </div>
+                <button type="button" class="dose-rail bed-rail-button"
+                  :disabled="!item.hasData || !item.time || getParsedAmount(item.amount) <= 0"
+                  :aria-pressed="isBedDose(item)"
+                  :aria-label="isBedDose(item) ? 'Remove bedtime marking' : 'Mark as bedtime dose'"
+                  :title="isBedDose(item) ? 'Bed dose · tap to unmark' : 'Mark as bed dose'"
+                  @click.stop="toggleBedDose(item)">
+                  <span class="dose-rail-dot" :class="{
+                    empty: !item.hasData && !item.time && !item.amount,
+                    over: !isBedDose(item) && getTableRowMeta(item, rIdx).isOver,
+                    bed: isBedDose(item)
+                  }"></span>
+                </button>
                 <input
                   type="text"
                   :id="'t_time_' + item.doseNumber"
@@ -3011,36 +3013,6 @@
             <button type="button" class="settings-toggle-btn" @click="skipOnboarding">Skip</button>
             <button type="button" class="settings-toggle-btn active" @click="finishOnboarding">Start</button>
           </div>
-        </div>
-      </div>
-      <div v-if="showCheckinModal" class="modal-overlay" @click.self="showCheckinModal = false">
-        <div class="modal-box" style="max-width: 330px;">
-          <div class="modal-header">
-            <span class="modal-title">Daily check-in</span>
-            <button type="button" class="modal-close" @click="showCheckinModal = false">×</button>
-          </div>
-          <div v-for="f in checkinFields" :key="f.k" class="modal-section">
-            <div class="slider-header">
-              <label style="margin: 0;">{{ f.l }}</label>
-              <span class="slider-value">{{ checkinForm[f.k] }} / 5</span>
-            </div>
-            <input type="range" class="settings-slider" min="1" max="5" step="1" v-model.number="checkinForm[f.k]" :style="{ '--slider-pct': ((checkinForm[f.k] - 1) / 4 * 100) + '%' }">
-          </div>
-          <div class="settings-toggle-row">
-            <label style="margin: 0;">Batch</label>
-            <button type="button" class="settings-toggle-btn" @click="addBatch">New batch today</button>
-          </div>
-          <div class="modal-input-block" style="margin-bottom: 10px;">
-            <input type="text" class="modal-num-input" placeholder="Batch note (optional)" v-model="batchNote">
-            <input type="text" inputmode="decimal" class="modal-num-input" style="margin-top: 6px;" placeholder="Potency vs previous (e.g. 1.15)" v-model="batchFactor">
-          </div>
-          <div class="stash-meta">New batch: potency can differ. Consider holding the dose for a day or two.</div>
-          <div v-if="batchEquiv" class="stash-meta" style="margin-top: 4px;">{{ batchEquiv }}</div>
-          <div class="settings-toggle-row" style="margin-top: 10px;">
-            <label style="margin: 0;">{{ batchInfo }}</label>
-            <button type="button" class="settings-toggle-btn active" @click="saveCheckin">Save</button>
-          </div>
-          <div class="stash-meta" style="margin-top: 10px;">Rough day? If symptoms feel severe or unmanageable, do not tough it out alone: call your GP, or 112 in an emergency. Kék Pont (Budapest) offers drug counselling; Lelki Elsősegély: 116-123.</div>
         </div>
       </div>
       <nav class="bottom-nav">
@@ -3223,6 +3195,12 @@
                 @input="settingsForm.max = parseUserMassInputToGramStr($event.target.value); autoSaveSettings()"
                 @keydown.enter.prevent="$event.target.blur()"
               >
+            </div>
+            <div class="modal-input-block">
+              <label for="settingsBedInput">Bed ({{ unitLabel }})</label>
+              <input type="text" id="settingsBedInput" class="modal-num-input" inputmode="decimal" enterkeyhint="done"
+                :value="bedDoseSettingDisplay" placeholder="—"
+                @change="saveBedDoseSetting($event.target.value)" @keydown.enter.prevent="$event.target.blur()">
             </div>
             <div class="modal-input-block">
               <label for="settingsRateInput">Rate ({{ rateUnitLabel }})</label>
@@ -4839,6 +4817,7 @@
 
           const getTimelineDotReadoutColor = (dot) => {
             if (!dot) return themeMode.value === 'light' ? '#1c1c1e' : '#ffffff';
+            if (dot.isBed) return themeMode.value === 'light' ? '#d97706' : '#ffb74d';
             if (dot.isOver) {
               return dot.isFuture ? 'rgba(239, 83, 80, 0.55)' : '#ef5350';
             }
@@ -5274,6 +5253,73 @@
             return getRecommendationRate(dateStr, profile, dayType);
           };
 
+          const BED_SETTINGS_KEY = 'taper_bed_settings_v1';
+          const BED_MARKS_KEY = 'taper_bed_marks_v1';
+          const bedSettings = ref(safeStorageGet(BED_SETTINGS_KEY, true) || {});
+          const bedMarks = ref(safeStorageGet(BED_MARKS_KEY, true) || {});
+          const bedMarkKey = computed(() => sheetName.value + '_' + doseDate.value);
+          const bedDoseMark = computed(() => bedMarks.value[bedMarkKey.value] || null);
+          const isBedDose = (d) => {
+            const m = bedDoseMark.value;
+            return !!(m && d && d.time && normalizeTimeStr(d.time) === m.time && Math.abs(getParsedAmount(d.amount) - m.amount) < 0.001);
+          };
+          const getBedDoseTarget = (date = doseDate.value, profile = sheetName.value, mode = activeDayType.value) => {
+            const all = bedSettings.value[getSettingsKey(profile, mode)] || [];
+            const anchor = all.filter(a => a.date <= date).sort((a,b) => a.date.localeCompare(b.date)).pop();
+            if (!anchor || anchor.amount === null) return null;
+            const cap = getDoseCap(date, profile, mode);
+            if (cap <= 0) return 0;
+            const capAtStart = Number(anchor.cap);
+            const start = Number(anchor.amount);
+            if (!Number.isFinite(start) || !Number.isFinite(capAtStart)) return null;
+            // Use the existing Max trajectory as a reference, with the same configured fixed/percentage reduction.
+            const next = getDropMode(profile, mode, date) === 'pct' && capAtStart > 0
+              ? start * Math.min(1, cap / capAtStart)
+              : start - Math.max(0, capAtStart - cap);
+            return Math.max(0, Math.round(next * 1000) / 1000);
+          };
+          const currentBedDose = computed(() => getBedDoseTarget());
+          const bedDoseSettingDisplay = computed(() => currentBedDose.value === null ? '' : formatDisplayAmountStr(String(currentBedDose.value)));
+          const saveBedDoseSetting = (raw) => {
+            const value = String(raw ?? '').trim().replace(',', '.');
+            if (value !== '' && !/^\d+(?:\.\d+)?$/.test(value)) {
+              reportAppError('ERR_BED_AMOUNT', 'Enter a valid bedtime amount or clear the field.');
+              return;
+            }
+            const n = value === '' ? null : Number(value) / (isMg.value ? 1000 : 1);
+            if (n !== null && (!Number.isFinite(n) || n < 0)) return;
+            const k = getSettingsKey();
+            const date = doseDate.value || getTodayDateStr();
+            const entries = (bedSettings.value[k] || []).filter(a => a.date !== date);
+            const next = {...bedSettings.value, [k]: [...entries, {date, amount: n === null ? null : Math.round(n*1000)/1000, cap: getDoseCap(date), dropMode: getDropMode()}]};
+            if (safeStorageSet(BED_SETTINGS_KEY, next)) bedSettings.value = next;
+          };
+          const setBedMark = (mark) => {
+            const next = {...bedMarks.value};
+            if (mark) next[bedMarkKey.value] = mark;
+            else delete next[bedMarkKey.value];
+            if (!safeStorageSet(BED_MARKS_KEY, next)) return false;
+            bedMarks.value = next;
+            return true;
+          };
+          // Once a marked final entry has occurred, close the day's ordinary recommendation display.
+          // All actual masses still feed totals, active-level curves, and rate comparisons.
+          const bedDayClosed = (data = stats.value, atTime = time.value) => {
+            if (!data || !Array.isArray(data.allDoses) || !bedDoseMark.value) return false;
+            const t = parseTimeToMinutes(atTime);
+            const valid = data.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && parseTimeToMinutes(d.time) !== null)
+              .slice().sort((a,b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+            const last = valid[valid.length - 1];
+            return !!(last && isBedDose(last) && t !== null && parseTimeToMinutes(last.time) <= t);
+          };
+          const bedClosedNow = computed(() => { nowTick.value; return !isPastDate.value && bedDayClosed(stats.value, time.value); });
+          const toggleBedDose = (item) => {
+            if (!item || !item.hasData || parseTimeToMinutes(item.time) === null || getParsedAmount(item.amount) <= 0) return;
+            const mark = isBedDose(item) ? null : {time: normalizeTimeStr(item.time), amount: getParsedAmount(item.amount)};
+            if (!setBedMark(mark)) return;
+            isUserModified.value = false;
+            if (stats.value) applyDoseRecommendation(stats.value, null, true);
+          };
           const currentCap = computed(() => {
             const validCount = (stats.value && Array.isArray(stats.value.allDoses))
               ? stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time).length
@@ -5402,6 +5448,7 @@
             const targetTime = overrideTimeStr || time.value.trim();
             const targetM = parseTimeToMinutes(targetTime);
             if (targetM === null) return null;
+            if (bedDayClosed(data, targetTime)) return 0;
 
             const wakeM = parseTimeToMinutes(baseWake);
             const dosesUpToTarget = validDoses.filter(d => d.mins <= targetM);
@@ -5770,33 +5817,7 @@
             return level;
           };
 
-          const targetBedtimeText = computed(() => {
-            nowTick.value;
-            historyCacheVersion.value;
-            const wVal = (wakeTime.value || (stats.value && stats.value.wakeTime) || '').trim();
-            const wakeM = parseTimeToMinutes(wVal);
-            if (wakeM === null) return 'Bed: -';
-            const bedAbsM = wakeM + 960;
-            const bedM = bedAbsM % 1440;
-            const hh = String(Math.floor(bedM / 60)).padStart(2, '0');
-            const mm = String(bedM % 60).padStart(2, '0');
-            const hl = currentHalfLife.value;
-            if (hl > 0) {
-              const todayValid = (stats.value && Array.isArray(stats.value.allDoses))
-                ? stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time)
-                : [];
-              const prevShifted = getPrevDayShiftedDoses(doseDate.value);
-              const combined = prevShifted.length ? [...prevShifted, ...todayValid] : todayValid;
-              if (combined.length > 0) {
-                const res = calcActiveLevelAtMinute(combined, bedAbsM, hl);
-                if (res > 0.005) {
-                  return `Bed: ${hh}:${mm} · ${formatMass(res)}`;
-                }
-              }
-            }
-            return `Bed: ${hh}:${mm}`;
-          });
-
+          const targetBedtimeText = computed(() => currentBedDose.value === null ? 'Bed: —' : 'Bed: ' + formatMass(currentBedDose.value));
           const timelineHalfLifePath = computed(() => {
             nowTick.value;
             historyCacheVersion.value;
@@ -5899,6 +5920,7 @@
           });
 
           const elapsedCountdown = computed(() => {
+            if (bedClosedNow.value) return null;
             nowTick.value;
             if (isPastDate.value || doseDate.value !== getTodayDateStr() || !stats.value || !stats.value.found) return null;
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
@@ -6315,6 +6337,7 @@
           });
 
           const timelineZeroDebtPosition = computed(() => {
+            if (bedClosedNow.value) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
             const rawNet = getCurrentRawNetNeeded(stats.value);
@@ -6340,6 +6363,7 @@
           });
 
           const timelineCapReachedPosition = computed(() => {
+            if (bedClosedNow.value) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
@@ -6370,6 +6394,7 @@
           });
 
           const timelineNextMaxPosition = computed(() => {
+            if (bedClosedNow.value) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
@@ -6406,6 +6431,7 @@
           });
 
           const doseTargetTimeline = computed(() => {
+            if (bedClosedNow.value) return null;
             if (isPastDate.value || !isUserModified.value || timelineScrubTime.value !== null) return null;
             if (!stats.value || !stats.value.found) return null;
 
@@ -6532,7 +6558,8 @@
                 }
               }
               const maxAllowed = Math.round(recommended * 100) / 100;
-              const isOver = !isPreWake && (amtNum > maxAllowed + 0.011);
+              const isBed = isBedDose(d);
+              const isOver = !isBed && !isPreWake && (amtNum > maxAllowed + 0.011);
               const overAmount = isOver ? (amtNum - Math.max(0, maxAllowed)) : 0;
 
               let topPercent = 50;
@@ -6547,6 +6574,7 @@
                 percent: Math.min(100, Math.max(0, (dM / 1440) * 100)),
                 topPercent: parseFloat(topPercent.toFixed(1)),
                 amtNum,
+                isBed,
                 isOver,
                 overAmount,
                 isFuture: !isPastDate.value && (dM > nowM),
@@ -6727,6 +6755,7 @@
           });
 
           const canAutoPlan = computed(() => {
+            if (bedClosedNow.value) return false;
             if (isPastDate.value || !stats.value || !stats.value.found) return false;
             const baseWake = getBaseWakeTime(stats.value);
             if (!baseWake) return false;
@@ -7136,6 +7165,10 @@
               return;
             }
             if (!data || !data.found || (!force && isUserModified.value)) return;
+            if (bedDayClosed(data, overrideTimeStr || time.value)) {
+              amount.value = '0.00';
+              return;
+            }
             const validDoses = (data.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const cap = currentCap.value;
 
@@ -7821,7 +7854,7 @@
                 }
               }
             }
-            return { isOver, gapText, rateText, rateColor };
+            return { isOver, gapText, rateText, rateColor: isBedDose(item) ? (themeMode.value === 'light' ? '#d97706' : '#ffb74d') : rateColor };
           };
 
           const getTableSuggestedTime = (item) => {
@@ -7969,6 +8002,11 @@
             item.time = normTime;
             const cleanAmt = getParsedAmount(item.amount);
             const normAmtStr = cleanAmt > 0 ? cleanAmt.toFixed(2) : '';
+            const wasBed = isBedDose({time: item.savedTime, amount: item.savedAmount});
+            if (wasBed && cleanAmt > 0 && parseTimeToMinutes(normTime) !== null &&
+                (normTime !== item.savedTime || normAmtStr !== item.savedAmount)) {
+              setBedMark({time: normTime, amount: getParsedAmount(normAmtStr)});
+            }
 
             if (normTime === (item.savedTime || '') && normAmtStr === (item.savedAmount || '')) {
               return;
@@ -10411,6 +10449,7 @@
 
           // 6. Auto Micro-Cut Readout (when dragging/typing over recommended)
           const microCutInfo = computed(() => {
+            if (bedClosedNow.value) return { visible: false };
             if (isPastDate.value || !stats.value || !stats.value.found) return { visible: false };
             const rawNet = getCurrentRawNetNeeded(stats.value);
             if (rawNet === null) return { visible: false };
@@ -10424,36 +10463,6 @@
               visible: true,
               text: `Micro-cut: -${formatMass(perSlot)} × ${slotsAfter} left`,
               color: '#ef5350'
-            };
-          });
-
-          // 8. Sleep-Protection Cutoff Indicator
-          const sleepCutoffInfo = computed(() => {
-            nowTick.value;
-            if (isPastDate.value || !stats.value || !stats.value.found) return { visible: false };
-            const hl = currentHalfLife.value;
-            if (!hl || hl <= 0) return { visible: false };
-            const wVal = (wakeTime.value || stats.value.wakeTime || '').trim();
-            const wakeM = parseTimeToMinutes(wVal);
-            if (wakeM === null) return { visible: false };
-            const bedAbsM = wakeM + 960;
-            const amtVal = getParsedAmount(amount.value);
-            if (amtVal <= 0) return { visible: false };
-            const tStr = timelineScrubTime.value || time.value.trim();
-            const tM = parseTimeToMinutes(tStr);
-            if (tM === null) return { visible: false };
-            const doseAbsM = tM < wakeM ? tM + 1440 : tM;
-            const todayValid = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
-            const prevShifted = getPrevDayShiftedDoses(doseDate.value);
-            const withCandidate = [...prevShifted, ...todayValid, { time: tStr, amount: String(amtVal), _mins: doseAbsM }];
-            const bedLvl = calcActiveLevelAtMinute(withCandidate, bedAbsM, hl);
-            const warnThresh = Math.max(0.35, currentCap.value * 0.35);
-            if (bedLvl < warnThresh) return { visible: false };
-            const isHigh = bedLvl >= warnThresh * 1.75;
-            return {
-              visible: true,
-              text: `Bed ${formatMass(bedLvl)}`,
-              color: isHigh ? '#ef5350' : (themeMode.value === 'light' ? '#d97706' : '#ffb74d')
             };
           });
 
@@ -10532,45 +10541,6 @@
             };
           });
 
-          const CHECKIN_KEY = 'taper_checkin_v1', BATCH_KEY = 'taper_batch_v1';
-          const checkins = ref(safeStorageGet(CHECKIN_KEY, true) || {});
-          const batchLog = ref(safeStorageGet(BATCH_KEY, true) || []);
-          const showCheckinModal = ref(false);
-          const batchNote = ref('');
-          const checkinFields = [{ k: 'mood', l: 'Low mood' }, { k: 'sleep', l: 'Bad sleep' }, { k: 'rls', l: 'Restless legs' }, { k: 'craving', l: 'Craving' }];
-          const checkinForm = reactive({ mood: 1, sleep: 1, rls: 1, craving: 1 });
-          const checkinScore = (e) => e ? (e.mood + e.sleep + e.rls + e.craving) / 4 : null;
-          const openCheckin = () => { Object.assign(checkinForm, { mood: 1, sleep: 1, rls: 1, craving: 1 }, checkins.value[getTodayDateStr()] || {}); showCheckinModal.value = true; };
-          const saveCheckin = () => { checkins.value = { ...checkins.value, [getTodayDateStr()]: { ...checkinForm } }; safeStorageSet(CHECKIN_KEY, checkins.value); showCheckinModal.value = false; };
-          const checkinSummary = computed(() => {
-            const sc = checkinScore(checkins.value[getTodayDateStr()]);
-            if (sc === null) return { text: '–', color: '' };
-            return { text: sc.toFixed(1), color: sc <= 2 ? greenMain.value : (sc < 3.5 ? '#ffb74d' : '#ef5350') };
-          });
-          const batchInfo = computed(() => {
-            const b = batchLog.value[batchLog.value.length - 1];
-            if (!b) return 'Tap to log';
-            return 'Batch ' + Math.round((new Date(getTodayDateStr() + 'T00:00:00') - new Date(b.date + 'T00:00:00')) / 86400000) + 'd old';
-          });
-          const batchFactor = ref('');
-          const batchEquiv = computed(() => {
-            const b = batchLog.value[batchLog.value.length - 1];
-            const f = b && parseFloat(b.factor);
-            return (f > 0 && Math.abs(f - 1) > 0.005 && currentCap.value > 0) ? 'Max per dose for this batch: ' + formatMass(currentCap.value / f) : '';
-          });
-          const addBatch = () => {
-            const f = parseFloat(String(batchFactor.value).replace(',', '.'));
-            batchLog.value = [...batchLog.value, { date: getTodayDateStr(), note: batchNote.value.trim(), factor: f > 0 ? f : 1 }];
-            safeStorageSet(BATCH_KEY, batchLog.value); batchNote.value = ''; batchFactor.value = '';
-          };
-          const symptomDismissed = ref(safeStorageGet('taper_symptom_dismiss_' + getTodayDateStr()) === '1');
-          const dismissSymptom = () => { symptomDismissed.value = true; safeStorageSet('taper_symptom_dismiss_' + getTodayDateStr(), '1'); };
-          const symptomSuggestion = computed(() => {
-            if (symptomDismissed.value || isCurrentModeOnHold.value || isPastDate.value) return { visible: false };
-            const a = checkinScore(checkins.value[getDateStrOffset(1)]), b = checkinScore(checkins.value[getTodayDateStr()]);
-            return { visible: a !== null && b !== null && a >= 3.5 && b >= 3.5 };
-          });
-          const landingNear = computed(() => currentCap.value > 0 && currentCap.value < 0.15 && !isPastDate.value);
           const apiToken = ref(safeStorageGet('taper_api_token_v1') || '');
           const onApiToken = (e) => { apiToken.value = e.target.value.trim(); safeStorageSet('taper_api_token_v1', apiToken.value); };
           const retryDropped = () => { const d = droppedWrites.value.splice(0); safeStorageSet('taper_dropped_writes_v1', droppedWrites.value); d.forEach(p => enqueueWrite(p)); };
@@ -10620,7 +10590,7 @@
           const activeTab = computed(() => showStatsModal.value ? 'statistics' : (showProgressView.value ? 'progress' : 'today'));
           const goTab = (t) => {
             showStatsModal.value = false; showProgressView.value = false; showCalendarModal.value = false; showSettingsModal.value = false;
-            showTileRangeModal.value = false; activeTileInfoModal.value = null; showCheckinModal.value = false; showModesConfig.value = false;
+            showTileRangeModal.value = false; activeTileInfoModal.value = null; showModesConfig.value = false;
             if (t === 'statistics') openStatsModal('total');
             else if (t === 'progress') { resetCalendarMonth(); showProgressView.value = true; }
           };
@@ -10749,7 +10719,7 @@
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, onPatternsSwipeStart, onPatternsSwipeMove, onPatternsSwipeEnd,
             peakUsageMatrix, dailyPacingChart, radialPaceRing, doseRangeCandles, projectionCone,
-            microCutInfo, sleepCutoffInfo, softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
+            microCutInfo, softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate, formattedDoseDate,
@@ -10761,9 +10731,10 @@
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
-            showCheckinModal, checkinForm, checkinFields, openCheckin, saveCheckin, checkinSummary, batchInfo, batchNote, addBatch, symptomSuggestion, dismissSymptom, landingNear, apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
+            apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
+            currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, isBedDose, toggleBedDose, bedClosedNow,
             showProgressView, activeTab, goTab, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
-            showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding, batchFactor, batchEquiv,
+            showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
