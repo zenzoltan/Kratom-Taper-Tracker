@@ -2764,7 +2764,7 @@
             class="timeline-selected-readout"
             :style="{ color: getTimelineDotReadoutColor(activeSelectedDot) }"
           >
-            {{ activeSelectedDot.time }} · {{ formatMass(getParsedAmount(activeSelectedDot.amount)) }}<template v-if="activeSelectedDot.isBed"> · Bed</template><template v-else-if="activeSelectedDot.isOver"> - +{{ formatMass(activeSelectedDot.overAmount) }}</template>
+            {{ activeSelectedDot.time }} · {{ formatMass(getParsedAmount(activeSelectedDot.amount)) }}<template v-if="activeSelectedDot.isBed"> · Sleep dose</template><template v-else-if="activeSelectedDot.isOver"> - +{{ formatMass(activeSelectedDot.overAmount) }}</template>
           </span>
           <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
             {{ timelineScrubTime }}
@@ -2913,8 +2913,8 @@
                 <button type="button" class="dose-rail bed-rail-button"
                   :disabled="!item.hasData || !item.time || getParsedAmount(item.amount) <= 0"
                   :aria-pressed="isBedDose(item)"
-                  :aria-label="isBedDose(item) ? 'Remove bedtime marking' : 'Mark as bedtime dose'"
-                  :title="isBedDose(item) ? 'Bed dose · tap to unmark' : 'Mark as bed dose'"
+                  :aria-label="isBedDose(item) ? 'Remove sleep dose marking' : 'Mark as sleep dose'"
+                  :title="isBedDose(item) ? 'Sleep dose · tap to unmark' : 'Mark as sleep dose'"
                   @click.stop="toggleBedDose(item)">
                   <span class="dose-rail-dot" :class="{
                     empty: !item.hasData && !item.time && !item.amount,
@@ -3197,10 +3197,10 @@
               >
             </div>
             <div class="modal-input-block">
-              <label for="settingsBedInput">Bed ({{ unitLabel }})</label>
-              <input type="text" id="settingsBedInput" class="modal-num-input" inputmode="decimal" enterkeyhint="done"
+              <label for="settingsBedInput">Sleep dose ({{ unitLabel }})</label>
+              <input type="text" id="settingsBedInput" class="modal-num-input" inputmode="numeric" enterkeyhint="done"
                 :value="bedDoseSettingDisplay" placeholder="—"
-                @change="saveBedDoseSetting($event.target.value)" @keydown.enter.prevent="$event.target.blur()">
+                @focus="beginBedDoseEdit" @input="onBedDoseInput" @blur="finishBedDoseEdit" @keydown.enter.prevent="$event.target.blur()">
             </div>
             <div class="modal-input-block">
               <label for="settingsRateInput">Rate ({{ rateUnitLabel }})</label>
@@ -5279,20 +5279,44 @@
             return Math.max(0, Math.round(next * 1000) / 1000);
           };
           const currentBedDose = computed(() => getBedDoseTarget());
-          const bedDoseSettingDisplay = computed(() => currentBedDose.value === null ? '' : formatDisplayAmountStr(String(currentBedDose.value)));
+          const bedDoseEditing = ref(false);
+          const bedDoseDraft = ref('');
+          const bedDoseSettingDisplay = computed(() => bedDoseEditing.value
+            ? bedDoseDraft.value
+            : currentBedDose.value === null ? '' : formatDisplayAmountStr(currentBedDose.value.toFixed(isMg.value ? 3 : 2)));
+          const beginBedDoseEdit = (e) => {
+            bedDoseDraft.value = bedDoseSettingDisplay.value;
+            bedDoseEditing.value = true;
+            if (e && e.target && typeof e.target.select === 'function') e.target.select();
+          };
+          const finishBedDoseEdit = () => { bedDoseEditing.value = false; };
           const saveBedDoseSetting = (raw) => {
-            const value = String(raw ?? '').trim().replace(',', '.');
-            if (value !== '' && !/^\d+(?:\.\d+)?$/.test(value)) {
-              reportAppError('ERR_BED_AMOUNT', 'Enter a valid bedtime amount or clear the field.');
-              return;
-            }
-            const n = value === '' ? null : Number(value) / (isMg.value ? 1000 : 1);
-            if (n !== null && (!Number.isFinite(n) || n < 0)) return;
+            const value = parseUserMassInputToGramStr(raw);
+            const n = value === '' ? null : Number(value);
+            if (n !== null && (!Number.isFinite(n) || n < 0)) return false;
             const k = getSettingsKey();
             const date = doseDate.value || getTodayDateStr();
             const entries = (bedSettings.value[k] || []).filter(a => a.date !== date);
             const next = {...bedSettings.value, [k]: [...entries, {date, amount: n === null ? null : Math.round(n*1000)/1000, cap: getDoseCap(date), dropMode: getDropMode()}]};
-            if (safeStorageSet(BED_SETTINGS_KEY, next)) bedSettings.value = next;
+            if (!safeStorageSet(BED_SETTINGS_KEY, next)) return false;
+            bedSettings.value = next;
+            return true;
+          };
+          const onBedDoseInput = (e) => {
+            const raw = e.target.value;
+            const formatted = parseUserMassInputToGramStr(raw);
+            if (formatted === '-' || String(raw).trim().startsWith('-')) {
+              e.target.value = bedDoseSettingDisplay.value;
+              return;
+            }
+            if (!saveBedDoseSetting(raw)) {
+              e.target.value = bedDoseSettingDisplay.value;
+              return;
+            }
+            // Keep the full typed digits, including trailing zeros, throughout editing.
+            bedDoseDraft.value = formatDisplayAmountStr(formatted);
+            bedDoseEditing.value = true;
+            e.target.value = bedDoseDraft.value;
           };
           const setBedMark = (mark) => {
             const next = {...bedMarks.value};
@@ -5817,7 +5841,7 @@
             return level;
           };
 
-          const targetBedtimeText = computed(() => currentBedDose.value === null ? 'Bed: —' : 'Bed: ' + formatMass(currentBedDose.value));
+          const targetBedtimeText = computed(() => currentBedDose.value === null ? 'Sleep dose: —' : 'Sleep dose: ' + formatMass(currentBedDose.value));
           const timelineHalfLifePath = computed(() => {
             nowTick.value;
             historyCacheVersion.value;
@@ -8433,6 +8457,7 @@
             settingsForm.currency = pricing.currency || 'Ft';
 
             settingsForm.notifications = getNotificationsEnabledForMode(sheetName.value, activeDayType.value);
+            finishBedDoseEdit();
             showSettingsModal.value = true;
           };
 
@@ -10732,7 +10757,7 @@
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
-            currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, isBedDose, toggleBedDose, bedClosedNow,
+            currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, toggleBedDose, bedClosedNow,
             showProgressView, activeTab, goTab, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
