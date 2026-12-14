@@ -2409,18 +2409,6 @@
         font-size: 10px;
         font-weight: 600;
       }
-      .stat-tile-top-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 4px;
-      }
-      .radial-pace-svg {
-        width: 22px;
-        height: 22px;
-        flex-shrink: 0;
-        margin-top: -1px;
-      }
       /* Peak Usage Times (7x24 Pill-Row Heatmap) */
       .peak-card {
         padding: 4px 0 6px 0;
@@ -2876,17 +2864,7 @@
             <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
           </div>
           <div class="stat-tile clickable" @click="openStatsModal('total')">
-            <div class="stat-tile-top-row">
-              <span class="stat-tile-label">Total</span>
-              <svg v-if="radialPaceRing.visible" class="radial-pace-svg" viewBox="0 0 24 24" :title="radialPaceRing.title">
-                <circle cx="12" cy="12" r="9.5" fill="none" :stroke="themeMode === 'light' ? '#e2e4ea' : '#2a2a2a'" stroke-width="2.2" />
-                <circle cx="12" cy="12" r="9.5" fill="none" :stroke="radialPaceRing.totalColor" stroke-width="2.2" stroke-linecap="round"
-                  :stroke-dasharray="radialPaceRing.outerCirc" :stroke-dashoffset="radialPaceRing.outerOffset" transform="rotate(-90 12 12)" />
-                <circle cx="12" cy="12" r="5.8" fill="none" :stroke="themeMode === 'light' ? '#e8eaef' : '#232323'" stroke-width="2" />
-                <circle cx="12" cy="12" r="5.8" fill="none" :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'" stroke-width="2" stroke-linecap="round"
-                  :stroke-dasharray="radialPaceRing.innerCirc" :stroke-dashoffset="radialPaceRing.innerOffset" transform="rotate(-90 12 12)" />
-              </svg>
-            </div>
+            <span class="stat-tile-label">Total</span>
             <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.dailyTotal : '0.00') }}</span>
             <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
           </div>
@@ -10332,49 +10310,6 @@
             };
           });
 
-          // 3. Radial Progress Ring on Total Tile (Outer = Total %, Inner = Awake %)
-          const radialPaceRing = computed(() => {
-            nowTick.value;
-            settingsVersion.value;
-            if (!stats.value || !stats.value.found) return { visible: false };
-            const baseWake = getBaseWakeTime(stats.value);
-            const wakeM = parseTimeToMinutes(baseWake);
-            if (wakeM === null) return { visible: false };
-
-            const dt = activeDayType.value;
-            const targetRate = getDailyTargetRate(doseDate.value, sheetName.value, dt);
-            const bufH = getBufferHoursForDay(sheetName.value, dt);
-            const dailyTarget = targetRate * (16 + bufH);
-            if (dailyTarget <= 0) return { visible: false };
-
-            const consumed = (stats.value.allDoses || [])
-              .filter(d => d.hasData && getParsedAmount(d.amount) > 0)
-              .reduce((s, d) => s + getParsedAmount(d.amount), 0);
-            const totalRatio = Math.min(1, Math.max(0, consumed / dailyTarget));
-
-            let awakeRatio = 1;
-            if (!isPastDate.value && doseDate.value === getTodayDateStr()) {
-              const n = new Date();
-              let diff = (n.getHours() * 60 + n.getMinutes()) - wakeM;
-              if (diff < 0) diff += 1440;
-              awakeRatio = Math.min(1, Math.max(0, diff / 960));
-            }
-
-            const outerCirc = 2 * Math.PI * 9.5;
-            const innerCirc = 2 * Math.PI * 5.8;
-            const isAhead = totalRatio > awakeRatio + 0.08;
-
-            return {
-              visible: true,
-              outerCirc: outerCirc.toFixed(1),
-              outerOffset: (outerCirc * (1 - totalRatio)).toFixed(1),
-              innerCirc: innerCirc.toFixed(1),
-              innerOffset: (innerCirc * (1 - awakeRatio)).toFixed(1),
-              totalColor: isAhead ? '#ef5350' : greenMain.value,
-              title: `Budget ${Math.round(totalRatio * 100)}% · Awake ${Math.round(awakeRatio * 100)}%`
-            };
-          });
-
           // 4. 7d Dose Spread Candlestick (Min / Avg / Max per day)
           const doseRangeCandles = computed(() => {
             historyCacheVersion.value;
@@ -10746,7 +10681,7 @@
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, onPatternsSwipeStart, onPatternsSwipeMove, onPatternsSwipeEnd,
-            peakUsageMatrix, dailyPacingChart, radialPaceRing, doseRangeCandles, projectionCone,
+            peakUsageMatrix, dailyPacingChart, doseRangeCandles, projectionCone,
             microCutInfo, softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
