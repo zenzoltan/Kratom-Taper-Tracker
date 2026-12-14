@@ -3862,54 +3862,6 @@
               </div>
             </div>
 
-            <div class="compare-item">
-              <div class="compare-row" @click="toggleCompare('progress')">
-                <span class="compare-label">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }}</span>
-                <span class="compare-vals">
-                  <span :style="{ color: taperProgress.isEst ? estBlue : greenMain }">{{ taperProgress.pctText }}</span>
-                </span>
-              </div>
-              <div v-if="expandedCompare === 'progress'" class="progress-expand-panel">
-                <div class="journey-bar-track">
-                  <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? estBlue : greenMain }"></div>
-                </div>
-                <div class="progress-meta-grid">
-                  <div class="progress-meta-cell">
-                    <span class="progress-meta-lbl">Start</span>
-                    <span class="progress-meta-val">{{ formatRate(parseFloat(taperProgress.startRate)) }}</span>
-                  </div>
-                  <div class="progress-meta-cell">
-                    <span class="progress-meta-lbl">{{ taperProgress.isEst ? 'Target' : 'Current' }}</span>
-                    <span class="progress-meta-val">{{ taperProgress.curRate }}</span>
-                  </div>
-                  <div class="progress-meta-cell">
-                    <span class="progress-meta-lbl">Goal</span>
-                    <span class="progress-meta-val">{{ taperProgress.zeroDateText }}</span>
-                  </div>
-                </div>
-                <div v-if="projectionCone.visible" class="mini-svg-box" style="margin-bottom: 6px;">
-                  <svg viewBox="0 0 340 72" width="100%" height="72" style="display: block;">
-                    <polygon :points="projectionCone.conePoints" :fill="themeMode === 'light' ? 'rgba(37, 99, 235, 0.14)' : 'rgba(94, 168, 240, 0.16)'" />
-                    <line x1="12" y1="12" :x2="projectionCone.planX" y2="60" :stroke="greenMain" stroke-width="1.8" stroke-dasharray="4,3" />
-                    <line x1="12" y1="12" :x2="projectionCone.earlyX" y2="60" :stroke="estBlue" stroke-width="1" opacity="0.55" />
-                    <line x1="12" y1="12" :x2="projectionCone.lateX" y2="60" stroke="#ef5350" stroke-width="1" opacity="0.55" />
-                    <circle cx="12" cy="12" r="3.2" :fill="greenMain" />
-                    <circle :cx="projectionCone.planX" cy="60" r="2.8" :fill="greenMain" />
-                    <line x1="12" y1="60" x2="328" y2="60" :stroke="themeMode === 'light' ? '#e2e4e8' : '#222'" stroke-width="1" />
-                  </svg>
-                  <div class="cone-dates-row">
-                    <div>Early<strong>{{ projectionCone.earlyDate }}</strong></div>
-                    <div>Expected<strong>{{ projectionCone.planDate }}</strong></div>
-                    <div>Late<strong>{{ projectionCone.lateDate }}</strong></div>
-                  </div>
-                </div>
-                <div class="progress-saved-footer">
-                  <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }} · 30d: <strong :style="{ color: rollingConsistency30d.color }">{{ rollingConsistency30d.shortText }}</strong></span>
-                  <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
-                </div>
-              </div>
-            </div>
-
             <div v-if="false" class="compare-item">
               <div class="compare-row" @click="toggleCompare('patterns')">
                 <span class="compare-label">Patterns</span>
