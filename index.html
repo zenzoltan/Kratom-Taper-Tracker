@@ -3054,6 +3054,28 @@
                     <div>Late<strong>{{ projectionCone.lateDate }}</strong></div>
                   </div>
                 </div>
+                <div v-else class="mini-svg-box progress-history-panel" style="margin-bottom: 6px;">
+                  <div class="peak-header-top" style="margin-bottom: 4px;">
+                    <span class="peak-title">Monthly rate</span>
+                    <span class="peak-title">{{ progressHistoryChart.status }}</span>
+                  </div>
+                  <svg v-if="progressHistoryChart.hasData" viewBox="0 0 340 90" width="100%" height="90" style="display: block;">
+                    <line x1="30" y1="13" x2="328" y2="13" :stroke="themeMode === 'light' ? '#e2e4e8' : '#292929'" stroke-width="1" />
+                    <line x1="30" y1="70" x2="328" y2="70" :stroke="themeMode === 'light' ? '#e2e4e8' : '#292929'" stroke-width="1" />
+                    <text x="26" y="16" text-anchor="end" fill="#777" font-size="8">{{ progressHistoryChart.maxLabel }}</text>
+                    <text x="26" y="73" text-anchor="end" fill="#777" font-size="8">{{ progressHistoryChart.minLabel }}</text>
+                    <line v-if="progressHistoryChart.holdY !== null" x1="30" :y1="progressHistoryChart.holdY" x2="328" :y2="progressHistoryChart.holdY" :stroke="greenMain" stroke-width="1.5" stroke-dasharray="4,3"/>
+                    <polyline v-if="progressHistoryChart.points.length > 1" :points="progressHistoryChart.line" fill="none" :stroke="estBlue" stroke-width="2" stroke-linejoin="round"/>
+                    <circle v-for="p in progressHistoryChart.points" :key="p.date" :cx="p.x" :cy="p.y" r="2.5" :fill="estBlue"/>
+                    <text x="30" y="84" text-anchor="start" fill="#777" font-size="8">{{ progressHistoryChart.firstLabel }}</text>
+                    <text x="328" y="84" text-anchor="end" fill="#777" font-size="8">{{ progressHistoryChart.lastLabel }}</text>
+                  </svg>
+                  <div v-else class="chart-empty" style="padding: 10px 0;">No recorded rate data for this month.</div>
+                  <div class="mini-svg-meta" v-if="progressHistoryChart.hasData">
+                    <span v-if="progressHistoryChart.points.length">Logged rate · {{ progressHistoryChart.points.length }}d</span>
+                    <span v-if="progressHistoryChart.holdY !== null">Hold target: <strong>{{ progressHistoryChart.holdLabel }}</strong></span>
+                  </div>
+                </div>
                 <div class="progress-saved-footer">
                   <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }} · 30d: <strong :style="{ color: progressConsistency30d.color }">{{ progressConsistency30d.shortText }}</strong></span>
                   <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
@@ -10610,6 +10632,44 @@
               earlyDate:fmtAdd(earlyDays), planDate:zText, lateDate:fmtAdd(lateDays) };
           });
 
+          const progressHistoryChart = computed(() => {
+            historyCacheVersion.value;
+            settingsVersion.value;
+            const p = taperProgress.value;
+            const ref = p.refDateStr;
+            const first = ref.slice(0,7) + '-01';
+            const today = getTodayDateStr();
+            const end = ref < today ? ref : today;
+            const dateNum = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y,m-1,d)/86400000; };
+            const records = new Map();
+            for (const h of [...fullHistoryPoints.value, ...getLocalCachedHistory()]) {
+              if (!h || h.date < first || h.date > end || !Number.isFinite(h.rate) || h.rate <= 0) continue;
+              if (activeStatsDayType.value !== 'all' && normalizeDayType(sheetName.value,h.date,h.dayType) !== activeStatsDayType.value) continue;
+              records.set(h.date,h.rate);
+            }
+            const known = (cloudSettings.value || {})[getSettingsKey(sheetName.value,p.targetDt)];
+            const history = getNormalizedModeHistory(sheetName.value,known);
+            const hasHistoricalPlan = !known || history.some(h => h.fromDate <= ref);
+            const held = p.zeroDateText === 'Hold' && hasHistoricalPlan;
+            const holdRate = held ? getDailyTargetRate(ref,sheetName.value,p.targetDt) : null;
+            const status = held ? 'Hold' : (ref < p.startDateStr || !hasHistoricalPlan ? 'Before plan start' : (p.zeroDateText !== 'Hold' && ref >= p.zeroDateText ? 'Goal date passed' : 'No estimate'));
+            const sorted = [...records.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+            const values = sorted.map(r=>r[1]);
+            if (holdRate !== null && Number.isFinite(holdRate)) values.push(holdRate);
+            if (!values.length) return {hasData:false,status,points:[],holdY:null};
+            const low = Math.min(...values), high = Math.max(...values);
+            const padding = Math.max(0.05,(high-low)*0.12,high*0.05);
+            const min = Math.max(0,low-padding), max = high+padding;
+            const totalDays = Math.max(1,dateNum(ref)-dateNum(first));
+            const toX = date => (30+(dateNum(date)-dateNum(first))/totalDays*298).toFixed(1);
+            const toY = rate => (70-(rate-min)/(max-min)*57).toFixed(1);
+            const points = sorted.map(([date,rate])=>({date,x:toX(date),y:toY(rate)}));
+            const formatAxis = x => isMg.value ? String(Math.round(x*1000)) : x.toFixed(2);
+            return {hasData:true,status,points,line:points.map(p=>`${p.x},${p.y}`).join(' '),
+              holdY:holdRate===null ? null : toY(holdRate),holdLabel:holdRate===null ? '-' : formatRate(holdRate),
+              maxLabel:formatAxis(max),minLabel:formatAxis(min),firstLabel:first.slice(5),lastLabel:ref.slice(5)};
+          });
+
           const progressConsistency30d = computed(() => {
             const ref = progressRefDate.value || getTodayDateStr();
             const first = getDateStrOffset(29,ref);
@@ -10885,7 +10945,7 @@
             showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
-            chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d,
+            chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d, progressHistoryChart,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
             currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, toggleBedDose, bedClosedNow,
