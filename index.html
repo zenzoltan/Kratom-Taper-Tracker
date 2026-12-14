@@ -37,6 +37,10 @@
         background: #181818;
       }
       body {
+        /* Reserve only the fixed navigation height; the document grows with real content. */
+        --bottom-nav-height: calc(39px + max(8px, env(safe-area-inset-bottom, 0px)));
+        min-height: 100vh;
+        min-height: 100dvh;
         font-family: Arial, Helvetica, sans-serif;
         padding: calc(env(safe-area-inset-top, 0px) + clamp(8px, 1.6dvh, 16px)) 14px max(clamp(8px, 1.6dvh, 16px), env(safe-area-inset-bottom, 0px));
         background: #181818;
@@ -48,7 +52,6 @@
         line-height: 1.38;
       }
       #app {
-        min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - clamp(16px, 3.2dvh, 32px));
         display: flex;
         flex-direction: column;
         gap: clamp(6px, 1.3dvh, 12px);
@@ -2622,7 +2625,7 @@
       html.light-mode .mini-svg-meta strong,
       html.light-mode .cone-dates-row strong { color: #1c1c1e; }
 
-      .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 460px; z-index: 1100; display: flex; justify-content: space-around; background: #181818; border-top: 1px solid #282828; padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px)); }
+      .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 460px; height: var(--bottom-nav-height); z-index: 1100; display: flex; justify-content: space-around; background: #181818; border-top: 1px solid #282828; padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px)); }
       .bottom-nav-btn { flex: 1; background: none; border: 0; color: #8e8e8e; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; padding: 4px 0; cursor: pointer; font-family: inherit; }
       .bottom-nav-btn.active { color: #ffffff; }
       .bottom-nav-btn.active svg { stroke-width: 2.6; }
@@ -2630,7 +2633,7 @@
       html.light-mode .bottom-nav { background: #e8e9ed; border-top-color: #d6d8de; }
       html.light-mode .bottom-nav-btn { color: #6e6e73; }
       html.light-mode .bottom-nav-btn.active { color: #141416; }
-      body { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)) !important; }
+      body { padding-bottom: var(--bottom-nav-height); }
       .modal-overlay { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
       .modal-box { max-height: calc(92dvh - 60px); }
     </style>
