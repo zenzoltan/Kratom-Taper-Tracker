@@ -2828,7 +2828,7 @@
 
         <!-- Statistics Tile Grid (Merged) -->
         <div class="stats-grid">
-          <div class="stat-tile clickable" @click="openStatsModal('rate')">
+          <div class="stat-tile clickable" @click="openTileInfo('rate')">
             <span class="stat-tile-label">Rate</span>
             <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
             <span class="stat-tile-sub">Target: {{ formatRate(currentRecRate) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
@@ -2839,7 +2839,7 @@
             <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
             <span v-if="elapsedCountdown && elapsedCountdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: elapsedCountdown.subColor }">{{ elapsedCountdown.subText }}</span></span>
           </div>
-          <div class="stat-tile clickable" @click="openStatsModal('awake')">
+          <div class="stat-tile clickable" @click="openTileInfo('awake')">
             <span class="stat-tile-label">Wake</span>
             <input
               type="text"
@@ -2859,7 +2859,7 @@
             <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
             <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
           </div>
-          <div class="stat-tile clickable" @click="openStatsModal('total')">
+          <div class="stat-tile clickable" @click="openTileInfo('total')">
             <span class="stat-tile-label">Total</span>
             <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.dailyTotal : '0.00') }}</span>
             <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
@@ -3416,11 +3416,11 @@
         </div>
       </div>
 
-      <!-- Tile Info Modal (Elapsed / Average) -->
+      <!-- Tile Info Modal -->
       <div v-if="activeTileInfoModal" class="modal-overlay" @click.self="activeTileInfoModal = null">
         <div class="modal-box" style="max-width: 330px;">
           <div class="modal-header">
-            <span class="modal-title">{{ activeTileInfoModal === 'elapsed' ? 'Elapsed · Timing' : 'Average · Breakdown' }}</span>
+            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: 'Average · Breakdown', rate: 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
             <button type="button" class="modal-close" @click="activeTileInfoModal = null">×</button>
           </div>
 
@@ -3474,7 +3474,7 @@
             </div>
           </template>
 
-          <template v-else>
+          <template v-else-if="activeTileInfoModal === 'average'">
             <div class="tile-info-list" style="margin-bottom: 0;">
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Min dose</span>
@@ -3507,6 +3507,12 @@
               </svg>
             </div>
           </template>
+          <div v-else class="tile-info-list" style="margin-bottom: 0;">
+            <div class="tile-info-row" v-for="row in homeTileDetails" :key="row.label">
+              <span class="tile-info-lbl">{{ row.label }}</span>
+              <span class="tile-info-val" :style="row.color ? { color: row.color } : {}">{{ row.value }}</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -4732,8 +4738,8 @@
           const statsPeriodOffset = ref(0);
           const chartLines = reactive({
             actual: true,
-            target: true,
-            ma7: true
+            target: false,
+            ma7: false
           });
           const fullHistoryPoints = ref([]);
           const historyLoading = ref(false);
@@ -8757,6 +8763,11 @@
           const openStatsModal = (initialMetric = 'total') => {
             const m = (initialMetric === 'rate' || initialMetric === 'total' || initialMetric === 'awake') ? initialMetric : 'total';
             setStatsMetric(m);
+            setStatsRange(7);
+            chartLines.actual = true;
+            chartLines.target = false;
+            chartLines.ma7 = false;
+            activeTileInfoModal.value = null;
             setPatternsPage(-1);
             selectedPeakCell.value = null;
             showSettingsModal.value = false;
@@ -9035,6 +9046,85 @@
             return { text: `${sign}${formatMoneyValue(rounded)}`, color };
           };
 
+          const homeTileDetails = computed(() => {
+            nowTick.value;
+            historyCacheVersion.value;
+            settingsVersion.value;
+            const type = activeTileInfoModal.value;
+            const date = doseDate.value;
+            const profile = sheetName.value;
+            const data = stats.value && stats.value.found ? stats.value : null;
+            const row = (label, value, color) => ({ label, value, color });
+            const numeric = v => {
+              if (v === null || v === undefined || v === '') return null;
+              const n = parseFloat(String(v).replace(',', '.'));
+              return Number.isFinite(n) ? n : null;
+            };
+            const doseRows = (data && Array.isArray(data.allDoses) ? data.allDoses : [])
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && parseTimeToMinutes(d.time) !== null)
+              .slice().sort((a,b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+            const total = data ? (numeric(data.dailyTotal) ?? doseRows.reduce((n,d) => n + getParsedAmount(d.amount), 0)) : null;
+            const rate = numeric(actualDayRate.value);
+            const rateG = rate === null ? null : (isMg.value ? rate / 1000 : rate);
+            const deltaColor = n => n === null ? '#888' : (n > 0.005 ? '#ef5350' : greenMain.value);
+            const readHistorical = (offset, metric) => {
+              const dStr = getDateStrOffset(offset, date);
+              if (dStr >= getTodayDateStr()) return null;
+              const cached = safeStorageGet(`taper_fast_cache_v24_${profile}_${dStr}`, true);
+              if (!cached || !cached.found) return null;
+              if (metric === 'total') return numeric(cached.dailyTotal);
+              const snap = getFullDaySnapshot(cached, dStr);
+              return snap && snap.rate != null ? numeric(snap.rate) : parseRateNumber(cached.dailyRate || cached.avgRate);
+            };
+            const pastAvg = metric => {
+              const values = Array.from({length: 7}, (_,i) => readHistorical(i+1, metric))
+                .filter(v => v !== null && Number.isFinite(v) && v >= 0);
+              return values.length ? values.reduce((a,b) => a+b, 0) / values.length : null;
+            };
+            if (type === 'rate') {
+              const target = currentRecRate.value;
+              const diff = rateG === null ? null : rateG - target;
+              return [
+                row(isPastDate.value ? 'Day rate' : 'Current rate', actualDayRate.value, rateColor.value),
+                row('Target rate', formatRate(target)),
+                row('Difference', diff === null ? '-' : formatRateSigned(diff), deltaColor(diff)),
+                row('Previous day', formatRate(readHistorical(1, 'rate'))),
+                row('Previous 7d avg.', formatRate(pastAvg('rate')))
+              ];
+            }
+            if (type === 'awake') {
+              const wake = String(wakeTime.value || (data && data.wakeTime) || '').trim();
+              const w = /^([01]\d|2[0-3]):[0-5]\d$/.test(wake) ? parseTimeToMinutes(wake) : null;
+              const clock = m => m === null ? '-' : `${String(Math.floor((m % 1440)/60)).padStart(2,'0')}:${String(m % 60).padStart(2,'0')}${m >= 1440 ? ' (+1d)' : ''}`;
+              const bed = w === null ? null : w + 960;
+              const marked = doseRows.find(d => isBedDose(d));
+              const last = doseRows.length ? doseRows[doseRows.length-1] : null;
+              return [
+                row('Wake time', w === null ? '-' : wake),
+                row(isPastDate.value ? 'Wake → last dose' : 'Awake time', w === null ? '-' : liveAwake.value),
+                row('Planned bedtime', clock(bed)),
+                row('Bedtime reminder', w === null ? '-' : (currentNotificationsEnabled.value ? clock(bed-30) : 'Off')),
+                row('Sleep dose logged', marked ? `${marked.time} · ${formatMass(getParsedAmount(marked.amount))}` : '-'),
+                row('Last logged dose', last ? last.time : '-')
+              ];
+            }
+            if (type === 'total') {
+              const target = getDailyTargetRate(date, profile, activeDayType.value) * (16 + getBufferHoursForDay(profile, activeDayType.value));
+              const diff = total === null ? null : total - target;
+              const avg = pastAvg('total');
+              return [
+                row('Logged total', formatMass(total)),
+                row('Daily target', formatMass(target)),
+                row('Difference', diff === null ? '-' : formatMassSigned(diff), deltaColor(diff)),
+                row('Doses logged', data ? String(doseRows.length) : '-'),
+                row('Previous day', formatMass(readHistorical(1, 'total'))),
+                row('Previous 7d avg.', formatMass(avg)),
+                row('Estimated cost', total === null ? '-' : formatHuf(total))
+              ];
+            }
+            return [];
+          });
+
           const periodDelta = computed(() => {
             pricePerGram.value;
             const todayStr = getTodayDateStr();
@@ -9302,7 +9392,7 @@
             );
             const validDays = days.filter(d => d.hasData);
             const targetVals = days.map(d => d.targetVal).filter(v => v !== null && !isNaN(v) && v >= 0);
-            const hasData = validDays.length > 0 || targetVals.length > 0;
+            const hasData = validDays.length > 0 || (chartLines.target && targetVals.length > 0);
             const padL = 38, padR = 12, padT = 14, padB = 24, W = 360, H = 174;
             const plotW = W - padL - padR;
             const plotH = H - padT - padB;
@@ -9330,7 +9420,7 @@
             const isRate = metric === 'rate';
             const isAwake = metric === 'awake';
             const vals = validDays.map(d => d.val);
-            const allY = [...vals, ...targetVals];
+            const allY = [...vals, ...(chartLines.target ? targetVals : [])];
             const minVal = Math.min(...allY);
             const maxVal = Math.max(...allY);
 
@@ -9482,11 +9572,11 @@
 
             const fmtVal = (metric, pt) => {
               if (metric === 'awake') {
-                return pt.hasData ? formatMinHHMM(pt.val) : '16:00';
+                return pt.hasData ? formatMinHHMM(pt.val) : (chartLines.target ? '16:00' : '-');
               }
               const isRate = metric === 'rate';
               if (pt.hasData) return isRate ? formatRate(pt.val) : formatMass(pt.val);
-              if (pt.targetVal !== null && pt.targetVal >= 0) return isRate ? formatRate(pt.targetVal) : formatMass(pt.targetVal);
+              if (chartLines.target && pt.targetVal !== null && pt.targetVal >= 0) return isRate ? formatRate(pt.targetVal) : formatMass(pt.targetVal);
               return '-';
             };
 
@@ -9513,7 +9603,7 @@
               const s = seriesList[0];
               const pt = s.coords[idx];
               if (s.metric === 'awake') {
-                singleLabel = pt.hasData ? `${formatMinHHMM(pt.val)} / 16:00` : '16:00';
+                singleLabel = pt.hasData ? `${formatMinHHMM(pt.val)}${chartLines.target ? ' / 16:00' : ''}` : (chartLines.target ? '16:00' : '-');
               } else {
                 const isRate = s.metric === 'rate';
                 const unit = isRate ? rateUnitLabel.value : unitLabel.value;
@@ -9524,8 +9614,8 @@
                   return Math.abs(r3 * 100 - Math.round(r3 * 100)) < 0.001 ? r3.toFixed(2) : r3.toFixed(3);
                 };
                 const fmtActual = (v) => isMg.value ? String(Math.round(v * 1000)) : v.toFixed(2);
-                const tStr = (pt.targetVal !== null && pt.targetVal >= 0) ? ` / ${fmtTarget(pt.targetVal)}` : '';
-                singleLabel = pt.hasData ? `${fmtActual(pt.val)}${tStr} ${unit}` : ((pt.targetVal !== null && pt.targetVal >= 0) ? `${fmtTarget(pt.targetVal)} ${unit}` : '-');
+                const tStr = (chartLines.target && pt.targetVal !== null && pt.targetVal >= 0) ? ` / ${fmtTarget(pt.targetVal)}` : '';
+                singleLabel = pt.hasData ? `${fmtActual(pt.val)}${tStr} ${unit}` : ((chartLines.target && pt.targetVal !== null && pt.targetVal >= 0) ? `${fmtTarget(pt.targetVal)} ${unit}` : '-');
               }
             }
 
@@ -10750,7 +10840,7 @@
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
             onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd, resetStatsPeriod,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
