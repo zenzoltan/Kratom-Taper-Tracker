@@ -3057,8 +3057,13 @@
       <div v-if="showProgressView" class="modal-overlay" @click.self="showProgressView = false">
         <div class="modal-box" style="max-width: 340px;">
           <div class="modal-header">
-            <span class="modal-title">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }} · {{ taperProgress.pctText }}<template v-if="!progressViewingNow"> · {{ progressRefDate }}</template></span>
+            <span class="modal-title">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }} · {{ taperProgress.pctText }}</span>
             <button type="button" class="modal-close" @click="showProgressView = false">×</button>
+          </div>
+          <div class="cal-nav-row">
+            <button type="button" class="stats-period-btn" @click="shiftCalendarMonth(-1)" aria-label="Previous month">&lt;</button>
+            <span class="cal-month-label" style="cursor: pointer;" @click="resetCalendarMonth" title="Return to current month">{{ calendarMonthLabel }}</span>
+            <button type="button" class="stats-period-btn" @click="shiftCalendarMonth(1)" aria-label="Next month">&gt;</button>
           </div>
           <div v-if="cleanCounter.visible && progressViewingNow" class="clean-banner" style="margin-bottom: 10px;">
             <span>Clean: {{ cleanCounter.daysText }} · {{ cleanCounter.last30Text }} of last 30</span>
@@ -3102,36 +3107,6 @@
                   <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }} · 30d: <strong :style="{ color: rollingConsistency30d.color }">{{ rollingConsistency30d.shortText }}</strong></span>
                   <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
                 </div>
-          </div>
-          <div style="margin-top: 14px;">
-            <div class="cal-nav-row">
-            <button type="button" class="stats-period-btn" @click="shiftCalendarMonth(-1)"><</button>
-            <span class="cal-month-label" style="cursor: pointer;" @click="resetCalendarMonth">{{ calendarMonthLabel }}</span>
-            <button type="button" class="stats-period-btn" @click="shiftCalendarMonth(1)">></button>
-          </div>
-          <div class="cal-weekdays">
-            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
-          </div>
-          <div class="cal-grid">
-            <span v-for="n in calendarMonthData.leadingBlanks" :key="'b-' + n" class="cal-spacer"></span>
-            <button
-              v-for="cell in calendarMonthData.cells"
-              :key="cell.date"
-              type="button"
-              class="heatmap-cell"
-              :class="[cell.status, { today: cell.isToday, selected: cell.isSelected }]"
-              :title="cell.title"
-              @click="selectCalendarDate(cell.date); goTab('today')"
-            >{{ cell.dayNum }}</button>
-          </div>
-          <div class="cal-footer">
-            <span :style="{ color: calendarMonthData.summaryColor, fontWeight: 600 }">{{ calendarMonthData.summaryText }}</span>
-            <div class="cal-legend">
-              <span class="cal-legend-item"><span class="cal-legend-dot" :style="{ background: greenMain }"></span>On</span>
-              <span class="cal-legend-item"><span class="cal-legend-dot" style="background: #ef5350;"></span>Over</span>
-              <span class="cal-legend-item"><span class="cal-legend-dot" style="background: #ffb74d;"></span>Hold</span>
-            </div>
-          </div>
           </div>
         </div>
       </div>
