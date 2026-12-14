@@ -2640,10 +2640,6 @@
         <div class="error-msg-text">{{ activeError.message }}</div>
       </div>
 
-      <div v-if="localWriteQueue.length || droppedWrites.length" class="smart-banner soft-hold">
-        <span>Sync: {{ localWriteQueue.length }} pending<template v-if="droppedWrites.length"> · {{ droppedWrites.length }} failed</template></span>
-        <div v-if="droppedWrites.length" class="smart-banner-actions"><button type="button" class="smart-banner-btn" @click="retryDropped">Retry</button></div>
-      </div>
       <!-- Unified Top Bar + Main Dose Input + Preview Card -->
       <div class="dose-container">
         <div class="top-row">
@@ -3355,6 +3351,10 @@
               <button type="button" class="settings-pill-btn" @click="exportBackup">Export</button>
               <label class="settings-pill-btn" style="cursor: pointer; margin: 0;">Import<input type="file" accept="application/json" style="display: none;" @change="importBackup"></label>
             </div>
+          </div>
+          <div v-if="droppedWrites.length" class="settings-toggle-row">
+            <label style="margin: 0;">Failed sync: {{ droppedWrites.length }}</label>
+            <button type="button" class="settings-toggle-btn" @click="retryDropped">Retry</button>
           </div>
           <div class="modal-input-block" style="margin-bottom: 10px;">
             <label for="settingsApiToken">API token</label>
@@ -4915,6 +4915,63 @@
             }
           };
 
+          // Bedtime is the end of the app's existing 16-hour awake window.
+          // Read the current profile's most recent recorded wake, even when viewing history.
+          const sleepReminderInFlight = new Set();
+          const getSleepReminder = (now = new Date()) => {
+            const profile = sheetName.value;
+            for (const date of [getTodayDateStr(), getDateStrOffset(1)]) {
+              const cached = safeStorageGet(`taper_fast_cache_v24_${profile}_${date}`, true);
+              const day = doseDate.value === date && stats.value && stats.value.found
+                ? stats.value : cached;
+              const wake = String(day && day.wakeTime || '').trim();
+              if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(wake)) continue;
+              const [y, m, d] = date.split('-').map(Number);
+              const [hh, mm] = wake.split(':').map(Number);
+              const wakeAt = new Date(y, m - 1, d, hh, mm, 0, 0);
+              if (wakeAt.getTime() > now.getTime()) continue;
+              const bedtime = new Date(y, m - 1, d, hh + 16, mm, 0, 0);
+              const dayType = doseDate.value === date
+                ? activeDayType.value : normalizeDayType(profile, date, day.dayType);
+              return { profile, date, dayType, bedtime, remindAt: bedtime.getTime() - 30 * 60000,
+                key: `taper_sleep_reminder_sent_v1_${profile}_${date}` };
+            }
+            return null;
+          };
+
+          const checkSleepReminder = async () => {
+            if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+            const now = new Date();
+            const r = getSleepReminder(now);
+            if (!r || !getNotificationsEnabledForMode(r.profile, r.dayType)) return false;
+            if (now.getTime() < r.remindAt || now.getTime() >= r.bedtime.getTime()) return false;
+            if (safeStorageGet(r.key) || sleepReminderInFlight.has(r.key)) return false;
+            sleepReminderInFlight.add(r.key);
+            const clock = `${String(r.bedtime.getHours()).padStart(2, '0')}:${String(r.bedtime.getMinutes()).padStart(2, '0')}`;
+            const remaining = Math.ceil((r.bedtime.getTime() - now.getTime()) / 60000);
+            const title = 'Bedtime reminder';
+            const options = { body: `Bedtime at ${clock} · ${remaining} min left.`, tag: r.key, renotify: false };
+            try {
+              let shown = false;
+              if ('serviceWorker' in navigator) {
+                try {
+                  const reg = await navigator.serviceWorker.getRegistration();
+                  if (reg && reg.active) {
+                    await reg.showNotification(title, options);
+                    shown = true;
+                  }
+                } catch (_) {}
+              }
+              if (!shown) new Notification(title, options);
+              safeStorageSet(r.key, 'true');
+              return true;
+            } catch (_) {
+              return false;
+            } finally {
+              sleepReminderInFlight.delete(r.key);
+            }
+          };
+
           const clearDoseNotifTimers = () => {
             doseNotifTimers.forEach(id => clearTimeout(id));
             doseNotifTimers = [];
@@ -4925,6 +4982,7 @@
           };
 
           const checkAndScheduleDoseNotifications = () => {
+            checkSleepReminder();
             clearDoseNotifTimers();
             if (!currentNotificationsEnabled.value || doseDate.value !== getTodayDateStr() || !stats.value || !stats.value.found) return;
 
@@ -7246,6 +7304,7 @@
             maybeInferDayTypeFromWake(reqProfile, todayStr, nowStr);
             if (!isUserModified.value) applyDoseRecommendation(stats.value);
             enqueueWrite({ action: 'saveWakeTime', sheetName: reqProfile, dateStr: todayStr, wakeTime: nowStr });
+            checkSleepReminder();
           };
 
           const loadStats = () => {
@@ -7442,6 +7501,7 @@
             if (!isUserModified.value) applyDoseRecommendation(stats.value);
 
             enqueueWrite({ action: 'saveWakeTime', sheetName: sheetName.value, dateStr: doseDate.value, wakeTime: wakeTime.value });
+            checkSleepReminder();
           };
 
           const onManualTimeInput = (e) => {
@@ -10663,7 +10723,8 @@
                 if (!isUserModified.value && !timelineScrubTime.value && stats.value) applyDoseRecommendation(stats.value);
               }
             }, 1000);
-            setInterval(() => { nowTick.value = Date.now(); }, 5000);
+            checkSleepReminder();
+            setInterval(() => { nowTick.value = Date.now(); checkSleepReminder(); }, 5000);
 
             if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
               navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
