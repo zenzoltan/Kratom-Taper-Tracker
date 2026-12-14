@@ -22,7 +22,7 @@
     <link rel="manifest" href="manifest.json?v=8">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
-    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js" integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous"></script>
 
     <style>
       * {
@@ -2611,6 +2611,10 @@
         <div class="error-msg-text">{{ activeError.message }}</div>
       </div>
 
+      <div v-if="localWriteQueue.length || droppedWrites.length" class="smart-banner soft-hold">
+        <span>Sync: {{ localWriteQueue.length }} pending<template v-if="droppedWrites.length"> · {{ droppedWrites.length }} failed</template></span>
+        <div v-if="droppedWrites.length" class="smart-banner-actions"><button type="button" class="smart-banner-btn" @click="retryDropped">Retry</button></div>
+      </div>
       <!-- Unified Top Bar + Main Dose Input + Preview Card -->
       <div class="dose-container">
         <div class="top-row">
@@ -2668,10 +2672,21 @@
         </div>
 
         <div v-if="cleanCounter.visible" class="clean-banner">
-          <span>Clean: {{ cleanCounter.daysText }}</span>
+          <span>Clean: {{ cleanCounter.daysText }} · {{ cleanCounter.last30Text }} of last 30</span>
           <span class="clean-banner-sub">{{ cleanCounter.savedText }}</span>
         </div>
 
+        <div v-if="symptomSuggestion.visible" class="smart-banner soft-hold">
+          <span>Symptoms high 2 days · Hold taper 2d?</span>
+          <div class="smart-banner-actions">
+            <button type="button" class="smart-banner-btn" @click="applySoftHold2Days(); dismissSymptom()">Hold 2d</button>
+            <button type="button" class="smart-banner-btn dismiss" @click="dismissSymptom">×</button>
+          </div>
+        </div>
+        <div v-if="landingNear" class="smart-banner soft-hold">
+          <span>Landing phase · plan your last dose and aftercare</span>
+          <div class="smart-banner-actions"><button type="button" class="smart-banner-btn" @click="openCheckin">Open</button></div>
+        </div>
         <div v-if="softHoldSuggestion.visible" class="smart-banner soft-hold">
           <span>{{ softHoldSuggestion.text }}</span>
           <div class="smart-banner-actions">
@@ -2734,7 +2749,7 @@
             class="timeline-selected-readout"
             :style="doseTargetTimeline.isOver ? { color: '#ef5350' } : {}"
           >
-            {{ doseTargetTimeline.isOver ? ('Zero ' + doseTargetTimeline.zeroAtTime + ' (' + doseTargetTimeline.zeroInText + ')') : doseTargetTimeline.time }}
+            {{ doseTargetTimeline.isOver ? ('On target ' + doseTargetTimeline.zeroAtTime + ' (' + doseTargetTimeline.zeroInText + ')') : doseTargetTimeline.time }}
           </span>
           <span v-else class="timeline-selected-readout">
             {{ time }}
@@ -2847,10 +2862,10 @@
             <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.dailyTotal : '0.00') }}</span>
             <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
           </div>
-          <div class="stat-tile clickable" @click="openTileInfo('average')">
-            <span class="stat-tile-label">Average</span>
-            <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.avgDose : '0.00 g') }}</span>
-            <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
+          <div class="stat-tile clickable" @click="openCheckin">
+            <span class="stat-tile-label">Check-in</span>
+            <span class="stat-tile-value" :style="{ color: checkinSummary.color }">{{ checkinSummary.text }}</span>
+            <span class="stat-tile-sub">{{ batchInfo }}</span>
           </div>
           <div class="stat-tile clickable" @click="showTileRangeModal = true">
             <span class="stat-tile-label">On target</span>
@@ -2937,6 +2952,34 @@
         </div>
       </div>
 
+      <div v-if="showCheckinModal" class="modal-overlay" @click.self="showCheckinModal = false">
+        <div class="modal-box" style="max-width: 330px;">
+          <div class="modal-header">
+            <span class="modal-title">Daily check-in</span>
+            <button type="button" class="modal-close" @click="showCheckinModal = false">×</button>
+          </div>
+          <div v-for="f in checkinFields" :key="f.k" class="modal-section">
+            <div class="slider-header">
+              <label style="margin: 0;">{{ f.l }}</label>
+              <span class="slider-value">{{ checkinForm[f.k] }} / 5</span>
+            </div>
+            <input type="range" class="settings-slider" min="1" max="5" step="1" v-model.number="checkinForm[f.k]" :style="{ '--slider-pct': ((checkinForm[f.k] - 1) / 4 * 100) + '%' }">
+          </div>
+          <div class="settings-toggle-row">
+            <label style="margin: 0;">Batch</label>
+            <button type="button" class="settings-toggle-btn" @click="addBatch">New batch today</button>
+          </div>
+          <div class="modal-input-block" style="margin-bottom: 10px;">
+            <input type="text" class="modal-num-input" placeholder="Batch note (optional)" v-model="batchNote">
+          </div>
+          <div class="stash-meta">New batch: potency can differ. Consider holding the dose for a day or two.</div>
+          <div class="settings-toggle-row" style="margin-top: 10px;">
+            <label style="margin: 0;">{{ batchInfo }}</label>
+            <button type="button" class="settings-toggle-btn active" @click="saveCheckin">Save</button>
+          </div>
+          <div class="stash-meta" style="margin-top: 10px;">Rough day? If symptoms feel severe or unmanageable, do not tough it out alone: call your GP, or 112 in an emergency. Kék Pont (Budapest) offers drug counselling; Lelki Elsősegély: 116-123.</div>
+        </div>
+      </div>
       <!-- Heatmap Calendar Modal -->
       <div v-if="showCalendarModal" class="modal-overlay" @click.self="showCalendarModal = false">
         <div class="modal-box" style="max-width: 330px;">
@@ -3137,7 +3180,7 @@
 
           <div class="modal-inputs-row">
             <div class="modal-input-block">
-              <label for="settingsHalfLifeInput">Half-life (h)</label>
+              <label for="settingsHalfLifeInput" title="Models how long the effect lingers, not the ~day-long elimination half-life">Effect half-life (h)</label>
               <input
                 type="text"
                 id="settingsHalfLifeInput"
@@ -3202,6 +3245,17 @@
             </div>
           </div>
 
+          <div class="settings-toggle-row">
+            <label style="margin: 0;">Backup</label>
+            <div class="settings-pill-group">
+              <button type="button" class="settings-pill-btn" @click="exportBackup">Export</button>
+              <label class="settings-pill-btn" style="cursor: pointer; margin: 0;">Import<input type="file" accept="application/json" style="display: none;" @change="importBackup"></label>
+            </div>
+          </div>
+          <div class="modal-input-block" style="margin-bottom: 10px;">
+            <label for="settingsApiToken">API token</label>
+            <input type="password" id="settingsApiToken" class="modal-num-input" :value="apiToken" @input="onApiToken">
+          </div>
           <div class="settings-toggle-row" style="margin-bottom: 0;">
             <label style="margin: 0;">Notifications</label>
             <button
@@ -3273,15 +3327,15 @@
                 <span class="tile-info-val">{{ elapsedTileDetails.usedCount }} / {{ currentMaxDoses }} ({{ elapsedTileDetails.leftCount }} left)</span>
               </div>
               <div class="tile-info-row">
-                <span class="tile-info-lbl">Current headroom</span>
+                <span class="tile-info-lbl">Room now</span>
                 <span class="tile-info-val" :style="{ color: elapsedTileDetails.headroomColor }">{{ elapsedTileDetails.headroomText }}</span>
               </div>
               <div v-if="doseTargetTimeline && doseTargetTimeline.isOver" class="tile-info-row">
-                <span class="tile-info-lbl">If {{ formatMass(getParsedAmount(amount)) }} now → 0 debt</span>
+                <span class="tile-info-lbl">If {{ formatMass(getParsedAmount(amount)) }} now → back on target</span>
                 <span class="tile-info-val" style="color: #ef5350;">{{ doseTargetTimeline.zeroAtTime }} ({{ doseTargetTimeline.zeroInText }})</span>
               </div>
               <div v-if="elapsedTileDetails.zeroAtText !== '-'" class="tile-info-row">
-                <span class="tile-info-lbl">Zero debt at</span>
+                <span class="tile-info-lbl">Back on target at</span>
                 <span class="tile-info-val" style="color: #ef5350;">{{ elapsedTileDetails.zeroAtText }}</span>
               </div>
               <div v-if="elapsedTileDetails.maxAtText !== '-'" class="tile-info-row">
@@ -4076,7 +4130,7 @@
         const query = Object.keys(params)
           .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
           .join('&');
-        const url = `${APPS_SCRIPT_URL}?${query}&_ts=${Date.now()}`;
+        const _tk = safeStorageGet('taper_api_token_v1'); const url = `${APPS_SCRIPT_URL}?${query}&_ts=${Date.now()}${_tk ? '&token=' + encodeURIComponent(_tk) : ''}`;
 
         const retryOrFail = (code, msg, extraContext = {}, errObj = null) => {
           if (attempt < maxAttempts) {
@@ -4141,6 +4195,7 @@
       }
 
       const localWriteQueue = ref(safeStorageGet(WRITE_QUEUE_KEY, true) || []);
+      const droppedWrites = ref(safeStorageGet('taper_dropped_writes_v1', true) || []);
       let isProcessingQueue = false;
 
       function triggerLocalVibration(pattern) {
@@ -4157,7 +4212,7 @@
 
       function enqueueWrite(params) {
         const jobId = Date.now() + Math.random().toString(36).substring(2, 7);
-        const job = { jobId, params, retryCount: 0 };
+        const job = { jobId, params: { ...params, jobId: params.jobId || jobId }, retryCount: 0 };
         localWriteQueue.value.push(job);
         safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
         processWriteQueue();
@@ -4185,7 +4240,7 @@
           () => {
             job.retryCount = (job.retryCount || 0) + 1;
             if (job.retryCount > 5) {
-              localWriteQueue.value.shift();
+              droppedWrites.value.push(job.params); safeStorageSet('taper_dropped_writes_v1', droppedWrites.value); localWriteQueue.value.shift();
               safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
             } else {
               safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
@@ -5045,7 +5100,7 @@
             const parts = (effDateStr || '').split('-');
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-              const diffDays = Math.max(0, Math.floor((cur.getTime() - baseDate.getTime()) / 86400000));
+              const diffDays = Math.max(0, Math.round((cur.getTime() - baseDate.getTime()) / 86400000));
               const fullSteps = Math.floor(diffDays / stepDays);
               let cap;
               if (dropMode === 'pct') {
@@ -5091,7 +5146,7 @@
             const parts = (effDateStr || '').split('-');
             if (parts.length === 3) {
               const cur = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-              const diffDays = Math.max(0, Math.floor((cur.getTime() - baseDate.getTime()) / 86400000));
+              const diffDays = Math.max(0, Math.round((cur.getTime() - baseDate.getTime()) / 86400000));
               let dailyRate;
               if (dropMode === 'pct') {
                 dailyRate = baseRate * Math.pow(1 - stepDropPct / 100, diffDays / stepDays);
@@ -5705,13 +5760,14 @@
               if (lp.length === 3 && tp.length === 3) {
                 const d1 = new Date(parseInt(lp[0], 10), parseInt(lp[1], 10) - 1, parseInt(lp[2], 10));
                 const d2 = new Date(parseInt(tp[0], 10), parseInt(tp[1], 10) - 1, parseInt(tp[2], 10));
-                cleanDays = Math.max(0, Math.floor((d2.getTime() - d1.getTime()) / 86400000));
+                cleanDays = Math.max(0, Math.round((d2.getTime() - d1.getTime()) / 86400000));
               }
             }
             return {
               visible: true,
               daysText: `${cleanDays} ${cleanDays === 1 ? 'day' : 'days'}`,
-              savedText: `Saved: ${taperSavings.value.text}`
+              savedText: `Saved: ${taperSavings.value.text}`,
+              last30Text: (30 - pts.filter(p => p.date > getDateStrOffset(30)).length) + '/30'
             };
           });
 
@@ -5920,7 +5976,7 @@
             const calcCycle = (anchorObj, fallbackDateStr) => {
               const baseObj = parseDateObj((anchorObj && anchorObj.dateStr) ? anchorObj.dateStr : fallbackDateStr);
               if (!baseObj) return { dayInStep: 1, remDays: stepDays, pct: Math.round((1 / stepDays) * 100) };
-              const diffDays = Math.max(0, Math.floor((curDateObj.getTime() - baseObj.getTime()) / 86400000));
+              const diffDays = Math.max(0, Math.round((curDateObj.getTime() - baseObj.getTime()) / 86400000));
               const dayInStep = (diffDays % stepDays) + 1;
               const remDays = stepDays - (diffDays % stepDays);
               const pct = Math.min(100, Math.max(0, Math.round((dayInStep / stepDays) * 100)));
@@ -8207,7 +8263,7 @@
               if (bp.length === 3 && cp.length === 3) {
                 const baseDate = new Date(parseInt(bp[0], 10), parseInt(bp[1], 10) - 1, parseInt(bp[2], 10));
                 const curDate = new Date(parseInt(cp[0], 10), parseInt(cp[1], 10) - 1, parseInt(cp[2], 10));
-                const diffDays = Math.floor((curDate.getTime() - baseDate.getTime()) / 86400000);
+                const diffDays = Math.round((curDate.getTime() - baseDate.getTime()) / 86400000);
                 settingsForm.quitDays = Math.max(0, Number(mode.quitAnchor.quitDays) - diffDays);
               } else {
                 syncQuitDaysFromStep();
@@ -8656,7 +8712,7 @@
               if (ep.length === 3 && tp.length === 3) {
                 const d1 = new Date(parseInt(ep[0], 10), parseInt(ep[1], 10) - 1, parseInt(ep[2], 10));
                 const d2 = new Date(parseInt(tp[0], 10), parseInt(tp[1], 10) - 1, parseInt(tp[2], 10));
-                effDays = Math.min(730, Math.max(7, Math.floor((d2.getTime() - d1.getTime()) / 86400000) + 1));
+                effDays = Math.min(730, Math.max(7, Math.round((d2.getTime() - d1.getTime()) / 86400000) + 1));
               } else {
                 effDays = 30;
               }
@@ -10351,6 +10407,61 @@
             };
           });
 
+          const CHECKIN_KEY = 'taper_checkin_v1', BATCH_KEY = 'taper_batch_v1';
+          const checkins = ref(safeStorageGet(CHECKIN_KEY, true) || {});
+          const batchLog = ref(safeStorageGet(BATCH_KEY, true) || []);
+          const showCheckinModal = ref(false);
+          const batchNote = ref('');
+          const checkinFields = [{ k: 'mood', l: 'Low mood' }, { k: 'sleep', l: 'Bad sleep' }, { k: 'rls', l: 'Restless legs' }, { k: 'craving', l: 'Craving' }];
+          const checkinForm = reactive({ mood: 1, sleep: 1, rls: 1, craving: 1 });
+          const checkinScore = (e) => e ? (e.mood + e.sleep + e.rls + e.craving) / 4 : null;
+          const openCheckin = () => { Object.assign(checkinForm, { mood: 1, sleep: 1, rls: 1, craving: 1 }, checkins.value[getTodayDateStr()] || {}); showCheckinModal.value = true; };
+          const saveCheckin = () => { checkins.value = { ...checkins.value, [getTodayDateStr()]: { ...checkinForm } }; safeStorageSet(CHECKIN_KEY, checkins.value); showCheckinModal.value = false; };
+          const checkinSummary = computed(() => {
+            const sc = checkinScore(checkins.value[getTodayDateStr()]);
+            if (sc === null) return { text: '–', color: '' };
+            return { text: sc.toFixed(1), color: sc <= 2 ? greenMain.value : (sc < 3.5 ? '#ffb74d' : '#ef5350') };
+          });
+          const batchInfo = computed(() => {
+            const b = batchLog.value[batchLog.value.length - 1];
+            if (!b) return 'Tap to log';
+            return 'Batch ' + Math.round((new Date(getTodayDateStr() + 'T00:00:00') - new Date(b.date + 'T00:00:00')) / 86400000) + 'd old';
+          });
+          const addBatch = () => { batchLog.value = [...batchLog.value, { date: getTodayDateStr(), note: batchNote.value.trim() }]; safeStorageSet(BATCH_KEY, batchLog.value); batchNote.value = ''; };
+          const symptomDismissed = ref(safeStorageGet('taper_symptom_dismiss_' + getTodayDateStr()) === '1');
+          const dismissSymptom = () => { symptomDismissed.value = true; safeStorageSet('taper_symptom_dismiss_' + getTodayDateStr(), '1'); };
+          const symptomSuggestion = computed(() => {
+            if (symptomDismissed.value || isCurrentModeOnHold.value || isPastDate.value) return { visible: false };
+            const a = checkinScore(checkins.value[getDateStrOffset(1)]), b = checkinScore(checkins.value[getTodayDateStr()]);
+            return { visible: a !== null && b !== null && a >= 3.5 && b >= 3.5 };
+          });
+          const landingNear = computed(() => currentCap.value > 0 && currentCap.value < 0.15 && !isPastDate.value);
+          const apiToken = ref(safeStorageGet('taper_api_token_v1') || '');
+          const onApiToken = (e) => { apiToken.value = e.target.value.trim(); safeStorageSet('taper_api_token_v1', apiToken.value); };
+          const retryDropped = () => { const d = droppedWrites.value.splice(0); safeStorageSet('taper_dropped_writes_v1', droppedWrites.value); d.forEach(p => enqueueWrite(p)); };
+          const SKIP_KEYS = [WRITE_QUEUE_KEY, 'taper_api_token_v1', 'taper_dropped_writes_v1'];
+          const exportBackup = () => {
+            const o = {};
+            for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('taper_') && !SKIP_KEYS.includes(k)) o[k] = localStorage.getItem(k); }
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, at: new Date().toISOString(), data: o })], { type: 'application/json' }));
+            a.download = 'taper-backup-' + getTodayDateStr() + '.json';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+          };
+          const importBackup = (e) => {
+            const f = e.target.files[0]; if (!f) return;
+            const r = new FileReader();
+            r.onload = () => {
+              try {
+                const j = JSON.parse(r.result);
+                Object.entries(j.data || {}).forEach(([k, v]) => { if (k.startsWith('taper_') && !SKIP_KEYS.includes(k)) localStorage.setItem(k, v); });
+                location.reload();
+              } catch (err) { reportAppError('ERR_IMPORT', 'Backup import failed', {}, err); }
+            };
+            r.readAsText(f);
+          };
+
           const cleanDisplay = (str) => {
             if (!str) return '-';
             return String(str).replace(/,/g, '.').replace(/g\/óra|g\/ó|g\/h/g, '').trim();
@@ -10459,6 +10570,7 @@
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
+            showCheckinModal, checkinForm, checkinFields, openCheckin, saveCheckin, checkinSummary, batchInfo, batchNote, addBatch, symptomSuggestion, dismissSymptom, landingNear, apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
