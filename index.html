@@ -889,6 +889,21 @@
       .modal-box-wide .range-tab.active {
         background: #282828;
       }
+      .modal-box-wide .stats-view-tabs {
+        margin-bottom: 5px;
+        gap: 2px;
+      }
+      .modal-box-wide .stats-view-tabs .range-tab {
+        min-width: 0;
+        padding: 6px 2px;
+        font-size: 10px;
+        white-space: nowrap;
+      }
+      .stats-patterns-panel {
+        touch-action: pan-y;
+        padding-top: 6px;
+        padding-bottom: 2px;
+      }
       .stats-folder-tabs {
         display: flex;
         align-items: flex-end;
@@ -3569,6 +3584,13 @@
             <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
+          <div class="range-tabs stats-view-tabs" role="group" aria-label="Statistics view">
+            <button type="button" class="range-tab" :class="{ active: patternsPage === -1 }" :aria-pressed="patternsPage === -1" @click="setPatternsPage(-1)">Overview</button>
+            <button type="button" class="range-tab" :class="{ active: patternsPage === 0 }" :aria-pressed="patternsPage === 0" @click="setPatternsPage(0)" title="Peak usage times">Peak times</button>
+            <button type="button" class="range-tab" :class="{ active: patternsPage === 1 }" :aria-pressed="patternsPage === 1" @click="setPatternsPage(1)" title="Weekday averages &amp; over-limit timing">Weekdays</button>
+            <button type="button" class="range-tab" :class="{ active: patternsPage === 2 }" :aria-pressed="patternsPage === 2" @click="setPatternsPage(2)">Dose spread</button>
+          </div>
+
           <div class="stats-folder-tabs">
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
@@ -3591,12 +3613,13 @@
               <button type="button" class="stats-period-btn" :disabled="activeStatsRange === 0" :style="activeStatsRange === 0 ? { opacity: 0.25 } : {}" @click="shiftStatsPeriod(1)">></button>
             </div>
 
-            <div class="metric-kpi-grid">
+            <div v-if="patternsPage === -1 || patternsPage === 1" class="metric-kpi-grid">
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.total }" :style="{ '--kpi-color': greenMain }" @click="toggleStatsMetric('total')">{{ isMg ? 'mg' : 'Gram' }}</button>
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.rate }" style="--kpi-color: #ef5350;" @click="toggleStatsMetric('rate')">Rate</button>
               <button type="button" class="metric-kpi-card" :class="{ active: activeStatsMetrics.awake }" style="--kpi-color: #5EA8F0;" @click="toggleStatsMetric('awake')">Awake</button>
             </div>
 
+            <template v-if="patternsPage === -1">
             <div class="chart-legend-row">
               <button type="button" class="chart-legend-btn" :class="{ active: chartLines.actual }" @click="toggleChartLine('actual')">
                 <span class="chart-legend-line" :style="{ background: chartData.isMulti ? (themeMode === 'light' ? '#555' : '#ccc') : chartTheme.color }"></span>Actual
@@ -3734,6 +3757,95 @@
               <span :style="{ color: periodDelta.costColor }">{{ periodDelta.costText }}</span>
             </div>
           </div>
+            </template>
+            <div v-else class="patterns-panel stats-patterns-panel"
+              @pointerdown="onPatternsSwipeStart"
+              @pointermove="onPatternsSwipeMove"
+              @pointerup="onPatternsSwipeEnd"
+              @pointercancel="onPatternsSwipeEnd"
+              @pointerleave="onPatternsSwipeEnd">
+            <!-- Page 0: Peak usage times (7x24 pill-row heatmap) -->
+            <div v-if="patternsPage === 0" class="peak-card">
+              <div class="peak-header-top">
+                <span class="peak-title">Peak usage times</span>
+                <span v-if="selectedPeakCell" class="peak-sel-readout">{{ selectedPeakCell.readout }}</span>
+              </div>
+              <div class="peak-big-row">
+                <span class="peak-big-val">{{ peakUsageMatrix.totalText }}</span>
+                <span class="peak-big-sub">{{ peakUsageMatrix.subLabel }}</span>
+              </div>
+              <div class="peak-legend">
+                <span v-for="lg in peakUsageMatrix.legend" :key="lg.lvl" class="peak-legend-item">
+                  <span class="peak-legend-dot peak-cell" :class="'lvl-' + lg.lvl"></span>{{ lg.label }}
+                </span>
+              </div>
+              <div class="peak-rows-wrap">
+                <div class="peak-grid-lines">
+                  <span class="peak-grid-line" style="left: 25%;"></span>
+                  <span class="peak-grid-line" style="left: 50%;"></span>
+                  <span class="peak-grid-line" style="left: 75%;"></span>
+                </div>
+                <div v-for="(row, rIdx) in peakUsageMatrix.rows" :key="rIdx" class="peak-day-row">
+                  <div class="peak-pill-track">
+                    <button
+                      v-for="cell in row.cells"
+                      :key="cell.hour"
+                      type="button"
+                      class="peak-cell"
+                      :class="[cell.level > 0 ? ('lvl-' + cell.level) : '', { selected: selectedPeakCell && selectedPeakCell.key === cell.key }]"
+                      :title="cell.readout"
+                      @click.stop="selectedPeakCell = (selectedPeakCell && selectedPeakCell.key === cell.key) ? null : cell"
+                    ></button>
+                  </div>
+                  <span class="peak-day-lbl">{{ row.label }}</span>
+                </div>
+              </div>
+              <div class="peak-axis">
+                <span>0</span><span>6</span><span>12</span><span>18</span><span>24 h</span>
+              </div>
+            </div>
+
+            <!-- Page 1: Weekday averages & Over-limit timing -->
+            <div v-else-if="patternsPage === 1">
+              <div class="weekday-bars">
+                <div v-for="wd in patternStats.weekdays" :key="wd.label" class="weekday-col">
+                  <span class="weekday-val">{{ wd.valText }}</span>
+                  <div class="weekday-track">
+                    <div class="weekday-fill" :class="{ peak: wd.isPeak }" :style="{ height: wd.pct + '%' }"></div>
+                  </div>
+                  <span class="weekday-lbl">{{ wd.label }}</span>
+                </div>
+              </div>
+              <div class="timing-bars">
+                <div v-for="tb in patternStats.timingBuckets" :key="tb.label" class="timing-row">
+                  <span class="timing-lbl">{{ tb.label }}</span>
+                  <div class="timing-track">
+                    <div class="timing-fill" :style="{ width: tb.pct + '%' }"></div>
+                  </div>
+                  <span class="timing-cnt">{{ tb.count }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Page 2: Dose Spread Candlestick (Min / Avg / Max) -->
+            <div v-else class="mini-svg-box">
+              <div class="peak-header-top" style="margin-bottom: 6px;">
+                <span class="peak-title">Daily dose spread (Min · Avg · Max)</span>
+                <span class="peak-title">Cap: {{ formatMass(currentCap) }}</span>
+              </div>
+              <div v-if="!doseRangeCandles.hasData" class="chart-empty" style="padding: 16px 0;">No dose data in period.</div>
+              <svg v-else viewBox="0 0 280 96" width="100%" height="96" style="display: block;">
+                <line x1="28" :y1="doseRangeCandles.capY" x2="272" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.75" />
+                <text x="24" y="13" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMaxLbl }}</text>
+                <text x="24" y="74" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMinLbl }}</text>
+                <g v-for="c in doseRangeCandles.bars" :key="c.date">
+                  <line :x1="c.x" :y1="c.maxY" :x2="c.x" :y2="c.minY" :stroke="c.overCap ? '#ef5350' : '#5EA8F0'" stroke-width="3.2" stroke-linecap="round" opacity="0.78" />
+                  <circle :cx="c.x" :cy="c.avgY" r="3.2" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
+                  <text :x="c.x" y="90" fill="#777" font-size="8" text-anchor="middle">{{ c.lbl }}</text>
+                </g>
+              </svg>
+            </div>
+            </div>
           </div>
 
           <div class="stats-compare-box">
@@ -3885,110 +3997,6 @@
               </div>
             </div>
 
-            <div class="compare-item">
-              <div class="compare-row" @click="toggleCompare('patterns')">
-                <span class="compare-label">Patterns</span>
-                <span class="compare-vals">
-                  <span style="color: #aaa;">{{ patternStats.peakLabel }}</span>
-                </span>
-              </div>
-              <div
-                v-if="expandedCompare === 'patterns'"
-                class="patterns-panel"
-                @pointerdown="onPatternsSwipeStart"
-                @pointermove="onPatternsSwipeMove"
-                @pointerup="onPatternsSwipeEnd"
-                @pointercancel="onPatternsSwipeEnd"
-              >
-                <!-- Page 0: Peak usage times (7x24 pill-row heatmap) -->
-                <div v-if="patternsPage === 0" class="peak-card">
-                  <div class="peak-header-top">
-                    <span class="peak-title">Peak usage times</span>
-                    <span v-if="selectedPeakCell" class="peak-sel-readout">{{ selectedPeakCell.readout }}</span>
-                  </div>
-                  <div class="peak-big-row">
-                    <span class="peak-big-val">{{ peakUsageMatrix.totalText }}</span>
-                    <span class="peak-big-sub">{{ peakUsageMatrix.subLabel }}</span>
-                  </div>
-                  <div class="peak-legend">
-                    <span v-for="lg in peakUsageMatrix.legend" :key="lg.lvl" class="peak-legend-item">
-                      <span class="peak-legend-dot peak-cell" :class="'lvl-' + lg.lvl"></span>{{ lg.label }}
-                    </span>
-                  </div>
-                  <div class="peak-rows-wrap">
-                    <div class="peak-grid-lines">
-                      <span class="peak-grid-line" style="left: 25%;"></span>
-                      <span class="peak-grid-line" style="left: 50%;"></span>
-                      <span class="peak-grid-line" style="left: 75%;"></span>
-                    </div>
-                    <div v-for="(row, rIdx) in peakUsageMatrix.rows" :key="rIdx" class="peak-day-row">
-                      <div class="peak-pill-track">
-                        <button
-                          v-for="cell in row.cells"
-                          :key="cell.hour"
-                          type="button"
-                          class="peak-cell"
-                          :class="[cell.level > 0 ? ('lvl-' + cell.level) : '', { selected: selectedPeakCell && selectedPeakCell.key === cell.key }]"
-                          :title="cell.readout"
-                          @click.stop="selectedPeakCell = (selectedPeakCell && selectedPeakCell.key === cell.key) ? null : cell"
-                        ></button>
-                      </div>
-                      <span class="peak-day-lbl">{{ row.label }}</span>
-                    </div>
-                  </div>
-                  <div class="peak-axis">
-                    <span>0</span><span>6</span><span>12</span><span>18</span><span>24 h</span>
-                  </div>
-                </div>
-
-                <!-- Page 1: Weekday averages & Over-limit timing -->
-                <div v-else-if="patternsPage === 1">
-                  <div class="weekday-bars">
-                    <div v-for="wd in patternStats.weekdays" :key="wd.label" class="weekday-col">
-                      <span class="weekday-val">{{ wd.valText }}</span>
-                      <div class="weekday-track">
-                        <div class="weekday-fill" :class="{ peak: wd.isPeak }" :style="{ height: wd.pct + '%' }"></div>
-                      </div>
-                      <span class="weekday-lbl">{{ wd.label }}</span>
-                    </div>
-                  </div>
-                  <div class="timing-bars">
-                    <div v-for="tb in patternStats.timingBuckets" :key="tb.label" class="timing-row">
-                      <span class="timing-lbl">{{ tb.label }}</span>
-                      <div class="timing-track">
-                        <div class="timing-fill" :style="{ width: tb.pct + '%' }"></div>
-                      </div>
-                      <span class="timing-cnt">{{ tb.count }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Page 2: Dose Spread Candlestick (Min / Avg / Max) -->
-                <div v-else class="mini-svg-box">
-                  <div class="peak-header-top" style="margin-bottom: 6px;">
-                    <span class="peak-title">Daily dose spread (Min · Avg · Max)</span>
-                    <span class="peak-title">Cap: {{ formatMass(currentCap) }}</span>
-                  </div>
-                  <div v-if="!doseRangeCandles.hasData" class="chart-empty" style="padding: 16px 0;">No dose data in period.</div>
-                  <svg v-else viewBox="0 0 280 96" width="100%" height="96" style="display: block;">
-                    <line x1="28" :y1="doseRangeCandles.capY" x2="272" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.75" />
-                    <text x="24" y="13" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMaxLbl }}</text>
-                    <text x="24" y="74" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMinLbl }}</text>
-                    <g v-for="c in doseRangeCandles.bars" :key="c.date">
-                      <line :x1="c.x" :y1="c.maxY" :x2="c.x" :y2="c.minY" :stroke="c.overCap ? '#ef5350' : '#5EA8F0'" stroke-width="3.2" stroke-linecap="round" opacity="0.78" />
-                      <circle :cx="c.x" :cy="c.avgY" r="3.2" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
-                      <text :x="c.x" y="90" fill="#777" font-size="8" text-anchor="middle">{{ c.lbl }}</text>
-                    </g>
-                  </svg>
-                </div>
-
-                <div class="patterns-dots">
-                  <button type="button" class="patterns-dot-btn" :class="{ active: patternsPage === 0 }" @click="patternsPage = 0" aria-label="Peak usage times"></button>
-                  <button type="button" class="patterns-dot-btn" :class="{ active: patternsPage === 1 }" @click="patternsPage = 1" aria-label="Weekday & timing"></button>
-                  <button type="button" class="patterns-dot-btn" :class="{ active: patternsPage === 2 }" @click="patternsPage = 2" aria-label="Dose spread"></button>
-                </div>
-              </div>
-            </div>
           </div>
           </div>
         </div>
@@ -4822,6 +4830,7 @@
           };
 
           const shiftStatsPeriod = (dir) => {
+            selectedPeakCell.value = null;
             if (dir < 0) {
               statsPeriodOffset.value++;
             } else {
@@ -4831,6 +4840,7 @@
           };
 
           const setStatsDayType = (dt) => {
+            selectedPeakCell.value = null;
             activeStatsDayType.value = dt;
             selectedChartIdx.value = null;
           };
@@ -5115,6 +5125,7 @@
           };
 
           const setStatsRange = (r) => {
+            selectedPeakCell.value = null;
             activeStatsRange.value = r;
             statsPeriodOffset.value = 0;
             selectedChartIdx.value = null;
@@ -7012,6 +7023,7 @@
             if (statsPeriodOffset.value !== 0) {
               statsPeriodOffset.value = 0;
               selectedChartIdx.value = null;
+              selectedPeakCell.value = null;
             }
           };
 
@@ -8666,6 +8678,8 @@
           const openStatsModal = (initialMetric = 'total') => {
             const m = (initialMetric === 'rate' || initialMetric === 'total' || initialMetric === 'awake') ? initialMetric : 'total';
             setStatsMetric(m);
+            setPatternsPage(-1);
+            selectedPeakCell.value = null;
             showSettingsModal.value = false;
             showStatsModal.value = true;
             selectedChartIdx.value = null;
@@ -10072,8 +10086,14 @@
 
 
           /* --- NEW ANALYTICS & SMART FEATURES --- */
-          const patternsPage = ref(0);
+          const patternsPage = ref(-1);
           const selectedPeakCell = ref(null);
+          const setPatternsPage = (page) => {
+            if (page < -1 || page > 2 || page === patternsPage.value) return;
+            patternsPage.value = page;
+            selectedPeakCell.value = null;
+            selectedChartIdx.value = null;
+          };
           let patSwipeActive = false;
           let patSwipeStartX = 0;
           let patSwipeDidSwipe = false;
@@ -10088,7 +10108,7 @@
             if (!patSwipeActive || patSwipeDidSwipe) return;
             const dx = e.clientX - patSwipeStartX;
             if (Math.abs(dx) >= 36) {
-              patternsPage.value = (patternsPage.value + (dx < 0 ? 1 : 2)) % 3;
+              setPatternsPage(((patternsPage.value + 1 + (dx < 0 ? 1 : 3)) % 4) - 1);
               patSwipeDidSwipe = true;
             }
           };
@@ -10752,7 +10772,7 @@
             stashInfo, saveStashFromInput,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
-            patternsPage, selectedPeakCell, onPatternsSwipeStart, onPatternsSwipeMove, onPatternsSwipeEnd,
+            patternsPage, setPatternsPage, selectedPeakCell, onPatternsSwipeStart, onPatternsSwipeMove, onPatternsSwipeEnd,
             peakUsageMatrix, dailyPacingChart, radialPaceRing, doseRangeCandles, projectionCone,
             microCutInfo, sleepCutoffInfo, softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
