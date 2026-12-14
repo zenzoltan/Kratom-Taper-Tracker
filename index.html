@@ -2689,9 +2689,6 @@
             <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
             <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
           </div>
-          <div v-if="!preview.pastOnly && microCutInfo.visible" class="preview-sub-row">
-            <span :style="{ color: microCutInfo.color }">{{ microCutInfo.text }}</span>
-          </div>
         </div>
 
         <div v-if="cleanCounter.visible" class="clean-banner">
@@ -3006,7 +3003,7 @@
       <div v-if="showProgressView" class="modal-overlay" @click.self="showProgressView = false">
         <div class="modal-box" style="max-width: 340px;">
           <div class="modal-header">
-            <span class="modal-title">{{ taperProgress.isEst ? 'Est Progress' : 'Progress' }} · {{ taperProgress.pctText }}</span>
+            <span class="modal-title">{{ taperProgress.isEst ? 'Est Progress' : 'Plan Progress' }} · {{ taperProgress.pctText }}</span>
             <button type="button" class="modal-close" @click="showProgressView = false">×</button>
           </div>
           <div class="cal-nav-row">
@@ -3028,7 +3025,7 @@
                     <span class="progress-meta-val">{{ formatRate(parseFloat(taperProgress.startRate)) }}</span>
                   </div>
                   <div class="progress-meta-cell">
-                    <span class="progress-meta-lbl">{{ taperProgress.isEst ? 'Target' : 'Current' }}</span>
+                    <span class="progress-meta-lbl">Target</span>
                     <span class="progress-meta-val">{{ taperProgress.curRate }}</span>
                   </div>
                   <div class="progress-meta-cell">
@@ -3037,12 +3034,17 @@
                   </div>
                 </div>
                 <div v-if="projectionCone.visible" class="mini-svg-box" style="margin-bottom: 6px;">
+                  <div class="peak-header-top" style="margin-bottom: 4px;">
+                    <span class="peak-title">Estimated goal range</span>
+                    <span class="peak-title">{{ projectionCone.refDate }}</span>
+                  </div>
                   <svg viewBox="0 0 340 72" width="100%" height="72" style="display: block;">
+                    <line x1="12" y1="12" :x2="projectionCone.refX" :y2="projectionCone.refY" :stroke="greenMain" stroke-width="1.8" opacity="0.8" />
                     <polygon :points="projectionCone.conePoints" :fill="themeMode === 'light' ? 'rgba(37, 99, 235, 0.14)' : 'rgba(94, 168, 240, 0.16)'" />
-                    <line x1="12" y1="12" :x2="projectionCone.planX" y2="60" :stroke="greenMain" stroke-width="1.8" stroke-dasharray="4,3" />
-                    <line x1="12" y1="12" :x2="projectionCone.earlyX" y2="60" :stroke="estBlue" stroke-width="1" opacity="0.55" />
-                    <line x1="12" y1="12" :x2="projectionCone.lateX" y2="60" stroke="#ef5350" stroke-width="1" opacity="0.55" />
-                    <circle cx="12" cy="12" r="3.2" :fill="greenMain" />
+                    <line :x1="projectionCone.refX" :y1="projectionCone.refY" :x2="projectionCone.planX" y2="60" :stroke="greenMain" stroke-width="1.8" stroke-dasharray="4,3" />
+                    <line :x1="projectionCone.refX" :y1="projectionCone.refY" :x2="projectionCone.earlyX" y2="60" :stroke="estBlue" stroke-width="1" opacity="0.55" />
+                    <line :x1="projectionCone.refX" :y1="projectionCone.refY" :x2="projectionCone.lateX" y2="60" stroke="#ef5350" stroke-width="1" opacity="0.55" />
+                    <circle :cx="projectionCone.refX" :cy="projectionCone.refY" r="3.2" :fill="greenMain" />
                     <circle :cx="projectionCone.planX" cy="60" r="2.8" :fill="greenMain" />
                     <line x1="12" y1="60" x2="328" y2="60" :stroke="themeMode === 'light' ? '#e2e4e8' : '#222'" stroke-width="1" />
                   </svg>
@@ -3053,7 +3055,7 @@
                   </div>
                 </div>
                 <div class="progress-saved-footer">
-                  <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }} · 30d: <strong :style="{ color: rollingConsistency30d.color }">{{ rollingConsistency30d.shortText }}</strong></span>
+                  <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }} · 30d: <strong :style="{ color: progressConsistency30d.color }">{{ progressConsistency30d.shortText }}</strong></span>
                   <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
                 </div>
           </div>
@@ -3493,13 +3495,13 @@
                 <span class="tile-info-val">{{ averageTileDetails.minGap }} / {{ averageTileDetails.maxGap }}</span>
               </div>
             </div>
-            <div v-if="doseRangeCandles.hasData" class="tile-info-intervals" style="margin-top: 10px; margin-bottom: 0;">
+            <div v-if="homeDoseRangeCandles.hasData" class="tile-info-intervals" style="margin-top: 10px; margin-bottom: 0;">
               <div class="tile-info-subhdr">7d Dose Spread (Min · Avg · Max)</div>
               <svg viewBox="0 0 280 94" width="100%" height="94" style="display: block;">
-                <line x1="28" :y1="doseRangeCandles.capY" x2="272" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.7" />
-                <text x="24" y="13" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMaxLbl }}</text>
-                <text x="24" y="74" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMinLbl }}</text>
-                <g v-for="c in doseRangeCandles.bars" :key="c.date">
+                <line x1="28" :y1="homeDoseRangeCandles.capY" x2="272" :y2="homeDoseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.7" />
+                <text x="24" y="13" fill="#777" font-size="8" text-anchor="end">{{ homeDoseRangeCandles.yMaxLbl }}</text>
+                <text x="24" y="74" fill="#777" font-size="8" text-anchor="end">{{ homeDoseRangeCandles.yMinLbl }}</text>
+                <g v-for="c in homeDoseRangeCandles.bars" :key="c.date">
                   <line :x1="c.x" :y1="c.maxY" :x2="c.x" :y2="c.minY" :stroke="c.overCap ? '#ef5350' : '#5EA8F0'" stroke-width="3" stroke-linecap="round" opacity="0.75" />
                   <circle :cx="c.x" :cy="c.avgY" r="3" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
                   <text :x="c.x" y="88" fill="#777" font-size="8" text-anchor="middle">{{ c.lbl }}</text>
@@ -3529,17 +3531,19 @@
             <button type="button" class="range-tab" :class="{ active: patternsPage === 0 }" :aria-pressed="patternsPage === 0" @click="setPatternsPage(0)" title="Peak usage times">Peak times</button>
             <button type="button" class="range-tab" :class="{ active: patternsPage === 1 }" :aria-pressed="patternsPage === 1" @click="setPatternsPage(1)" title="Weekday averages &amp; over-limit timing">Weekdays</button>
             <button type="button" class="range-tab" :class="{ active: patternsPage === 2 }" :aria-pressed="patternsPage === 2" @click="setPatternsPage(2)">Dose spread</button>
+            <button type="button" class="range-tab" :class="{ active: patternsPage === 3 }" :aria-pressed="patternsPage === 3" @click="setPatternsPage(3)" title="Today pacing">Pacing</button>
           </div>
 
-          <div class="stats-folder-tabs">
+          <div v-if="patternsPage !== 3" class="stats-folder-tabs">
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 0 }" @click="setStatsRange(0)">All</button>
           </div>
 
-          <div class="stats-tab-body" :class="{ 'tab-left': activeStatsRange === 7, 'tab-right': activeStatsRange === 0 }">
+          <div class="stats-tab-body" :class="{ 'tab-left': patternsPage !== 3 && activeStatsRange === 7, 'tab-right': patternsPage !== 3 && activeStatsRange === 0 }">
           <div class="stats-chart-panel">
             <div
+              v-if="patternsPage !== 3"
               class="stats-period-nav"
               @pointerdown="onStatsPeriodSwipeStart"
               @pointermove="onStatsPeriodSwipeMove"
@@ -3768,22 +3772,51 @@
             </div>
 
             <!-- Page 2: Dose Spread Candlestick (Min / Avg / Max) -->
-            <div v-else class="mini-svg-box">
+            <div v-else-if="patternsPage === 2" class="mini-svg-box">
               <div class="peak-header-top" style="margin-bottom: 6px;">
                 <span class="peak-title">Daily dose spread (Min · Avg · Max)</span>
-                <span class="peak-title">Cap: {{ formatMass(currentCap) }}</span>
+                <span v-if="doseRangeCandles.hasData" class="peak-title">Last cap: {{ formatMass(doseRangeCandles.capRef) }}</span>
               </div>
-              <div v-if="!doseRangeCandles.hasData" class="chart-empty" style="padding: 16px 0;">No dose data in period.</div>
-              <svg v-else viewBox="0 0 280 96" width="100%" height="96" style="display: block;">
-                <line x1="28" :y1="doseRangeCandles.capY" x2="272" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.75" />
+              <div v-if="!doseRangeCandles.hasData" class="chart-empty" style="padding: 16px 0;">{{ doseSpreadLoading || historyLoading ? 'Loading...' : 'No dose data in period.' }}</div>
+              <div v-else style="overflow-x: auto;">
+              <svg :viewBox="'0 0 ' + doseRangeCandles.width + ' 96'" width="100%" height="96" :style="{ display: 'block', minWidth: doseRangeCandles.width > 280 ? doseRangeCandles.width + 'px' : '0' }">
+                <line x1="28" :y1="doseRangeCandles.capY" :x2="doseRangeCandles.width - 8" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.75" />
                 <text x="24" y="13" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMaxLbl }}</text>
                 <text x="24" y="74" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMinLbl }}</text>
                 <g v-for="c in doseRangeCandles.bars" :key="c.date">
                   <line :x1="c.x" :y1="c.maxY" :x2="c.x" :y2="c.minY" :stroke="c.overCap ? '#ef5350' : '#5EA8F0'" stroke-width="3.2" stroke-linecap="round" opacity="0.78" />
                   <circle :cx="c.x" :cy="c.avgY" r="3.2" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
-                  <text :x="c.x" y="90" fill="#777" font-size="8" text-anchor="middle">{{ c.lbl }}</text>
                 </g>
+                <text v-for="tick in doseRangeCandles.ticks" :key="tick.date" :x="tick.x" y="90" fill="#777" font-size="8" text-anchor="middle">{{ tick.label }}</text>
               </svg>
+              </div>
+            </div>
+            <!-- Page 3: Today pacing -->
+            <div v-else class="mini-svg-box pacing-main-panel">
+              <div class="peak-header-top" style="margin-bottom: 6px;">
+                <span class="peak-title">Today pacing</span>
+                <span class="peak-title" :style="{ color: dailyPacingChart.statusColor }">{{ dailyPacingChart.statusText }}</span>
+              </div>
+                <div v-if="!dailyPacingChart.hasData" class="chart-empty" style="padding: 12px 0;">No wake / dose data today.</div>
+                <template v-else>
+                  <svg viewBox="0 0 340 106" width="100%" height="106" style="display: block;">
+                    <line x1="30" y1="10" x2="332" y2="10" :stroke="themeMode === 'light' ? '#e2e4e8' : '#222'" stroke-width="1" />
+                    <line x1="30" y1="86" x2="332" y2="86" :stroke="themeMode === 'light' ? '#e2e4e8' : '#222'" stroke-width="1" />
+                    <line x1="30" y1="86" x2="332" :y2="dailyPacingChart.targetY" :stroke="themeMode === 'light' ? '#9ca3af' : '#666'" stroke-width="1.3" stroke-dasharray="4,3" />
+                    <polygon :points="dailyPacingChart.areaPoints" :fill="dailyPacingChart.fillColor" />
+                    <polyline :points="dailyPacingChart.stepPoints" fill="none" :stroke="dailyPacingChart.statusColor" stroke-width="2" stroke-linejoin="round" />
+                    <line v-if="dailyPacingChart.nowX !== null" :x1="dailyPacingChart.nowX" y1="10" :x2="dailyPacingChart.nowX" y2="86" :stroke="themeMode === 'light' ? '#1c1c1e' : '#fff'" stroke-width="1" stroke-dasharray="2,2" opacity="0.7" />
+                    <text x="26" y="15" fill="#777" font-size="8.5" text-anchor="end">{{ dailyPacingChart.yMaxLbl }}</text>
+                    <text x="26" y="89" fill="#777" font-size="8.5" text-anchor="end">0</text>
+                    <text x="30" y="101" fill="#777" font-size="8.5" text-anchor="start">{{ dailyPacingChart.wakeLbl }}</text>
+                    <text x="181" y="101" fill="#777" font-size="8.5" text-anchor="middle">+8h</text>
+                    <text x="332" y="101" fill="#777" font-size="8.5" text-anchor="end">{{ dailyPacingChart.bedLbl }}</text>
+                  </svg>
+                  <div class="mini-svg-meta">
+                    <span>Logged: <strong>{{ dailyPacingChart.consumedText }}</strong></span>
+                    <span>Budget now: <strong>{{ dailyPacingChart.budgetNowText }}</strong></span>
+                  </div>
+                </template>
             </div>
             </div>
           </div>
@@ -3906,36 +3939,6 @@
               </div>
             </div>
 
-            <div class="compare-item" style="margin-top: 14px;">
-              <div class="compare-row" @click="toggleCompare('pacing')">
-                <span class="compare-label">Today pacing</span>
-                <span class="compare-vals">
-                  <span :style="{ color: dailyPacingChart.statusColor }">{{ dailyPacingChart.statusText }}</span>
-                </span>
-              </div>
-              <div v-if="expandedCompare === 'pacing'" class="mini-svg-box">
-                <div v-if="!dailyPacingChart.hasData" class="chart-empty" style="padding: 12px 0;">No wake / dose data today.</div>
-                <template v-else>
-                  <svg viewBox="0 0 340 106" width="100%" height="106" style="display: block;">
-                    <line x1="30" y1="10" x2="332" y2="10" :stroke="themeMode === 'light' ? '#e2e4e8' : '#222'" stroke-width="1" />
-                    <line x1="30" y1="86" x2="332" y2="86" :stroke="themeMode === 'light' ? '#e2e4e8' : '#222'" stroke-width="1" />
-                    <line x1="30" y1="86" x2="332" y2="14" :stroke="themeMode === 'light' ? '#9ca3af' : '#666'" stroke-width="1.3" stroke-dasharray="4,3" />
-                    <polygon :points="dailyPacingChart.areaPoints" :fill="dailyPacingChart.fillColor" />
-                    <polyline :points="dailyPacingChart.stepPoints" fill="none" :stroke="dailyPacingChart.statusColor" stroke-width="2" stroke-linejoin="round" />
-                    <line v-if="dailyPacingChart.nowX !== null" :x1="dailyPacingChart.nowX" y1="10" :x2="dailyPacingChart.nowX" y2="86" :stroke="themeMode === 'light' ? '#1c1c1e' : '#fff'" stroke-width="1" stroke-dasharray="2,2" opacity="0.7" />
-                    <text x="26" y="15" fill="#777" font-size="8.5" text-anchor="end">{{ dailyPacingChart.yMaxLbl }}</text>
-                    <text x="26" y="89" fill="#777" font-size="8.5" text-anchor="end">0</text>
-                    <text x="30" y="101" fill="#777" font-size="8.5" text-anchor="start">{{ dailyPacingChart.wakeLbl }}</text>
-                    <text x="181" y="101" fill="#777" font-size="8.5" text-anchor="middle">+8h</text>
-                    <text x="332" y="101" fill="#777" font-size="8.5" text-anchor="end">{{ dailyPacingChart.bedLbl }}</text>
-                  </svg>
-                  <div class="mini-svg-meta">
-                    <span>Consumed: <strong>{{ dailyPacingChart.consumedText }}</strong></span>
-                    <span>Budget now: <strong>{{ dailyPacingChart.budgetNowText }}</strong></span>
-                  </div>
-                </template>
-              </div>
-            </div>
 
           </div>
           </div>
@@ -9897,7 +9900,7 @@
             }
 
             const rawMode = (cloudSettings.value && cloudSettings.value[`${profile}_${targetDt}`]) || null;
-            const hist = getNormalizedModeHistory(profile, rawMode);
+            const hist = getNormalizedModeHistory(profile, rawMode).filter(h => h.fromDate <= refDateStr);
             let earliestRate = 1.19;
             if (hist.length > 0) {
               const rates = hist
@@ -9910,12 +9913,13 @@
             const startRate = Math.max(earliestRate, rawCurRate);
             const pct = startRate > 0 ? Math.min(100, Math.max(0, ((startRate - rawCurRate) / startRate) * 100)) : 0;
 
-            const stepDays = getStepDays(profile, targetDt, todayStr);
-            const stepDrop = getStepDrop(profile, targetDt, todayStr);
-            const latestMode = getModeSettings(profile, targetDt, todayStr);
-            const isHold = !!(latestMode && latestMode.hold);
+            const stepDays = getStepDays(profile, targetDt, refDateStr);
+            const stepDrop = getStepDrop(profile, targetDt, refDateStr);
+            const latestMode = getModeSettings(profile, targetDt, refDateStr);
+            const isHold = !!(latestMode && latestMode.hold && (!latestMode.holdUntil || refDateStr <= latestMode.holdUntil));
 
             let zeroDateText = 'Hold';
+            let startDateStr = '2026-11-18';
             if (!isHold) {
               let baseDate = new Date(2026, 10, 18);
               let baseRate = 1.19;
@@ -9929,8 +9933,11 @@
                   baseRate = parseFloat(anchor.rate);
                 }
               }
-              const dMode = getDropMode(profile, targetDt, todayStr);
-              const dPct = getStepDropPct(profile, targetDt, todayStr);
+              const dMode = getDropMode(profile, targetDt, refDateStr);
+              const dPct = getStepDropPct(profile, targetDt, refDateStr);
+              const fmtDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+              const historyDates = hist.map(h => h && h.rateAnchor && h.rateAnchor.dateStr).filter(Boolean).sort();
+              startDateStr = historyDates.length && historyDates[0] < fmtDate(baseDate) ? historyDates[0] : fmtDate(baseDate);
               const totalDaysFromBase = dMode === 'pct'
                 ? (baseRate <= 0.05 ? 0 : Math.ceil((Math.log(0.05 / baseRate) / Math.log(1 - dPct / 100)) * stepDays))
                 : Math.ceil((baseRate / stepDrop) * stepDays);
@@ -9949,7 +9956,7 @@
               curRate: isMg.value ? formatRate(rawCurRate) : `${curDisp} g/h`,
               pct: parseFloat(pct.toFixed(1)),
               pctText: `${pct.toFixed(1)}%`,
-              zeroDateText
+              zeroDateText, refDateStr, startDateStr, targetDt
             };
           });
 
@@ -10258,7 +10265,7 @@
           const patternsPage = ref(-1);
           const selectedPeakCell = ref(null);
           const setPatternsPage = (page) => {
-            if (page < -1 || page > 2 || page === patternsPage.value) return;
+            if (page < -1 || page > 3 || page === patternsPage.value) return;
             patternsPage.value = page;
             selectedPeakCell.value = null;
             selectedChartIdx.value = null;
@@ -10277,7 +10284,7 @@
             if (!patSwipeActive || patSwipeDidSwipe) return;
             const dx = e.clientX - patSwipeStartX;
             if (Math.abs(dx) >= 36) {
-              setPatternsPage(((patternsPage.value + 1 + (dx < 0 ? 1 : 3)) % 4) - 1);
+              setPatternsPage(((patternsPage.value + 1 + (dx < 0 ? 1 : 4)) % 5) - 1);
               patSwipeDidSwipe = true;
             }
           };
@@ -10376,20 +10383,25 @@
           const dailyPacingChart = computed(() => {
             nowTick.value;
             settingsVersion.value;
-            if (!stats.value || !stats.value.found) {
+            historyCacheVersion.value;
+            const today = getTodayDateStr();
+            const isSelectedToday = doseDate.value === today;
+            const data = isSelectedToday && stats.value && stats.value.found
+              ? stats.value : (safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${today}`, true) || todayDayStats.value);
+            if (!data || !data.found) {
               return { hasData: false, statusText: '-', statusColor: '#666' };
             }
-            const baseWake = getBaseWakeTime(stats.value);
+            const baseWake = isSelectedToday ? getBaseWakeTime(data) : getBaseWakeForStats(data);
             const wakeM = parseTimeToMinutes(baseWake);
             if (wakeM === null) {
               return { hasData: false, statusText: '-', statusColor: '#666' };
             }
-            const dt = activeDayType.value;
-            const targetRate = getDailyTargetRate(doseDate.value, sheetName.value, dt);
+            const dt = isSelectedToday ? activeDayType.value : normalizeDayType(sheetName.value, today, data.dayType);
+            const targetRate = getDailyTargetRate(today, sheetName.value, dt);
             const bufH = getBufferHoursForDay(sheetName.value, dt);
             const dailyTarget = Math.max(0.5, targetRate * (16 + bufH));
 
-            const valid = (stats.value.allDoses || [])
+            const valid = (data.allDoses || [])
               .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
               .map(d => {
                 let rel = parseTimeToMinutes(d.time) - wakeM;
@@ -10405,16 +10417,10 @@
             const toX = (m) => x0 + (Math.min(960, Math.max(0, m)) / 960) * (x1 - x0);
             const toY = (v) => yBot - (Math.min(yMax, Math.max(0, v)) / yMax) * (yBot - yTop);
 
-            const isToday = doseDate.value === getTodayDateStr();
-            let nowRel = 960;
-            if (isToday) {
-              const n = new Date();
-              let diff = (n.getHours() * 60 + n.getMinutes()) - wakeM;
-              if (diff < 0) diff += 1440;
-              nowRel = Math.min(960, Math.max(0, diff));
-            } else if (valid.length) {
-              nowRel = valid[valid.length - 1].relMin;
-            }
+            const n = new Date();
+            let diffMin = (n.getHours() * 60 + n.getMinutes()) - wakeM;
+            if (diffMin < 0) diffMin += 1440;
+            const nowRel = Math.min(960, Math.max(0, diffMin));
 
             const pts = [[x0, yBot]];
             let run = 0;
@@ -10448,7 +10454,8 @@
               hasData: true,
               stepPoints,
               areaPoints,
-              nowX: isToday ? toX(nowRel).toFixed(1) : null,
+              nowX: toX(nowRel).toFixed(1),
+              targetY: toY(dailyTarget).toFixed(1),
               yMaxLbl: isMg.value ? `${Math.round(yMax * 1000)}` : yMax.toFixed(1),
               wakeLbl: baseWake,
               bedLbl,
@@ -10460,123 +10467,158 @@
             };
           });
 
-          // 4. 7d Dose Spread Candlestick (Min / Avg / Max per day)
-          const doseRangeCandles = computed(() => {
+          // Dose spread uses the same date window as Statistics, or seven days ending
+          // on the selected Home date for the Average tile.
+          const buildDoseSpread = (dates, filter = 'all', wide = false) => {
             historyCacheVersion.value;
             settingsVersion.value;
             const barsRaw = [];
-            for (let off = 6; off >= 0; off--) {
-              const dStr = getDateStrOffset(off);
+            for (let i = 0; i < dates.length; i++) {
+              const dStr = dates[i];
               const cached = (dStr === doseDate.value && stats.value && stats.value.found)
                 ? stats.value
                 : safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dStr}`, true);
               if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
+              const dt = normalizeDayType(sheetName.value, dStr, cached.dayType);
+              if (filter !== 'all' && dt !== filter) continue;
               const amts = cached.allDoses
                 .filter(d => d.hasData && getParsedAmount(d.amount) > 0)
                 .map(d => getParsedAmount(d.amount));
               if (!amts.length) continue;
-              const minA = Math.min(...amts);
-              const maxA = Math.max(...amts);
+              const minA = Math.min(...amts), maxA = Math.max(...amts);
               const avgA = amts.reduce((a, b) => a + b, 0) / amts.length;
-              const dt = normalizeDayType(sheetName.value, dStr, cached.dayType);
               const cap = getDoseCap(dStr, sheetName.value, dt);
-              barsRaw.push({
-                date: dStr,
-                lbl: dStr.substring(8),
-                minA,
-                maxA,
-                avgA,
-                overCap: maxA > cap + 0.011
-              });
+              barsRaw.push({ date: dStr, lbl: dStr.substring(8), index: i,
+                minA, maxA, avgA, cap, overCap: maxA > cap + 0.011 });
             }
-            if (!barsRaw.length) return { hasData: false, bars: [] };
-            const capRef = currentCap.value;
+            if (!barsRaw.length) return { hasData: false, bars: [], ticks: [] };
+            const last = barsRaw[barsRaw.length - 1];
+            const capRef = wide ? last.cap : currentCap.value;
             const yMax = Math.max(capRef * 1.12, ...barsRaw.map(b => b.maxA * 1.08), 0.5);
-            const yMin = Math.max(0, Math.min(...barsRaw.map(b => b.minA)) * 0.85);
+            const yMin = Math.max(0, Math.min(capRef, ...barsRaw.map(b => b.minA)) * 0.85);
             const yTop = 10, yBot = 74;
-            const toY = (v) => yBot - ((v - yMin) / Math.max(0.01, yMax - yMin)) * (yBot - yTop);
-            const xStart = 44, xEnd = 260;
-            const bars = barsRaw.map((b, i) => ({
-              ...b,
-              x: (barsRaw.length === 1 ? (xStart + xEnd) / 2 : xStart + (i / (barsRaw.length - 1)) * (xEnd - xStart)).toFixed(1),
-              minY: toY(b.minA).toFixed(1),
-              maxY: toY(b.maxA).toFixed(1),
-              avgY: toY(b.avgA).toFixed(1)
+            const toY = v => yBot - ((v - yMin) / Math.max(0.01, yMax - yMin)) * (yBot - yTop);
+            const width = wide && dates.length > 31 ? Math.max(280, 64 + (dates.length - 1) * 9) : 280;
+            const xStart = 44, xEnd = width - 20;
+            const xFor = i => (dates.length === 1 ? (xStart+xEnd)/2 : xStart + i/(dates.length-1)*(xEnd-xStart)).toFixed(1);
+            const bars = barsRaw.map(b => ({
+              ...b, x: xFor(b.index),
+              minY: toY(b.minA).toFixed(1), maxY: toY(b.maxA).toFixed(1), avgY: toY(b.avgA).toFixed(1)
             }));
-            return {
-              hasData: true,
-              bars,
-              capY: toY(capRef).toFixed(1),
-              yMaxLbl: isMg.value ? `${Math.round(yMax * 1000)}` : yMax.toFixed(1),
-              yMinLbl: isMg.value ? `${Math.round(yMin * 1000)}` : yMin.toFixed(1)
-            };
-          });
+            const tickStep = dates.length <= 7 ? 1 : Math.max(1, Math.ceil(39 / ((xEnd - xStart) / Math.max(1, dates.length - 1))));
+            const ticks = dates.map((date,i) => ({date, i, x: xFor(i), label: dates.length <= 7 ? date.slice(8) : date.slice(5)}))
+              .filter(t => t.i === dates.length - 1 || (t.i % tickStep === 0 && dates.length - 1 - t.i >= tickStep));
+            return { hasData: true, bars, ticks, width, capRef, capY: toY(capRef).toFixed(1),
+              yMaxLbl: isMg.value ? String(Math.round(yMax*1000)) : yMax.toFixed(1),
+              yMinLbl: isMg.value ? String(Math.round(yMin*1000)) : yMin.toFixed(1) };
+          };
+          const homeDoseRangeCandles = computed(() => buildDoseSpread(
+            Array.from({length: 7}, (_,i) => getDateStrOffset(6-i, doseDate.value))
+          ));
+          const doseRangeCandles = computed(() => buildDoseSpread(
+            chartRangeDays.value.map(d => d.date), activeStatsDayType.value, true
+          ));
 
-          // 5. Taper Projection Confidence Cone (based on 14d rate variance)
+          // Fetch missing individual daily records only for dates reported by the
+          // existing history endpoint, and only while this Statistics view is open.
+          const doseSpreadLoading = ref(false);
+          const spreadPending = new Set();
+          const spreadEmpty = new Set();
+          let spreadLoadGeneration = 0;
+          const loadDoseSpreadPeriod = () => {
+            const generation = ++spreadLoadGeneration;
+            doseSpreadLoading.value = false;
+            if (!showStatsModal.value || patternsPage.value !== 2) return;
+            const profile = sheetName.value;
+            const known = new Map(fullHistoryPoints.value.map(p => [p.date, p]));
+            const dates = chartRangeDays.value.map(d => d.date)
+              .filter(date => date <= getTodayDateStr() && known.has(date))
+              .filter(date => {
+                const k = profile + '_' + date;
+                if (spreadPending.has(k) || spreadEmpty.has(k) || hasPendingWritesFor(profile,date)) return false;
+                const point = known.get(date);
+                if (activeStatsDayType.value !== 'all' && normalizeDayType(profile,date,point.dayType) !== activeStatsDayType.value) return false;
+                const cached = date === doseDate.value && stats.value && stats.value.found
+                  ? stats.value : safeStorageGet(`taper_fast_cache_v24_${profile}_${date}`,true);
+                return !(cached && cached.found && Array.isArray(cached.allDoses));
+              });
+            if (!dates.length) return;
+            doseSpreadLoading.value = true;
+            let index = 0, workers = Math.min(2,dates.length);
+            const next = () => {
+              if (generation !== spreadLoadGeneration || sheetName.value !== profile || !showStatsModal.value || patternsPage.value !== 2) return;
+              if (index >= dates.length) {
+                if (--workers === 0) doseSpreadLoading.value = false;
+                return;
+              }
+              const date = dates[index++], key = profile + '_' + date;
+              spreadPending.add(key);
+              const done = () => { spreadPending.delete(key); next(); };
+              callApi({action:'getStats',sheetName:profile,dateStr:date}, data => {
+                if (data && data.found && !hasPendingWritesFor(profile,date)) {
+                  saveToLocalCache(profile,date,data);
+                } else if (data && !data.found) {
+                  spreadEmpty.add(key);
+                }
+                done();
+              }, done, 1, true);
+            };
+            for (let i=0;i<workers;i++) next();
+          };
+          Vue.watch([showStatsModal, patternsPage, activeStatsRange, statsPeriodOffset, activeStatsDayType, sheetName, fullHistoryPoints],
+            loadDoseSpreadPeriod, { flush: 'post' });
+
+          // Heuristic goal-date range, not a statistically calibrated confidence interval.
           const projectionCone = computed(() => {
             settingsVersion.value;
             historyCacheVersion.value;
-            const zText = taperProgress.value.zeroDateText;
-            if (!zText || zText === 'Hold' || zText === '-') return { visible: false };
-            const todayStr = getTodayDateStr();
-            const tp = todayStr.split('-').map(Number);
-            const zp = zText.split('-').map(Number);
-            if (tp.length !== 3 || zp.length !== 3) return { visible: false };
-            const tDate = new Date(tp[0], tp[1] - 1, tp[2]);
-            const zDate = new Date(zp[0], zp[1] - 1, zp[2]);
-            const planDays = Math.max(1, Math.round((zDate.getTime() - tDate.getTime()) / 86400000));
-
-            const recent14 = buildDaysWindow(14, 0, 'rate', 'all').filter(d => d.hasData && d.targetVal > 0);
+            const progress = taperProgress.value;
+            const zText = progress.zeroDateText;
+            const ref = progress.refDateStr;
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(zText) || !ref || ref >= zText || ref < progress.startDateStr) return { visible: false };
+            const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+            const tDate = parse(ref), zDate = parse(zText), start = parse(progress.startDateStr);
+            const planDays = Math.max(1, Math.round((zDate - tDate)/86400000));
+            const today = getTodayDateStr();
+            const observedEnd = ref < today ? ref : today;
+            const observedStart = getDateStrOffset(13, observedEnd);
+            const profile = sheetName.value;
+            const ratios = normalizedHistoryPoints.value.filter(d => d.date >= observedStart && d.date <= observedEnd && d.rate > 0)
+              .map(d => {
+                const target = getDailyTargetRate(d.date,profile,d.dayType || progress.targetDt);
+                return target > 0 ? (d.rate-target)/target : null;
+              }).filter(v => v !== null && Number.isFinite(v));
             let relStd = 0.12;
-            if (recent14.length >= 3) {
-              const ratios = recent14.map(d => (d.val - d.targetVal) / d.targetVal);
-              const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
-              const variance = ratios.reduce((a, r) => a + Math.pow(r - mean, 2), 0) / ratios.length;
-              relStd = Math.min(0.45, Math.max(0.06, Math.sqrt(variance) + Math.abs(mean) * 0.5));
+            if (ratios.length >= 3) {
+              const mean = ratios.reduce((a,b) => a+b,0)/ratios.length;
+              const variance = ratios.reduce((a,r) => a+Math.pow(r-mean,2),0)/ratios.length;
+              relStd = Math.min(0.45, Math.max(0.06, Math.sqrt(variance)+Math.abs(mean)*0.5));
             }
-            const earlyDays = Math.max(1, Math.round(planDays * (1 - relStd)));
-            const lateDays = Math.max(planDays + 1, Math.round(planDays * (1 + relStd * 1.25)));
-
-            const fmtAdd = (dAdd) => {
-              const d = new Date(tDate.getTime());
-              d.setDate(d.getDate() + dAdd);
-              return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const earlyDays = Math.max(1, Math.round(planDays*(1-relStd)));
+            const lateDays = Math.max(planDays+1, Math.round(planDays*(1+relStd)));
+            const fmtAdd = n => {
+              const d = new Date(tDate.getTime()); d.setDate(d.getDate()+n);
+              return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
             };
-
-            const x0 = 12, xMax = 328;
-            const earlyX = (x0 + (earlyDays / lateDays) * (xMax - x0)).toFixed(1);
-            const planX = (x0 + (planDays / lateDays) * (xMax - x0)).toFixed(1);
-            const lateX = xMax.toFixed(1);
-
-            return {
-              visible: true,
-              earlyX,
-              planX,
-              lateX,
-              conePoints: `12,12 ${earlyX},60 ${lateX},60`,
-              earlyDate: fmtAdd(earlyDays),
-              planDate: zText,
-              lateDate: fmtAdd(lateDays)
-            };
+            const elapsed = Math.max(0, Math.round((tDate-start)/86400000));
+            const span = Math.max(1, elapsed+lateDays);
+            const xFor = n => (12+(n/span)*316).toFixed(1);
+            const refX = xFor(elapsed), refY = (12+Math.max(0,Math.min(100,progress.pct))*0.48).toFixed(1);
+            const earlyX = xFor(elapsed+earlyDays), planX = xFor(elapsed+planDays), lateX = xFor(elapsed+lateDays);
+            return { visible:true, refDate:ref, refX, refY, earlyX, planX, lateX,
+              conePoints:`${refX},${refY} ${earlyX},60 ${lateX},60`,
+              earlyDate:fmtAdd(earlyDays), planDate:zText, lateDate:fmtAdd(lateDays) };
           });
 
-          // 6. Auto Micro-Cut Readout (when dragging/typing over recommended)
-          const microCutInfo = computed(() => {
-            if (bedClosedNow.value) return { visible: false };
-            if (isPastDate.value || !stats.value || !stats.value.found) return { visible: false };
-            const rawNet = getCurrentRawNetNeeded(stats.value);
-            if (rawNet === null) return { visible: false };
-            const amtVal = getParsedAmount(amount.value);
-            const validCnt = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0).length;
-            const slotsAfter = Math.max(0, currentMaxDoses.value - validCnt - (amtVal > 0 ? 1 : 0));
-            const overAmt = amtVal - Math.max(0, rawNet);
-            if (overAmt <= 0.03 || slotsAfter <= 0) return { visible: false };
-            const perSlot = overAmt / slotsAfter;
-            return {
-              visible: true,
-              text: `Micro-cut: -${formatMass(perSlot)} × ${slotsAfter} left`,
-              color: '#ef5350'
-            };
+          const progressConsistency30d = computed(() => {
+            const ref = progressRefDate.value || getTodayDateStr();
+            const first = getDateStrOffset(29,ref);
+            const ratios = normalizedHistoryPoints.value.filter(d => d.date >= first && d.date <= ref && d.rate > 0)
+              .map(d => ({ rate:d.rate, target:getDailyTargetRate(d.date,sheetName.value,d.dayType || activeDayType.value) }))
+              .filter(d => d.target > 0);
+            if (!ratios.length) return {shortText:'-', color:'#888'};
+            const pct = Math.round(ratios.filter(d => d.rate <= d.target+0.015).length/ratios.length*100);
+            return {shortText:`${pct}%`, color:pct >= 70 ? greenMain.value : (pct >= 40 ? '#ffb74d' : '#ef5350')};
           });
 
           // 9. Soft Hold Auto-Suggestion (2 consecutive over-target days)
@@ -10832,8 +10874,8 @@
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, onPatternsSwipeStart, onPatternsSwipeMove, onPatternsSwipeEnd,
-            peakUsageMatrix, dailyPacingChart, doseRangeCandles, projectionCone,
-            microCutInfo, softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
+            peakUsageMatrix, dailyPacingChart, doseRangeCandles, homeDoseRangeCandles, doseSpreadLoading, projectionCone,
+            softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate, formattedDoseDate,
@@ -10843,7 +10885,7 @@
             showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
-            chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings,
+            chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
             currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, toggleBedDose, bedClosedNow,
