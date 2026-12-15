@@ -1708,6 +1708,26 @@
         border-radius: 10px;
         padding: 6px 12px;
       }
+      .progress-compare-box {
+        background: transparent !important;
+        padding: 6px 0 0;
+      }
+      .progress-compare-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      .progress-compare-metrics {
+        flex: 0 1 auto;
+        margin: 0;
+      }
+      .progress-compare-metrics .range-tab {
+        min-width: 0;
+        padding: 4px 8px;
+        font-size: 10px;
+      }
       .compare-item {
         border-bottom: 1px solid #1e1e1e;
       }
@@ -3081,6 +3101,132 @@
                   <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
                 </div>
           </div>
+          <div class="stats-compare-box progress-compare-box">
+            <div class="progress-compare-header">
+              <span class="peak-title">{{ progressCompareMetric === 'awake' ? 'Last completed day' : 'Today' }}</span>
+              <div class="range-tabs progress-compare-metrics" role="group" aria-label="Comparison metric">
+                <button type="button" class="range-tab" :class="{ active: progressCompareMetric === 'total' }" :aria-pressed="progressCompareMetric === 'total'" @click="setProgressCompareMetric('total')">{{ isMg ? 'mg' : 'Gram' }}</button>
+                <button type="button" class="range-tab" :class="{ active: progressCompareMetric === 'rate' }" :aria-pressed="progressCompareMetric === 'rate'" @click="setProgressCompareMetric('rate')">Rate</button>
+                <button type="button" class="range-tab" :class="{ active: progressCompareMetric === 'awake' }" :aria-pressed="progressCompareMetric === 'awake'" @click="setProgressCompareMetric('awake')">Awake</button>
+              </div>
+            </div>
+            <div class="compare-item">
+              <div class="compare-row" @click="toggleCompare('daily')">
+                <span class="compare-label">{{ comparisons.daily.label }}</span>
+                <span v-if="expandedCompare !== 'daily'" class="compare-vals">
+                  <span v-if="dailyCompareLoading && progressCompareMetric !== 'awake' && (progressCompareMetric === 'total' ? comparisons.daily.dose.text === '-' : comparisons.daily.rate.text === '-')" style="color:#666;">...</span>
+                  <template v-else>
+                    <span v-if="progressCompareMetric === 'total'" :style="{ color: comparisons.daily.dose.color }">{{ comparisons.daily.dose.text }}</span>
+                    <span v-else-if="progressCompareMetric === 'rate'" :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</span>
+                    <span v-else :style="{ color: comparisons.daily.awake.color }">{{ comparisons.daily.awake.text }}</span>
+                  </template>
+                </span>
+              </div>
+              <div
+                v-if="expandedCompare === 'daily'"
+                class="compare-detail"
+                :class="{ clickable: progressCompareMetric === 'total' }"
+                @click="toggleCompareCost('daily')"
+              >
+                <template v-if="progressCompareMetric === 'total'">
+                  <span>Today: <strong>{{ comparisons.daily.todayDose }}</strong></span>
+                  <span>Prev ({{ comparisons.daily.awakeStr }}): <strong>{{ comparisons.daily.prevDose }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.daily.dose.color }">{{ comparisons.daily.dose.text }}</strong></span>
+                </template>
+                <template v-else-if="progressCompareMetric === 'rate'">
+                  <span>Today: <strong>{{ comparisons.daily.todayRate }}</strong></span>
+                  <span>Prev ({{ comparisons.daily.awakeStr }}): <strong>{{ comparisons.daily.prevRate }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</strong></span>
+                </template>
+                <template v-else>
+                  <span>Last: <strong>{{ comparisons.daily.lastAwake }}</strong></span>
+                  <span>Prev: <strong>{{ comparisons.daily.prevAwake }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.daily.awake.color }">{{ comparisons.daily.awake.text }}</strong></span>
+                </template>
+              </div>
+              <div v-if="expandedCompare === 'daily' && expandedCompareCost === 'daily' && progressCompareMetric === 'total'" class="compare-cost-detail">
+                <span>{{ comparisons.daily.todayCost }}</span>
+                <span>{{ comparisons.daily.prevCost }}</span>
+                <span :style="{ color: comparisons.daily.diffCost.color }">{{ comparisons.daily.diffCost.text }}</span>
+              </div>
+            </div>
+
+            <div class="compare-item">
+              <div class="compare-row" @click="toggleCompare('week')">
+                <span class="compare-label">Weekly</span>
+                <span v-if="expandedCompare !== 'week'" class="compare-vals">
+                  <span v-if="progressCompareMetric === 'total'" :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</span>
+                  <span v-else-if="progressCompareMetric === 'rate'" :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</span>
+                  <span v-else :style="{ color: comparisons.week.awake.color }">{{ comparisons.week.awake.text }}</span>
+                </span>
+              </div>
+              <div
+                v-if="expandedCompare === 'week'"
+                class="compare-detail"
+                :class="{ clickable: progressCompareMetric === 'total' }"
+                @click="toggleCompareCost('week')"
+              >
+                <template v-if="progressCompareMetric === 'total'">
+                  <span>Today: <strong>{{ comparisons.week.todayDose }}</strong></span>
+                  <span>7d avg ({{ comparisons.week.awakeStr }}): <strong>{{ comparisons.week.avgDose }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</strong></span>
+                </template>
+                <template v-else-if="progressCompareMetric === 'rate'">
+                  <span>Today: <strong>{{ comparisons.week.todayRate }}</strong></span>
+                  <span>7d avg ({{ comparisons.week.awakeStr }}): <strong>{{ comparisons.week.avgRate }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</strong></span>
+                </template>
+                <template v-else>
+                  <span>Last: <strong>{{ comparisons.week.lastAwake }}</strong></span>
+                  <span>7d avg: <strong>{{ comparisons.week.avgAwake }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.week.awake.color }">{{ comparisons.week.awake.text }}</strong></span>
+                </template>
+              </div>
+              <div v-if="expandedCompare === 'week' && expandedCompareCost === 'week' && progressCompareMetric === 'total'" class="compare-cost-detail">
+                <span>{{ comparisons.week.todayCost }}</span>
+                <span>{{ comparisons.week.avgCost }}</span>
+                <span :style="{ color: comparisons.week.diffCost.color }">{{ comparisons.week.diffCost.text }}</span>
+              </div>
+            </div>
+
+            <div class="compare-item">
+              <div class="compare-row" @click="toggleCompare('month')">
+                <span class="compare-label">Monthly</span>
+                <span v-if="expandedCompare !== 'month'" class="compare-vals">
+                  <span v-if="progressCompareMetric === 'total'" :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</span>
+                  <span v-else-if="progressCompareMetric === 'rate'" :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</span>
+                  <span v-else :style="{ color: comparisons.month.awake.color }">{{ comparisons.month.awake.text }}</span>
+                </span>
+              </div>
+              <div
+                v-if="expandedCompare === 'month'"
+                class="compare-detail"
+                :class="{ clickable: progressCompareMetric === 'total' }"
+                @click="toggleCompareCost('month')"
+              >
+                <template v-if="progressCompareMetric === 'total'">
+                  <span>Today: <strong>{{ comparisons.month.todayDose }}</strong></span>
+                  <span>30d avg ({{ comparisons.month.awakeStr }}): <strong>{{ comparisons.month.avgDose }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</strong></span>
+                </template>
+                <template v-else-if="progressCompareMetric === 'rate'">
+                  <span>Today: <strong>{{ comparisons.month.todayRate }}</strong></span>
+                  <span>30d avg ({{ comparisons.month.awakeStr }}): <strong>{{ comparisons.month.avgRate }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</strong></span>
+                </template>
+                <template v-else>
+                  <span>Last: <strong>{{ comparisons.month.lastAwake }}</strong></span>
+                  <span>30d avg: <strong>{{ comparisons.month.avgAwake }}</strong></span>
+                  <span>Diff: <strong :style="{ color: comparisons.month.awake.color }">{{ comparisons.month.awake.text }}</strong></span>
+                </template>
+              </div>
+              <div v-if="expandedCompare === 'month' && expandedCompareCost === 'month' && progressCompareMetric === 'total'" class="compare-cost-detail">
+                <span>{{ comparisons.month.todayCost }}</span>
+                <span>{{ comparisons.month.avgCost }}</span>
+                <span :style="{ color: comparisons.month.diffCost.color }">{{ comparisons.month.diffCost.text }}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <!-- Heatmap Calendar Modal -->
@@ -3858,127 +4004,6 @@
                 </template>
             </div>
             </div>
-          </div>
-
-          <div class="stats-compare-box">
-            <div class="compare-item">
-              <div class="compare-row" @click="toggleCompare('daily')">
-                <span class="compare-label">{{ comparisons.daily.label }}</span>
-                <span v-if="expandedCompare !== 'daily'" class="compare-vals">
-                  <span v-if="dailyCompareLoading && activeStatsMetric !== 'awake' && (activeStatsMetric === 'total' ? comparisons.daily.dose.text === '-' : comparisons.daily.rate.text === '-')" style="color:#666;">...</span>
-                  <template v-else>
-                    <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.daily.dose.color }">{{ comparisons.daily.dose.text }}</span>
-                    <span v-else-if="activeStatsMetric === 'rate'" :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</span>
-                    <span v-else :style="{ color: comparisons.daily.awake.color }">{{ comparisons.daily.awake.text }}</span>
-                  </template>
-                </span>
-              </div>
-              <div
-                v-if="expandedCompare === 'daily'"
-                class="compare-detail"
-                :class="{ clickable: activeStatsMetric === 'total' }"
-                @click="toggleCompareCost('daily')"
-              >
-                <template v-if="activeStatsMetric === 'total'">
-                  <span>Today: <strong>{{ comparisons.daily.todayDose }}</strong></span>
-                  <span>Prev ({{ comparisons.daily.awakeStr }}): <strong>{{ comparisons.daily.prevDose }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.daily.dose.color }">{{ comparisons.daily.dose.text }}</strong></span>
-                </template>
-                <template v-else-if="activeStatsMetric === 'rate'">
-                  <span>Today: <strong>{{ comparisons.daily.todayRate }}</strong></span>
-                  <span>Prev ({{ comparisons.daily.awakeStr }}): <strong>{{ comparisons.daily.prevRate }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.daily.rate.color }">{{ comparisons.daily.rate.text }}</strong></span>
-                </template>
-                <template v-else>
-                  <span>Last: <strong>{{ comparisons.daily.lastAwake }}</strong></span>
-                  <span>Prev: <strong>{{ comparisons.daily.prevAwake }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.daily.awake.color }">{{ comparisons.daily.awake.text }}</strong></span>
-                </template>
-              </div>
-              <div v-if="expandedCompare === 'daily' && expandedCompareCost === 'daily' && activeStatsMetric === 'total'" class="compare-cost-detail">
-                <span>{{ comparisons.daily.todayCost }}</span>
-                <span>{{ comparisons.daily.prevCost }}</span>
-                <span :style="{ color: comparisons.daily.diffCost.color }">{{ comparisons.daily.diffCost.text }}</span>
-              </div>
-            </div>
-
-            <div class="compare-item">
-              <div class="compare-row" @click="toggleCompare('week')">
-                <span class="compare-label">Weekly</span>
-                <span v-if="expandedCompare !== 'week'" class="compare-vals">
-                  <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</span>
-                  <span v-else-if="activeStatsMetric === 'rate'" :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</span>
-                  <span v-else :style="{ color: comparisons.week.awake.color }">{{ comparisons.week.awake.text }}</span>
-                </span>
-              </div>
-              <div
-                v-if="expandedCompare === 'week'"
-                class="compare-detail"
-                :class="{ clickable: activeStatsMetric === 'total' }"
-                @click="toggleCompareCost('week')"
-              >
-                <template v-if="activeStatsMetric === 'total'">
-                  <span>Today: <strong>{{ comparisons.week.todayDose }}</strong></span>
-                  <span>7d avg ({{ comparisons.week.awakeStr }}): <strong>{{ comparisons.week.avgDose }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</strong></span>
-                </template>
-                <template v-else-if="activeStatsMetric === 'rate'">
-                  <span>Today: <strong>{{ comparisons.week.todayRate }}</strong></span>
-                  <span>7d avg ({{ comparisons.week.awakeStr }}): <strong>{{ comparisons.week.avgRate }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</strong></span>
-                </template>
-                <template v-else>
-                  <span>Last: <strong>{{ comparisons.week.lastAwake }}</strong></span>
-                  <span>7d avg: <strong>{{ comparisons.week.avgAwake }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.week.awake.color }">{{ comparisons.week.awake.text }}</strong></span>
-                </template>
-              </div>
-              <div v-if="expandedCompare === 'week' && expandedCompareCost === 'week' && activeStatsMetric === 'total'" class="compare-cost-detail">
-                <span>{{ comparisons.week.todayCost }}</span>
-                <span>{{ comparisons.week.avgCost }}</span>
-                <span :style="{ color: comparisons.week.diffCost.color }">{{ comparisons.week.diffCost.text }}</span>
-              </div>
-            </div>
-
-            <div class="compare-item">
-              <div class="compare-row" @click="toggleCompare('month')">
-                <span class="compare-label">Monthly</span>
-                <span v-if="expandedCompare !== 'month'" class="compare-vals">
-                  <span v-if="activeStatsMetric === 'total'" :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</span>
-                  <span v-else-if="activeStatsMetric === 'rate'" :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</span>
-                  <span v-else :style="{ color: comparisons.month.awake.color }">{{ comparisons.month.awake.text }}</span>
-                </span>
-              </div>
-              <div
-                v-if="expandedCompare === 'month'"
-                class="compare-detail"
-                :class="{ clickable: activeStatsMetric === 'total' }"
-                @click="toggleCompareCost('month')"
-              >
-                <template v-if="activeStatsMetric === 'total'">
-                  <span>Today: <strong>{{ comparisons.month.todayDose }}</strong></span>
-                  <span>30d avg ({{ comparisons.month.awakeStr }}): <strong>{{ comparisons.month.avgDose }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</strong></span>
-                </template>
-                <template v-else-if="activeStatsMetric === 'rate'">
-                  <span>Today: <strong>{{ comparisons.month.todayRate }}</strong></span>
-                  <span>30d avg ({{ comparisons.month.awakeStr }}): <strong>{{ comparisons.month.avgRate }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</strong></span>
-                </template>
-                <template v-else>
-                  <span>Last: <strong>{{ comparisons.month.lastAwake }}</strong></span>
-                  <span>30d avg: <strong>{{ comparisons.month.avgAwake }}</strong></span>
-                  <span>Diff: <strong :style="{ color: comparisons.month.awake.color }">{{ comparisons.month.awake.text }}</strong></span>
-                </template>
-              </div>
-              <div v-if="expandedCompare === 'month' && expandedCompareCost === 'month' && activeStatsMetric === 'total'" class="compare-cost-detail">
-                <span>{{ comparisons.month.todayCost }}</span>
-                <span>{{ comparisons.month.avgCost }}</span>
-                <span :style="{ color: comparisons.month.diffCost.color }">{{ comparisons.month.diffCost.text }}</span>
-              </div>
-            </div>
-
-
           </div>
           </div>
         </div>
@@ -4789,6 +4814,12 @@
           const prevDayStats = ref(null);
           const dailyCompareLoading = ref(false);
           const selectedChartIdx = ref(null);
+          const progressCompareMetric = ref('total');
+          const setProgressCompareMetric = (metric) => {
+            if (!['total', 'rate', 'awake'].includes(metric)) return;
+            progressCompareMetric.value = metric;
+            expandedCompareCost.value = null;
+          };
           const expandedCompare = ref(null);
           const expandedCompareCost = ref(null);
           const showSummaryCost = ref(false);
@@ -4833,7 +4864,7 @@
           };
 
           const toggleCompareCost = (key) => {
-            if (activeStatsMetric.value !== 'total') return;
+            if (progressCompareMetric.value !== 'total') return;
             expandedCompareCost.value = expandedCompareCost.value === key ? null : key;
           };
 
@@ -8821,6 +8852,10 @@
             expandedCompare.value = null;
             expandedCompareCost.value = null;
             showSummaryCost.value = false;
+            loadStatsComparisonData();
+          };
+
+          const loadStatsComparisonData = () => {
             fullHistoryPoints.value = getLocalCachedHistory();
             historyLoading.value = true;
             dailyCompareLoading.value = true;
@@ -9785,7 +9820,7 @@
             historyCacheVersion.value;
             pricePerGram.value;
             const todayStr = getTodayDateStr();
-            const filterDt = activeStatsDayType.value;
+            const filterDt = 'all';
             const tStats = (doseDate.value === todayStr && stats.value && stats.value.found)
               ? stats.value
               : todayDayStats.value;
@@ -9869,7 +9904,7 @@
           };
 
           const calcAwakeComparisons = () => {
-            const filterDt = activeStatsDayType.value;
+            const filterDt = 'all';
             const pts = normalizedHistoryPoints.value
               .filter(p => p.awakeMin !== null && p.awakeMin > 0 && (filterDt === 'all' || p.dayType === filterDt))
               .sort((a, b) => a.date.localeCompare(b.date));
@@ -11000,7 +11035,13 @@
             showStatsModal.value = false; showProgressView.value = false; showCalendarModal.value = false; showSettingsModal.value = false;
             showTileRangeModal.value = false; activeTileInfoModal.value = null; showModesConfig.value = false;
             if (t === 'statistics') openStatsModal('total');
-            else if (t === 'progress') { resetCalendarMonth(); showProgressView.value = true; }
+            else if (t === 'progress') {
+              resetCalendarMonth();
+              expandedCompare.value = null;
+              setProgressCompareMetric('total');
+              showProgressView.value = true;
+              loadStatsComparisonData();
+            }
           };
 
           const progressRefDate = computed(() => {
@@ -11137,7 +11178,7 @@
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
             showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
-            expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
+            progressCompareMetric, setProgressCompareMetric, expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d, progressHistoryChart,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
