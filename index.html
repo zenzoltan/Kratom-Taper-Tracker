@@ -1964,24 +1964,6 @@
         justify-content: flex-end;
         gap: 3px;
       }
-      .stats-bar-button {
-        border: 0;
-        padding: 0;
-        margin: 0;
-        background: transparent;
-        color: inherit;
-        cursor: pointer;
-        text-align: left;
-        border-radius: 4px;
-        min-width: 0;
-      }
-      .stats-bar-button.stats-bar-selected {
-        outline: 1px solid #5EA8F0;
-        outline-offset: 2px;
-      }
-      .timing-row.stats-bar-selected {
-        outline-color: #ef5350;
-      }
       .weekday-val {
         font-size: 8.5px;
         color: #888;
@@ -2036,7 +2018,6 @@
         overflow: hidden;
       }
       .timing-fill {
-        display: block;
         height: 100%;
         background: #ef5350;
         border-radius: 999px;
@@ -2605,6 +2586,19 @@
         font-size: 10px;
         color: #888;
         margin-top: 4px;
+      }
+      .dose-spread-readout {
+        line-height: 14px;
+        min-height: 14px;
+        white-space: nowrap;
+      }
+      .dose-spread-header-value {
+        flex: 0 0 104px;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .dose-spread-interactive-chart g[role="button"]:focus:not(:focus-visible) {
+        outline: none;
       }
       .mini-svg-meta strong {
         color: #d8d8d8;
@@ -3927,33 +3921,22 @@
             <!-- Page 1: Weekday averages & Over-limit timing -->
             <div v-else-if="patternsPage === 1">
               <div class="weekday-bars">
-                <button v-for="wd in patternStats.weekdays" :key="wd.label" type="button" class="weekday-col stats-bar-button"
-                  :class="{ 'stats-bar-selected': selectedWeekdayKey === 'weekday:' + wd.label }"
-                  :aria-pressed="selectedWeekdayKey === 'weekday:' + wd.label"
-                  :aria-label="wd.label + ': ' + wd.readoutValue"
-                  @click.stop="selectWeekdayItem('weekday:' + wd.label)">
+                <div v-for="wd in patternStats.weekdays" :key="wd.label" class="weekday-col">
                   <span class="weekday-val">{{ wd.valText }}</span>
-                  <span class="weekday-track">
-                    <span class="weekday-fill" :class="{ peak: wd.isPeak }" :style="{ height: wd.pct + '%' }"></span>
-                  </span>
+                  <div class="weekday-track">
+                    <div class="weekday-fill" :class="{ peak: wd.isPeak }" :style="{ height: wd.pct + '%' }"></div>
+                  </div>
                   <span class="weekday-lbl">{{ wd.label }}</span>
-                </button>
+                </div>
               </div>
               <div class="timing-bars">
-                <button v-for="tb in patternStats.timingBuckets" :key="tb.label" type="button" class="timing-row stats-bar-button"
-                  :class="{ 'stats-bar-selected': selectedWeekdayKey === 'timing:' + tb.label }"
-                  :aria-pressed="selectedWeekdayKey === 'timing:' + tb.label"
-                  :aria-label="tb.label + ': ' + tb.count + ' over-limit doses'"
-                  @click.stop="selectWeekdayItem('timing:' + tb.label)">
+                <div v-for="tb in patternStats.timingBuckets" :key="tb.label" class="timing-row">
                   <span class="timing-lbl">{{ tb.label }}</span>
-                  <span class="timing-track">
-                    <span class="timing-fill" :style="{ width: tb.pct + '%' }"></span>
-                  </span>
+                  <div class="timing-track">
+                    <div class="timing-fill" :style="{ width: tb.pct + '%' }"></div>
+                  </div>
                   <span class="timing-cnt">{{ tb.count }}</span>
-                </button>
-              </div>
-              <div v-if="weekdaySelection" class="peak-header-top" style="margin-top: 6px; justify-content: flex-end;" aria-live="polite">
-                <span class="peak-sel-readout" :style="{ color: weekdaySelection.color }">{{ weekdaySelection.readout }}</span>
+                </div>
               </div>
             </div>
 
@@ -3961,7 +3944,7 @@
             <div v-else-if="patternsPage === 2" class="mini-svg-box">
               <div class="peak-header-top" style="margin-bottom: 6px;">
                 <span class="peak-title">Daily dose spread (Min · Avg · Max)</span>
-                <span v-if="doseRangeCandles.hasData" class="peak-title">{{ selectedSpreadBar ? selectedSpreadBar.date : 'Last cap: ' + formatMass(doseRangeCandles.capRef) }}</span>
+                <span v-if="doseRangeCandles.hasData" class="peak-title dose-spread-header-value">{{ selectedSpreadBar ? selectedSpreadBar.date : 'Last cap: ' + formatMass(doseRangeCandles.capRef) }}</span>
               </div>
               <div v-if="!doseRangeCandles.hasData" class="chart-empty" style="padding: 16px 0;">{{ doseSpreadLoading || historyLoading ? 'Loading...' : 'No dose data in period.' }}</div>
               <div v-else style="overflow-x: auto;">
@@ -3975,19 +3958,17 @@
                   @keydown.enter.prevent.stop="selectSpreadDate(c.date)" @keydown.space.prevent.stop="selectSpreadDate(c.date)">
                   <line v-if="selectedSpreadBar?.date === c.date" :x1="c.x" y1="8" :x2="c.x" y2="78" :stroke="themeMode === 'light' ? '#555' : '#bbb'" stroke-width="1" stroke-dasharray="2,2"/>
                   <line :x1="c.x" :y1="c.maxY" :x2="c.x" :y2="c.minY" :stroke="c.overCap ? '#ef5350' : '#5EA8F0'" stroke-width="3.2" stroke-linecap="round" opacity="0.78" />
-                  <circle :cx="c.x" :cy="c.avgY" :r="selectedSpreadBar?.date === c.date ? 4.2 : 3.2" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
-                  <template v-if="selectedSpreadBar?.date === c.date">
-                    <circle :cx="c.x" :cy="c.minY" r="2.7" :fill="c.overCap ? '#ef5350' : estBlue" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="0.8"/>
-                    <circle :cx="c.x" :cy="c.maxY" r="2.7" :fill="c.overCap ? '#ef5350' : estBlue" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="0.8"/>
-                  </template>
+                  <circle :cx="c.x" :cy="c.avgY" r="3.2" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
+
                 </g>
                 <text v-for="tick in doseRangeCandles.ticks" :key="tick.date" :x="tick.x" y="90" fill="#777" font-size="8" text-anchor="middle">{{ tick.label }}</text>
               </svg>
               </div>
-              <div v-if="selectedSpreadBar" class="mini-svg-meta">
-                <span>Min: <strong>{{ formatMass(selectedSpreadBar.minA) }}</strong></span>
-                <span>Avg: <strong>{{ formatMass(selectedSpreadBar.avgA) }}</strong></span>
-                <span>Max: <strong>{{ formatMass(selectedSpreadBar.maxA) }}</strong></span>
+              <div v-if="doseRangeCandles.hasData" class="mini-svg-meta dose-spread-readout"
+                :style="{ visibility: selectedSpreadBar ? 'visible' : 'hidden' }" :aria-hidden="!selectedSpreadBar" aria-live="polite">
+                <span>Min: <strong>{{ selectedSpreadBar ? formatMass(selectedSpreadBar.minA) : '—' }}</strong></span>
+                <span>Avg: <strong>{{ selectedSpreadBar ? formatMass(selectedSpreadBar.avgA) : '—' }}</strong></span>
+                <span>Max: <strong>{{ selectedSpreadBar ? formatMass(selectedSpreadBar.maxA) : '—' }}</strong></span>
               </div>
             </div>
             <!-- Page 3: Today pacing -->
@@ -5484,32 +5465,72 @@
             const last = valid[valid.length - 1];
             return !!(last && isBedDose(last) && t !== null && parseTimeToMinutes(last.time) <= t);
           };
-          // Before a new wake time is recorded, continue the previous waking
-          // session across midnight. Calendar-day logs remain separate.
+          // A new calendar date does not automatically start a new waking
+          // session. Persist the last automatic balance independently of the
+          // history cache, so app restarts and incomplete cloud records cannot
+          // replace a known overnight balance with the first-dose cap.
+          const overnightCounterKey = profile => 'taper_counter_checkpoint_v1_' + profile;
+          const confirmedWakeKey = (profile,date) => 'taper_confirmed_wake_v1_' + profile + '_' + date;
+          const hasConfirmedWake = (data = stats.value, profile = sheetName.value, date = doseDate.value) => {
+            const m = parseTimeToMinutes(wakeTime.value || data?.wakeTime || '');
+            if (m === null) return false;
+            const confirmed = safeStorageGet(confirmedWakeKey(profile,date),true);
+            if (confirmed && confirmed.minutes===m) return true;
+            // Sheets can return 00:00 (or a first-entry time) on a fresh date.
+            // Early-morning wake entries must be explicitly confirmed locally.
+            if (date===getTodayDateStr() && m<300) return false;
+            return m!==0;
+          };
+          const awaitingOvernightHistory = (data = stats.value) =>
+            doseDate.value===getTodayDateStr() && new Date().getHours()<5 && !hasConfirmedWake(data);
+          const parseCounterDoses = entries => (entries || []).filter(d=>d.hasData && getParsedAmount(d.amount)>0 && parseTimeToMinutes(d.time)!==null)
+            .map(d=>({time:d.time,mins:parseTimeToMinutes(d.time),amount:getParsedAmount(d.amount)})).sort((a,b)=>a.mins-b.mins);
+          const doseFingerprint = entries => entries.map(d=>d.mins+':'+d.amount.toFixed(3)).join('|');
           const getOvernightCarryContext = (data = stats.value) => {
             historyCacheVersion.value;
             nowTick.value;
-            if (doseDate.value !== getTodayDateStr()) return null;
-            if (parseTimeToMinutes(wakeTime.value || data?.wakeTime || '') !== null) return null;
+            if (doseDate.value !== getTodayDateStr() || hasConfirmedWake(data)) return null;
             const date = getDateStrOffset(1, doseDate.value);
-            const prev = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${date}`, true);
-            if (!prev || !prev.found || !Array.isArray(prev.allDoses)) return null;
-            const parse = entries => (entries || []).filter(d=>d.hasData && getParsedAmount(d.amount)>0 && parseTimeToMinutes(d.time)!==null)
-              .map(d=>({time:d.time,mins:parseTimeToMinutes(d.time),amount:getParsedAmount(d.amount)})).sort((a,b)=>a.mins-b.mins);
-            const previous = parse(prev.allDoses);
-            const current = parse(data?.allDoses);
-            const wake = parseTimeToMinutes(prev.wakeTime || previous[0]?.time || '');
-            if (wake===null || !previous.length) return null;
-            const mode = normalizeDayType(sheetName.value,date,prev.dayType);
-            const max = getMaxDoses(sheetName.value,mode,date);
-            const used = previous.length+current.length;
+            const profile=sheetName.value;
+            const prev = safeStorageGet(`taper_fast_cache_v24_${profile}_${date}`, true);
+            const previous = parseCounterDoses(prev?.allDoses);
+            const current = parseCounterDoses(data?.allDoses);
+            const saved = safeStorageGet(overnightCounterKey(profile),true);
+            const checkpoint = saved && saved.date===date && Number.isFinite(saved.net) &&
+              Number.isFinite(saved.minute) && saved.minute>=0 && saved.minute<=1440 &&
+              Number.isFinite(saved.rate) && Number.isFinite(saved.cap) && saved.used>0 &&
+              (!previous.length || previous.length<saved.used || doseFingerprint(previous)===saved.fingerprint) ? saved : null;
+            const wake = parseTimeToMinutes(prev?.wakeTime || previous[0]?.time || '');
+            if (!checkpoint && (!prev?.found || wake===null || !previous.length)) return null;
+            const mode = checkpoint?.mode || normalizeDayType(profile,date,prev?.dayType);
+            const max = checkpoint?.max || getMaxDoses(profile,mode,date);
+            const priorUsed=checkpoint?.used ?? previous.length;
+            const used = priorUsed+current.length;
             const next = Math.min(max,used+1);
-            const mark=bedMarks.value[sheetName.value+'_'+date];
-            const last=previous.at(-1);
-            const closed=!!(mark && normalizeTimeStr(last.time)===mark.time && Math.abs(last.amount-mark.amount)<0.001);
-            return {date,mode,previous,current,wake,max,used,next,closed,
-              rate:getRecommendationRate(date,sheetName.value,mode,next),
-              cap:closed || used>=max ? 0 : getDoseCap(date,sheetName.value,mode,next)};
+            const mark=bedMarks.value[profile+'_'+date];
+            const last=previous.at(-1) || checkpoint?.last;
+            const closed=!!(checkpoint?.closed || (mark && last && normalizeTimeStr(last.time)===mark.time && Math.abs(last.amount-mark.amount)<0.001));
+            const rate=checkpoint?.rate ?? getRecommendationRate(date,profile,mode,next);
+            const cap=closed || used>=max ? 0 : (checkpoint && !current.length ? checkpoint.cap : getDoseCap(date,profile,mode,next));
+            return {date,mode,previous,current,wake,max,used,next,closed,rate,cap,checkpoint};
+          };
+          const rememberLiveCounter = (data, net, closed = false) => {
+            if (doseDate.value!==getTodayDateStr() || isUserModified.value || isManualTimeSet.value || timelineScrubTime.value ||
+                getOvernightCarryContext(data) || !Number.isFinite(net)) return;
+            const previous=parseCounterDoses(data?.allDoses);
+            if (!previous.length) return;
+            const now=new Date();
+            const minute=now.getHours()*60+now.getMinutes()+now.getSeconds()/60;
+            const timeM=parseTimeToMinutes(time.value);
+            if (timeM===null || Math.abs(timeM-Math.floor(minute))>1) return;
+            const entry={date:doseDate.value,minute,net,rate:currentRecRate.value,cap:currentCap.value,
+              mode:activeDayType.value,used:previous.length,max:currentMaxDoses.value,closed,
+              last:previous.at(-1),fingerprint:doseFingerprint(previous)};
+            const key=overnightCounterKey(sheetName.value);
+            const old=safeStorageGet(key,true);
+            if (!old || old.date!==entry.date || Math.abs(old.minute-entry.minute)>=1/6 ||
+                old.fingerprint!==entry.fingerprint || old.closed!==entry.closed ||
+                Math.abs(old.net-entry.net)>=0.01 || old.cap!==entry.cap || old.rate!==entry.rate) safeStorageSet(key,entry);
           };
           const bedClosedNow = computed(() => { nowTick.value; return !isPastDate.value && (bedDayClosed(stats.value, time.value) || !!getOvernightCarryContext()?.closed); });
           const toggleBedDose = (item) => {
@@ -5638,6 +5659,19 @@
             if (target === null) return null;
             if (carry.closed || carry.used >= carry.max) return 0;
             const {date,mode,previous,current,wake} = carry;
+            if (carry.checkpoint) {
+              const cp=carry.checkpoint;
+              const elapsed=Math.max(0,1440+target+liveSec/60-cp.minute)/60;
+              let net=cp.net+elapsed*cp.rate-current.filter(d=>d.mins<=target).reduce((sum,d)=>sum+d.amount,0);
+              if (!ignoreFutureDoses) {
+                let running=current.filter(d=>d.mins<=target).reduce((sum,d)=>sum+d.amount,0);
+                for (const d of current.filter(d=>d.mins>target)) {
+                  running+=d.amount;
+                  net=Math.min(net,cp.net+Math.max(0,1440+d.mins-cp.minute)/60*cp.rate-running);
+                }
+              }
+              return net;
+            }
             const upto=current.filter(d=>d.mins<=target);
             const rate=ignoreFutureDoses
               ? getRecommendationRate(date,sheetName.value,mode,Math.min(carry.max,previous.length+upto.length+1))
@@ -5665,7 +5699,7 @@
               const liveSec = !overrideTimeStr && !isManualTimeSet.value ? new Date().getSeconds() : 0;
               return getOvernightRawNet(carry, overrideTimeStr || time.value, ignoreFutureDoses, liveSec);
             }
-            if (!data || !data.found) return null;
+            if (awaitingOvernightHistory(data) || !data || !data.found) return null;
             const validDoses = (data.allDoses || [])
               .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time)
               .map(d => ({ time: d.time, mins: parseTimeToMinutes(d.time), amount: getParsedAmount(d.amount) }))
@@ -5749,10 +5783,11 @@
             isUserModified.value = false;
             isManualTimeSet.value = false;
             time.value = new Date().toTimeString().substring(0, 5);
-            if (stats.value && stats.value.found) {
+            if (stats.value?.found || getOvernightCarryContext()) {
               applyDoseRecommendation(stats.value);
             } else {
-              amount.value = currentCap.value.toFixed(2);
+              amount.value = awaitingOvernightHistory() ? '' : currentCap.value.toFixed(2);
+              if (awaitingOvernightHistory()) fetchOvernightHistory(sheetName.value,doseDate.value);
             }
             const inp = document.getElementById('amount');
             if (inp) {
@@ -6140,7 +6175,7 @@
           const liveElapsed = computed(() => {
             nowTick.value;
             const carry = getOvernightCarryContext();
-            const last = (stats.value && stats.value.lastDose) || carry?.current.at(-1) || carry?.previous.at(-1);
+            const last = (stats.value && stats.value.lastDose) || carry?.current.at(-1) || carry?.previous.at(-1) || carry?.checkpoint?.last;
             if (!last || !last.time) return '-';
             const parts = last.time.split(':');
             if (parts.length < 2) return '-';
@@ -7402,21 +7437,28 @@
             }
             if (!force && isUserModified.value) return;
             const carry = getOvernightCarryContext(data);
-            if ((!data || !data.found) && !carry) return;
             if (carry?.closed || bedDayClosed(data, overrideTimeStr || time.value)) {
               amount.value = '0.00';
+              if (!carry && !overrideTimeStr) rememberLiveCounter(data,0,true);
               return;
             }
+            if (!carry && awaitingOvernightHistory(data)) {
+              amount.value = '';
+              return;
+            }
+            if ((!data || !data.found) && !carry) return;
             const validDoses = (data?.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const cap = currentCap.value;
 
             if (carry ? carry.used >= carry.max : validDoses.length >= currentMaxDoses.value) {
               amount.value = '0.00';
+              if (!carry && !overrideTimeStr) rememberLiveCounter(data,0,false);
               return;
             }
 
             let netNeeded = getCurrentRawNetNeeded(data, overrideTimeStr);
             if (netNeeded === null) return;
+            if (!carry && !overrideTimeStr) rememberLiveCounter(data,netNeeded);
 
             if (netNeeded > cap) netNeeded = cap;
 
@@ -7431,6 +7473,7 @@
             const activeEl = document.activeElement;
             if (!activeEl || activeEl.id !== 'wakeTime') {
               wakeTime.value = data.wakeTime || '';
+              if (awaitingOvernightHistory(data) && !hasConfirmedWake(data)) wakeTime.value = '';
             }
             activeDayType.value = normalizeDayType(sheetName.value, doseDate.value, data.dayType);
             if (sheetName.value === 'Zoli' && data.dayType) {
@@ -7469,10 +7512,11 @@
             if (now.getHours() < 5) return;
 
             const existingWake = (wakeTime.value || (stats.value && stats.value.wakeTime) || '').trim();
-            if (parseTimeToMinutes(existingWake) !== null) return;
+            if (hasConfirmedWake(stats.value,reqProfile,reqDate)) return;
 
             const nowStr = now.toTimeString().substring(0, 5);
             wakeTime.value = nowStr;
+            safeStorageSet(confirmedWakeKey(reqProfile,reqDate),{minutes:parseTimeToMinutes(nowStr)});
             ensureLocalStatsObj();
             stats.value.wakeTime = nowStr;
             saveToLocalCache(reqProfile, todayStr, stats.value);
@@ -7489,15 +7533,17 @@
             return true;
           };
           const overnightFetchPending = new Set();
+          const overnightFetchComplete = new Set();
           const fetchOvernightHistory = (profile,date) => {
-            if (date!==getTodayDateStr() || parseTimeToMinutes(wakeTime.value || stats.value?.wakeTime || '')!==null) return;
+            if (date!==getTodayDateStr() || hasConfirmedWake(stats.value,profile,date)) return;
             const previous=getDateStrOffset(1,date);
             const key=profile+'_'+previous;
-            const cached=safeStorageGet(`taper_fast_cache_v24_${profile}_${previous}`,true);
-            if (cached?.found || overnightFetchPending.has(key) || navigator.onLine===false) return;
+            if (overnightFetchComplete.has(key) || overnightFetchPending.has(key) ||
+                navigator.onLine===false || hasPendingWritesFor(profile,previous)) return;
             overnightFetchPending.add(key);
             const done=()=>overnightFetchPending.delete(key);
             callApi({action:'getStats',sheetName:profile,dateStr:previous},data=>{
+              overnightFetchComplete.add(key);
               if (data?.found && !hasPendingWritesFor(profile,previous)) {
                 saveToLocalCache(profile,previous,data);
                 if (sheetName.value===profile && doseDate.value===date) restoreOvernightCounter();
@@ -7526,6 +7572,8 @@
             if (hasPendingWritesFor(reqProfile, reqDate)) {
               loading.value = false;
               tryAutoSetWakeOnFirstOpen(reqProfile, reqDate);
+              restoreOvernightCounter();
+              fetchOvernightHistory(reqProfile,reqDate);
               return;
             }
 
@@ -7696,6 +7744,10 @@
             isWakeEditing.value = false;
             wakeTime.value = normalizeTimeStr(wakeTime.value);
             if (wakeTime.value && wakeTime.value.indexOf(':') === -1) return;
+            const confirmedM=parseTimeToMinutes(wakeTime.value);
+            const confirmationKey=confirmedWakeKey(sheetName.value,doseDate.value);
+            if (confirmedM!==null) safeStorageSet(confirmationKey,{minutes:confirmedM});
+            else { try { localStorage.removeItem(confirmationKey); } catch (_) {} }
             ensureLocalStatsObj();
             stats.value.wakeTime = wakeTime.value;
             saveToLocalCache(sheetName.value, doseDate.value, stats.value);
@@ -10392,9 +10444,6 @@
 
             const weekdays = labels.map((label, i) => ({
               label,
-              count: cnts[i],
-              average: avgs[i],
-              readoutValue: cnts[i] === 0 ? 'No data' : activeStatsMetric.value === 'awake' ? formatMinutesToHM(Math.round(avgs[i])) : activeStatsMetric.value === 'rate' ? formatRate(avgs[i],3) : formatMass(avgs[i]),
               valText: fmtWdVal(avgs[i]),
               pct: avgs[i] > 0 ? Math.max(8, Math.round((avgs[i] / maxAvg) * 100)) : 0,
               isPeak: i === peakIdx && peakVal > 0
@@ -10448,11 +10497,9 @@
             }
 
             const maxB = Math.max(1, ...buckets.map(b => b.count));
-            const totalOver = buckets.reduce((sum,b)=>sum+b.count,0);
             const timingBuckets = buckets.map(b => ({
               label: b.label,
               count: b.count,
-              share: totalOver ? Math.round(b.count / totalOver * 100) : 0,
               pct: b.count > 0 ? Math.max(8, Math.round((b.count / maxB) * 100)) : 0
             }));
 
@@ -10467,20 +10514,8 @@
           /* --- NEW ANALYTICS & SMART FEATURES --- */
           const patternsPage = ref(-1);
           const selectedPeakCell = ref(null);
-          const selectedWeekdayKey = ref(null);
           const selectedSpreadDate = ref(null);
-          const selectWeekdayItem = (key) => { selectedWeekdayKey.value = key; };
-          const weekdaySelection = computed(() => {
-            const key = selectedWeekdayKey.value;
-            if (!key) return null;
-            const wd = patternStats.value.weekdays.find(w=>'weekday:'+w.label===key);
-            if (wd) return {color: wd.isPeak ? '#ef5350' : estBlue.value,
-              readout: wd.count ? wd.label+' · Avg '+wd.readoutValue+' · '+wd.count+'d' : wd.label+' · No data'};
-            const tb = patternStats.value.timingBuckets.find(t=>'timing:'+t.label===key);
-            return tb ? {color:'#ef5350', readout:tb.label+' · '+tb.count+' over-limit '+(tb.count===1?'dose':'doses')+' · '+tb.share+'%'} : null;
-          });
           Vue.watch([patternsPage,activeStatsRange,statsPeriodOffset,activeStatsDayType,activeStatsMetric,sheetName,showStatsModal],()=>{
-            selectedWeekdayKey.value=null;
             selectedSpreadDate.value=null;
           }, {flush:'sync'});
           const pacingCursor = ref(null);
@@ -11373,7 +11408,7 @@
             stashInfo, saveStashFromInput,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
-            patternsPage, setPatternsPage, selectedPeakCell, weekdaySelection, selectedWeekdayKey, selectWeekdayItem, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
+            patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, homeDoseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
