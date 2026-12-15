@@ -3550,10 +3550,10 @@
 
           <div class="range-tabs stats-view-tabs" role="group" aria-label="Statistics view">
             <button type="button" class="range-tab" :class="{ active: patternsPage === -1 }" :aria-pressed="patternsPage === -1" @click="setPatternsPage(-1)">Overview</button>
+            <button type="button" class="range-tab" :class="{ active: patternsPage === 3 }" :aria-pressed="patternsPage === 3" @click="setPatternsPage(3)" title="Today pacing">Pacing</button>
             <button type="button" class="range-tab" :class="{ active: patternsPage === 0 }" :aria-pressed="patternsPage === 0" @click="setPatternsPage(0)" title="Peak usage times">Peak times</button>
             <button type="button" class="range-tab" :class="{ active: patternsPage === 1 }" :aria-pressed="patternsPage === 1" @click="setPatternsPage(1)" title="Weekday averages &amp; over-limit timing">Weekdays</button>
             <button type="button" class="range-tab" :class="{ active: patternsPage === 2 }" :aria-pressed="patternsPage === 2" @click="setPatternsPage(2)">Dose spread</button>
-            <button type="button" class="range-tab" :class="{ active: patternsPage === 3 }" :aria-pressed="patternsPage === 3" @click="setPatternsPage(3)" title="Today pacing">Pacing</button>
           </div>
 
           <div v-if="patternsPage !== 3" class="stats-folder-tabs">
@@ -3827,6 +3827,7 @@
                     <line x1="30" y1="86" x2="332" :y2="dailyPacingChart.targetY" :stroke="themeMode === 'light' ? '#9ca3af' : '#666'" stroke-width="1.3" stroke-dasharray="4,3" />
                     <polygon :points="dailyPacingChart.areaPoints" :fill="dailyPacingChart.fillColor" />
                     <polyline :points="dailyPacingChart.stepPoints" fill="none" :stroke="dailyPacingChart.statusColor" stroke-width="2" stroke-linejoin="round" />
+                    <polyline v-if="dailyPacingChart.activePoints" :points="dailyPacingChart.activePoints" fill="none" :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
                     <line v-if="dailyPacingChart.nowX !== null" :x1="dailyPacingChart.nowX" y1="10" :x2="dailyPacingChart.nowX" y2="86" :stroke="themeMode === 'light' ? '#1c1c1e' : '#fff'" stroke-width="1" stroke-dasharray="2,2" opacity="0.7" />
                     <text x="26" y="15" fill="#777" font-size="8.5" text-anchor="end">{{ dailyPacingChart.yMaxLbl }}</text>
                     <text x="26" y="89" fill="#777" font-size="8.5" text-anchor="end">0</text>
@@ -3837,6 +3838,7 @@
                   <div class="mini-svg-meta">
                     <span>Logged: <strong>{{ dailyPacingChart.consumedText }}</strong></span>
                     <span>Budget now: <strong>{{ dailyPacingChart.budgetNowText }}</strong></span>
+                    <span v-if="dailyPacingChart.activePoints" :style="{ color: themeMode === 'light' ? '#1d76f2' : '#5EA8F0' }" title="Estimated active level using the Home timeline model">Active (est.)</span>
                   </div>
                 </template>
             </div>
@@ -10306,7 +10308,8 @@
             if (!patSwipeActive || patSwipeDidSwipe) return;
             const dx = e.clientX - patSwipeStartX;
             if (Math.abs(dx) >= 36) {
-              setPatternsPage(((patternsPage.value + 1 + (dx < 0 ? 1 : 4)) % 5) - 1);
+              const order = [-1, 3, 0, 1, 2];
+              setPatternsPage(order[(order.indexOf(patternsPage.value) + (dx < 0 ? 1 : order.length - 1)) % order.length]);
               patSwipeDidSwipe = true;
             }
           };
@@ -10423,8 +10426,9 @@
             const bufH = getBufferHoursForDay(sheetName.value, dt);
             const dailyTarget = Math.max(0.5, targetRate * (16 + bufH));
 
-            const valid = (data.allDoses || [])
-              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+            const todayValid = (data.allDoses || [])
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null);
+            const valid = todayValid
               .map(d => {
                 let rel = parseTimeToMinutes(d.time) - wakeM;
                 if (rel < 0) rel = Math.abs(rel) <= 3 ? 0 : rel + 1440;
@@ -10433,11 +10437,42 @@
               .sort((a, b) => a.relMin - b.relMin);
 
             const consumed = valid.reduce((s, d) => s + d.amt, 0);
-            const yMax = Math.max(dailyTarget * 1.08, consumed * 1.1, 1);
+            // Reuse the Home timeline model, with the current day's settings and
+            // previous-day carryover. Plot the estimate in dose-equivalent grams.
+            const hl = getHalfLifeHours(sheetName.value, dt, today);
+            const activeSamples = [];
+            if (hl > 0) {
+              const prevShifted = getPrevDayShiftedDoses(today);
+              const hasCarryover = prevShifted.length > 0 && (
+                calcActiveLevelAtMinute(prevShifted, 0, hl) > 0.01 ||
+                calcActiveLevelAtMinute(prevShifted, ABSORPTION_MIN, hl) > 0.01
+              );
+              const combined = hasCarryover ? [...prevShifted, ...todayValid] : todayValid;
+              if (combined.length) {
+                const offsets = new Set();
+                for (let m = 0; m <= 960; m += 5) offsets.add(m);
+                for (const d of combined) {
+                  const dm = typeof d._mins === 'number' ? d._mins : parseTimeToMinutes(d.time);
+                  for (const off of [0, 5, 10, 15, 20, ABSORPTION_MIN]) {
+                    const relative = dm + off - wakeM;
+                    if (relative >= 0 && relative <= 960) offsets.add(relative);
+                  }
+                }
+                for (const m of [...offsets].sort((a, b) => a - b)) {
+                  activeSamples.push({ m, level: calcActiveLevelAtMinute(combined, wakeM + m, hl) });
+                }
+              }
+            }
+            const activeMax = activeSamples.reduce((max, point) => Math.max(max, point.level), 0);
+            const yMax = Math.max(dailyTarget * 1.08, consumed * 1.1, activeMax * 1.08, 1);
 
             const x0 = 30, x1 = 332, yTop = 10, yBot = 86;
             const toX = (m) => x0 + (Math.min(960, Math.max(0, m)) / 960) * (x1 - x0);
             const toY = (v) => yBot - (Math.min(yMax, Math.max(0, v)) / yMax) * (yBot - yTop);
+
+            const activePoints = activeMax > 0.01
+              ? activeSamples.map(p => `${toX(p.m).toFixed(1)},${toY(p.level).toFixed(1)}`).join(' ')
+              : '';
 
             const n = new Date();
             let diffMin = (n.getHours() * 60 + n.getMinutes()) - wakeM;
@@ -10476,6 +10511,7 @@
               hasData: true,
               stepPoints,
               areaPoints,
+              activePoints,
               nowX: toX(nowRel).toFixed(1),
               targetY: toY(dailyTarget).toFixed(1),
               yMaxLbl: isMg.value ? `${Math.round(yMax * 1000)}` : yMax.toFixed(1),
