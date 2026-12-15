@@ -3825,11 +3825,17 @@
             <div v-else class="mini-svg-box pacing-main-panel">
               <div class="peak-header-top" style="margin-bottom: 6px;">
                 <span class="peak-title">{{ pacingIsToday ? 'Today pacing' : 'Daily pacing' }}</span>
-                <span class="peak-title" :style="{ color: dailyPacingChart.statusColor }">{{ dailyPacingChart.statusText }}</span>
+                <span class="peak-title" style="text-align: right;" :style="{ color: pacingSelection ? pacingSelection.color : dailyPacingChart.statusColor }">{{ pacingSelection ? pacingSelection.readout : dailyPacingChart.statusText }}</span>
               </div>
                 <div v-if="!dailyPacingChart.hasData" class="chart-empty" style="padding: 12px 0;">{{ pacingLoading ? 'Loading…' : 'No wake / dose data for this day.' }}</div>
                 <template v-else>
-                  <svg viewBox="0 0 340 106" width="100%" height="106" style="display: block;">
+                  <svg class="pacing-interactive-chart" viewBox="0 0 340 106" width="100%" height="106" style="display: block; touch-action: none; cursor: crosshair; user-select: none;"
+                    @pointerdown.stop.prevent="onPacingPointerDown"
+                    @pointermove.stop="onPacingPointerMove"
+                    @pointerup.stop="onPacingPointerEnd"
+                    @pointercancel.stop="onPacingPointerEnd"
+                    @lostpointercapture="onPacingPointerEnd"
+                    @click.stop>
                     <line x1="30" y1="10" x2="332" y2="10" :stroke="themeMode === 'light' ? '#e2e4e8' : '#222'" stroke-width="1" />
                     <line x1="30" y1="86" x2="332" y2="86" :stroke="themeMode === 'light' ? '#e2e4e8' : '#222'" stroke-width="1" />
                     <line x1="30" y1="86" x2="332" :y2="dailyPacingChart.targetY" :stroke="themeMode === 'light' ? '#9ca3af' : '#666'" stroke-width="1.3" stroke-dasharray="4,3" />
@@ -3842,6 +3848,7 @@
                     <text x="30" y="101" fill="#777" font-size="8.5" text-anchor="start">{{ dailyPacingChart.wakeLbl }}</text>
                     <text x="181" y="101" fill="#777" font-size="8.5" text-anchor="middle">+8h</text>
                     <text x="332" y="101" fill="#777" font-size="8.5" text-anchor="end">{{ dailyPacingChart.bedLbl }}</text>
+                    <circle v-if="pacingSelection" :cx="pacingSelection.x" :cy="pacingSelection.y" r="3.5" :fill="pacingSelection.color" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1.25" pointer-events="none" />
                   </svg>
                   <div class="mini-svg-meta">
                     <span>Logged: <strong>{{ dailyPacingChart.consumedText }}</strong></span>
@@ -10297,9 +10304,13 @@
           /* --- NEW ANALYTICS & SMART FEATURES --- */
           const patternsPage = ref(-1);
           const selectedPeakCell = ref(null);
+          const pacingCursor = ref(null);
+          let pacingPointerId = null;
           const setPatternsPage = (page) => {
             if (page < -1 || page > 3 || page === patternsPage.value) return;
             patternsPage.value = page;
+            pacingCursor.value = null;
+            pacingPointerId = null;
             selectedPeakCell.value = null;
             selectedChartIdx.value = null;
           };
@@ -10308,7 +10319,10 @@
           let patSwipeDidSwipe = false;
 
           const onPatternsSwipeStart = (e) => {
-            if (e.target && e.target.closest && e.target.closest('.patterns-dot-btn')) return;
+            if (e.target && e.target.closest && e.target.closest('.patterns-dot-btn, .pacing-interactive-chart')) {
+              patSwipeActive = false;
+              return;
+            }
             patSwipeActive = true;
             patSwipeStartX = e.clientX;
             patSwipeDidSwipe = false;
@@ -10421,9 +10435,15 @@
           });
           const pacingIsToday = computed(() => pacingDayOffset.value === 0);
           const shiftPacingDay = (dir) => {
+            pacingCursor.value = null;
+            pacingPointerId = null;
             pacingDayOffset.value = Math.max(0, pacingDayOffset.value - dir);
           };
-          const resetPacingDay = () => { pacingDayOffset.value = 0; };
+          const resetPacingDay = () => {
+            pacingCursor.value = null;
+            pacingPointerId = null;
+            pacingDayOffset.value = 0;
+          };
 
           const pacingPending = reactive(new Set());
           const pacingEmpty = new Set();
@@ -10559,8 +10579,25 @@
             const bedM = (wakeM + 960) % 1440;
             const bedLbl = `${String(Math.floor(bedM / 60)).padStart(2, '0')}:${String(bedM % 60).padStart(2, '0')}`;
 
+            // Exact chart coordinates and underlying gram values for picking
+            // points on any visible series, including the estimated level.
+            const pointFromXY = ([x, y]) => ({
+              x, y, m: (x - x0) / (x1 - x0) * 960,
+              level: Math.max(0, (yBot - y) / (yBot - yTop) * yMax)
+            });
+            const series = [
+              { key: 'logged', label: 'Logged', color: statusColor, points: pts.map(pointFromXY) },
+              { key: 'target', label: 'Target', color: themeMode.value === 'light' ? '#9ca3af' : '#888',
+                points: [{ x: x0, y: yBot, m: 0, level: 0 }, { x: x1, y: toY(dailyTarget), m: 960, level: dailyTarget }] }
+            ];
+            if (activePoints) series.push({
+              key: 'active', label: 'Active (est.)', color: themeMode.value === 'light' ? '#1d76f2' : '#5EA8F0',
+              points: activeSamples.map(p => ({ x: toX(p.m), y: toY(p.level), m: p.m, level: p.level }))
+            });
+
             return {
               hasData: true,
+              series,
               stepPoints,
               areaPoints,
               activePoints,
@@ -10576,6 +10613,74 @@
               fillColor
             };
           });
+
+          const pacingSelection = computed(() => {
+            const cursor = pacingCursor.value;
+            const series = dailyPacingChart.value.series;
+            if (!cursor || !series || cursor.date !== pacingDate.value || cursor.profile !== sheetName.value) return null;
+            let best = null, bestDistance = Infinity;
+            for (const curve of series) {
+              if (cursor.key && cursor.key !== curve.key) continue;
+              for (let i = 1; i < curve.points.length; i++) {
+                const a = curve.points[i - 1], b = curve.points[i];
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const len2 = dx * dx + dy * dy;
+                let t = len2 ? Math.max(0, Math.min(1, ((cursor.x - a.x) * dx + (cursor.y - a.y) * dy) / len2)) : 0;
+                const distance = (a.x + dx * t - cursor.x) ** 2 + (a.y + dy * t - cursor.y) ** 2;
+                if (distance >= bestDistance) continue;
+                bestDistance = distance;
+                // A vertical step is a logged dose, not a gradual increase.
+                // Hit-test the entire step, then snap to a recorded total.
+                if (curve.key === 'logged' && Math.abs(dx) < 1e-8 && Math.abs(dy) > 1e-8) t = t < 0.5 ? 0 : 1;
+                const x = a.x + dx * t, y = a.y + dy * t;
+                const m = Math.max(0, Math.min(960, Math.round(a.m + (b.m - a.m) * t)));
+                const level = a.level + (b.level - a.level) * t;
+                const elapsed = '+' + Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
+                best = { x, y, m, level, key: curve.key, color: curve.color,
+                  readout: curve.label + ' · ' + formatMass(level) + ' · ' + elapsed };
+              }
+            }
+            return best;
+          });
+          const updatePacingCursor = (e, key = null) => {
+            const svg = e.currentTarget;
+            let x, y;
+            try {
+              const point = svg.createSVGPoint();
+              point.x = e.clientX; point.y = e.clientY;
+              const p = point.matrixTransform(svg.getScreenCTM().inverse());
+              x = p.x; y = p.y;
+            } catch (_) {
+              const r = svg.getBoundingClientRect();
+              const scale = Math.min(r.width / 340, r.height / 106);
+              if (!(scale > 0)) return;
+              x = (e.clientX - r.left - (r.width - 340 * scale) / 2) / scale;
+              y = (e.clientY - r.top - (r.height - 106 * scale) / 2) / scale;
+            }
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+            pacingCursor.value = {
+              x: Math.max(30, Math.min(332, x)), y: Math.max(10, Math.min(86, y)),
+              key, date: pacingDate.value, profile: sheetName.value
+            };
+          };
+          const onPacingPointerDown = (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            if (pacingPointerId !== null) return;
+            patSwipeActive = false;
+            patSwipeDidSwipe = false;
+            pacingPointerId = e.pointerId;
+            updatePacingCursor(e);
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+          };
+          const onPacingPointerMove = (e) => {
+            if (pacingPointerId === null || e.pointerId !== pacingPointerId) return;
+            updatePacingCursor(e, pacingSelection.value?.key || null);
+          };
+          const onPacingPointerEnd = (e) => {
+            if (pacingPointerId !== e.pointerId) return;
+            pacingPointerId = null;
+            try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+          };
 
           // Dose spread uses the same date window as Statistics, or seven days ending
           // on the selected Home date for the Average tile.
@@ -11022,7 +11127,7 @@
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, onPatternsSwipeStart, onPatternsSwipeMove, onPatternsSwipeEnd,
-            peakUsageMatrix, dailyPacingChart, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, homeDoseRangeCandles, doseSpreadLoading, projectionCone,
+            peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, homeDoseRangeCandles, doseSpreadLoading, projectionCone,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
