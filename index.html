@@ -5478,11 +5478,11 @@
             if (confirmed && confirmed.minutes===m) return true;
             // Sheets can return 00:00 (or a first-entry time) on a fresh date.
             // Early-morning wake entries must be explicitly confirmed locally.
-            if (date===getTodayDateStr() && m<300) return false;
+            if (date===getTodayDateStr() && m<180) return false;
             return m!==0;
           };
           const awaitingOvernightHistory = (data = stats.value) =>
-            doseDate.value===getTodayDateStr() && new Date().getHours()<5 && !hasConfirmedWake(data);
+            doseDate.value===getTodayDateStr() && !hasConfirmedWake(data);
           const parseCounterDoses = entries => (entries || []).filter(d=>d.hasData && getParsedAmount(d.amount)>0 && parseTimeToMinutes(d.time)!==null)
             .map(d=>({time:d.time,mins:parseTimeToMinutes(d.time),amount:getParsedAmount(d.amount)})).sort((a,b)=>a.mins-b.mins);
           const doseFingerprint = entries => entries.map(d=>d.mins+':'+d.amount.toFixed(3)).join('|');
@@ -7504,25 +7504,50 @@
             checkAndScheduleDoseNotifications();
           };
 
+          // Record the actual first foreground opening after 03:00, before
+          // waiting for Sheets/network responses. Subsequent refreshes must
+          // not change that timestamp or re-register an already handled day.
+          const WAKE_OPEN_HOUR = 3;
+          const wakeOpenMemory = new Map();
+          const wakeOpenKey = (profile,date) => 'taper_first_open_v2_'+profile+'_'+date;
+          const getWakeOpen = (profile,date) => {
+            const key=wakeOpenKey(profile,date);
+            return wakeOpenMemory.get(key) || safeStorageGet(key,true);
+          };
+          const setWakeOpen = (profile,date,entry) => {
+            const key=wakeOpenKey(profile,date);
+            wakeOpenMemory.set(key,entry);
+            safeStorageSet(key,entry);
+          };
+          const captureWakeOpen = () => {
+            const now=new Date();
+            if (document.visibilityState==='hidden' || now.getHours()<WAKE_OPEN_HOUR) return false;
+            const date=getTodayDateStr(), profile=sheetName.value;
+            if (getWakeOpen(profile,date)) return false;
+            setWakeOpen(profile,date,{time:now.toTimeString().substring(0,5),handled:false});
+            return true;
+          };
           const tryAutoSetWakeOnFirstOpen = (reqProfile, reqDate) => {
             const todayStr = getTodayDateStr();
             if (reqDate !== todayStr || sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
+            const entry=getWakeOpen(reqProfile,reqDate);
+            if (!entry || entry.handled || parseTimeToMinutes(entry.time)===null) return;
             if (document.activeElement && document.activeElement.id === 'wakeTime') return;
-            const now = new Date();
-            if (now.getHours() < 5) return;
+            if (hasConfirmedWake(stats.value,reqProfile,reqDate)) {
+              setWakeOpen(reqProfile,reqDate,{...entry,handled:true});
+              return;
+            }
 
-            const existingWake = (wakeTime.value || (stats.value && stats.value.wakeTime) || '').trim();
-            if (hasConfirmedWake(stats.value,reqProfile,reqDate)) return;
-
-            const nowStr = now.toTimeString().substring(0, 5);
-            wakeTime.value = nowStr;
-            safeStorageSet(confirmedWakeKey(reqProfile,reqDate),{minutes:parseTimeToMinutes(nowStr)});
+            const openedAt=entry.time;
+            wakeTime.value=openedAt;
+            safeStorageSet(confirmedWakeKey(reqProfile,reqDate),{minutes:parseTimeToMinutes(openedAt)});
             ensureLocalStatsObj();
-            stats.value.wakeTime = nowStr;
-            saveToLocalCache(reqProfile, todayStr, stats.value);
-            maybeInferDayTypeFromWake(reqProfile, todayStr, nowStr);
+            stats.value.wakeTime=openedAt;
+            saveToLocalCache(reqProfile,todayStr,stats.value);
+            maybeInferDayTypeFromWake(reqProfile,todayStr,openedAt);
             if (!isUserModified.value) applyDoseRecommendation(stats.value);
-            enqueueWrite({ action: 'saveWakeTime', sheetName: reqProfile, dateStr: todayStr, wakeTime: nowStr });
+            enqueueWrite({action:'saveWakeTime',sheetName:reqProfile,dateStr:todayStr,wakeTime:openedAt});
+            setWakeOpen(reqProfile,reqDate,{...entry,handled:true});
             checkSleepReminder();
           };
 
@@ -7583,6 +7608,10 @@
               restoreOvernightCounter();
             }
             fetchOvernightHistory(reqProfile,reqDate);
+            if (navigator.onLine===false) {
+              loading.value=false;
+              tryAutoSetWakeOnFirstOpen(reqProfile,reqDate);
+            }
 
             callApi({ action: 'getStats', sheetName: reqProfile, dateStr: reqDate }, (data) => {
               loading.value = false;
@@ -7606,6 +7635,7 @@
               tryAutoSetWakeOnFirstOpen(reqProfile, reqDate);
             }, () => {
               loading.value = false;
+              tryAutoSetWakeOnFirstOpen(reqProfile,reqDate);
             }, 1, hasCache);
           };
 
@@ -7748,6 +7778,8 @@
             const confirmationKey=confirmedWakeKey(sheetName.value,doseDate.value);
             if (confirmedM!==null) safeStorageSet(confirmationKey,{minutes:confirmedM});
             else { try { localStorage.removeItem(confirmationKey); } catch (_) {} }
+            const opening=getWakeOpen(sheetName.value,doseDate.value);
+            if (opening) setWakeOpen(sheetName.value,doseDate.value,{...opening,handled:true});
             ensureLocalStatsObj();
             stats.value.wakeTime = wakeTime.value;
             saveToLocalCache(sheetName.value, doseDate.value, stats.value);
@@ -11319,6 +11351,7 @@
               processWriteQueue();
             }
 
+            captureWakeOpen();
             checkAutoExpireSoftHold();
             loadCloudSettings();
             loadStats();
@@ -11332,9 +11365,9 @@
             });
 
             let lastCloudRefreshAt = Date.now();
-            const refreshFromCloudIfIdle = () => {
+            const refreshFromCloudIfIdle = (force = false) => {
               const nowMs = Date.now();
-              if (nowMs - lastCloudRefreshAt < 8000) return;
+              if (!force && nowMs - lastCloudRefreshAt < 8000) return;
               lastCloudRefreshAt = nowMs;
               if (isDraggingDose.value || timelineScrubTime.value) return;
               const activeEl = document.activeElement;
@@ -11353,6 +11386,7 @@
             document.addEventListener('visibilitychange', () => {
               if (document.visibilityState === 'visible') {
                 nowTick.value = Date.now();
+                const freshWakeOpen=captureWakeOpen();
                 const rolled=rollLiveCalendarDate();
                 const todayStr = getTodayDateStr();
                 if (rolled) {
@@ -11364,14 +11398,22 @@
                   loadCloudSettings();
                   loadHistoryInBackground();
                 } else {
-                  refreshFromCloudIfIdle();
+                  refreshFromCloudIfIdle(freshWakeOpen);
                 }
                 checkAndScheduleDoseNotifications();
               }
             });
 
             window.addEventListener('focus', () => {
-              refreshFromCloudIfIdle();
+              const freshWakeOpen=captureWakeOpen();
+              const rolled=rollLiveCalendarDate();
+              if (rolled) return;
+              if (freshWakeOpen && doseDate.value!==getTodayDateStr()) {
+                doseDate.value=getTodayDateStr();
+                onDateChange();
+                return;
+              }
+              refreshFromCloudIfIdle(freshWakeOpen);
             });
 
             setInterval(() => {
@@ -11429,7 +11471,7 @@
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
-            getOvernightCarryContext, getCurrentRawNetNeeded, applyDoseRecommendation, rollLiveCalendarDate, loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
+            getOvernightCarryContext, getCurrentRawNetNeeded, applyDoseRecommendation, rollLiveCalendarDate, captureWakeOpen, tryAutoSetWakeOnFirstOpen, loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
             isWakeEditing, startWakeEdit, finishWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
