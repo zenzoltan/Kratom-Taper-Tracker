@@ -4826,13 +4826,14 @@
               seen.add(id);
               entries.push({id,dateStr,amount,cost,currency});
             });
-            return entries;
+            return entries.sort((a,b)=>a.dateStr.localeCompare(b.dateStr));
           };
 
           const stashEntryCost = entry => entry.cost == null ? '—' :
             Number(entry.cost).toLocaleString('hu-HU',{maximumFractionDigits:2})+' '+entry.currency;
 
           const packStash = purchases => {
+            purchases=[...purchases].sort((a,b)=>a.dateStr.localeCompare(b.dateStr));
             const amount=Math.round(purchases.reduce((sum,p)=>sum+p.amount,0)*1000)/1000;
             const dateStr=purchases.map(p=>p.dateStr).sort()[0] || '';
             const currency=purchases[0]?.currency || 'Ft';
