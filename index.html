@@ -2659,9 +2659,11 @@
       .modal-overlay { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
       .modal-box { max-height: calc(92dvh - 60px); }
       .stash-page { max-width: 360px; }
-      .stash-hero { padding: 12px 0 16px; text-align:center; }
+      .stash-page .modal-header { margin-bottom: 4px; }
+      .stash-hero { padding: 3px 0 12px; text-align:center; }
       .stash-hero-label, .stash-detail-label { font-size:10px; color:#969696; }
-      .stash-hero-value { font-size:26px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; margin:4px 0 12px; }
+      .stash-hero-label { font-size:9px; }
+      .stash-hero-value { font-size:24px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; margin:3px 0 9px; }
       .stash-bar { height:6px; background:#333; border-radius:4px; overflow:hidden; }
       .stash-bar span { display:block; height:100%; border-radius:4px; }
       .stash-details { display:grid; grid-template-columns:1fr 1fr; gap:10px 10px; padding: 4px 0 12px; }
@@ -3069,7 +3071,7 @@
           </div>
           <div v-if="stashInfo.visible">
             <div class="stash-hero">
-              <div class="stash-hero-label">Remaining · shared stock</div>
+              <div class="stash-hero-label">Remaining · {{ stashCountBothProfiles ? 'shared stock' : sheetName }}</div>
               <div class="stash-hero-value" :style="{color: greenMain}">{{ formatMass(stashInfo.rem) }}</div>
               <div class="stash-bar" role="progressbar" :aria-valuenow="Math.round(stashInfo.pct)" aria-valuemin="0" aria-valuemax="100" aria-label="Stock remaining">
                 <span :style="{width: stashInfo.pct + '%', background: greenMain}"></span>
@@ -3081,9 +3083,8 @@
               <div><div class="stash-detail-label">Last purchase</div><div class="stash-detail-value">{{ stashInfo.dateStr }}</div></div>
               <div><div class="stash-detail-label">Total cost</div><div class="stash-detail-value">{{ stashInfo.costText }}</div></div>
               <div><div class="stash-detail-label">Days since last purchase</div><div class="stash-detail-value">{{ stashInfo.elapsed }} d</div></div>
-              <div><div class="stash-detail-label">Est. days remaining</div><div class="stash-detail-value">{{ stashInfo.daysLast === null ? '—' : '~' + stashInfo.daysLast + ' d' }}</div></div>
+              <div><div class="stash-detail-label" title="Based on recorded usage over the last 7 completed days; incomplete logs can overestimate it.">Est. days remaining</div><div class="stash-detail-value">{{ stashInfo.daysLast === null ? '—' : '~' + stashInfo.daysLast + ' d' }}</div></div>
             </div>
-            <div class="stash-meta" style="margin-bottom:14px;">Both profiles · usage counted by purchase date. Estimate: last 7 completed days of recorded usage; incomplete logs can overestimate it.</div>
           </div>
           <form class="stash-form" @submit.prevent="saveStashPurchase">
             <div class="stash-form-title">Add purchase</div>
@@ -3545,6 +3546,11 @@
               <button type="button" class="settings-pill-btn circle" :class="{ active: unitMode === 'g' }" @click="setUnitMode('g')">g</button>
               <button type="button" class="settings-pill-btn" :class="{ active: unitMode === 'mg' }" @click="setUnitMode('mg')">mg</button>
             </div>
+          </div>
+
+          <div class="settings-toggle-row">
+            <label id="stashBothProfilesLabel" style="margin: 0;">Stash usage counted for both profiles</label>
+            <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="stashBothProfilesLabel" :aria-checked="stashCountBothProfiles" :class="{ active: stashCountBothProfiles }" @click="toggleStashCountBothProfiles">{{ stashCountBothProfiles ? 'ON' : 'OFF' }}</button>
           </div>
 
           <div class="settings-toggle-row">
@@ -4776,6 +4782,13 @@
 
           const stashVersion = ref(0);
           const SHARED_STASH_KEY = 'taper_stash_shared_v1';
+          const STASH_COUNT_BOTH_KEY = 'taper_stash_count_both_profiles_v1';
+          const stashCountBothProfiles = ref(safeStorageGet(STASH_COUNT_BOTH_KEY,false)!=='0');
+          const toggleStashCountBothProfiles = () => {
+            stashCountBothProfiles.value=!stashCountBothProfiles.value;
+            safeStorageSet(STASH_COUNT_BOTH_KEY,stashCountBothProfiles.value?'1':'0');
+            if (stashCountBothProfiles.value) loadOtherProfileData();
+          };
           const showStashView = ref(false);
           const stashForm = reactive({amount:'',cost:'',dateStr:getTodayDateStr(),currency:pricing.currency});
           const stashToday = computed(()=>{nowTick.value; return getTodayDateStr();});
@@ -8656,7 +8669,7 @@
             const recentStart=getDateStrOffset(7,todayStr);
             const firstDate=startDate<recentStart ? startDate : recentStart;
             const usage=new Map();
-            for (const prof of ['Kori','Zoli']) {
+            for (const prof of (stashCountBothProfiles.value ? ['Kori','Zoli'] : [sheetName.value])) {
               for (const [date,grams] of getProfileUsageByDate(prof,firstDate,todayStr)) {
                 usage.set(date,(usage.get(date)||0)+grams);
               }
@@ -11504,7 +11517,7 @@
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
-            stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost,
+            stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
