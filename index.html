@@ -8832,7 +8832,7 @@
             const periodCostText=costFor(periodPurchases);
             return {
               visible:true,purchases,amount,dateStr:lastDate,used,rem,elapsed,daysLast,depletionDate,costText,periodAmount,periodUsed,periodCostText,
-              pct:amount>0 ? Math.max(0,Math.min(100,rem/amount*100)) : 0,
+              pct:Math.max(...purchases.map(p=>p.amount))>0 ? Math.max(0,Math.min(100,rem/Math.max(...purchases.map(p=>p.amount))*100)) : 0,
               text:'Left: '+formatMass(rem)+(daysLast===null?'':' · ~'+daysLast+'d'),
               color:greenMain.value
             };
