@@ -2660,12 +2660,12 @@
       .modal-box { max-height: calc(92dvh - 60px); }
       .stash-page { max-width: 360px; }
       .stash-hero { padding: 12px 0 16px; text-align:center; }
-      .stash-hero-label, .stash-detail-label { font-size:11px; color:#969696; }
-      .stash-hero-value { font-size:36px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; margin:4px 0 12px; }
+      .stash-hero-label, .stash-detail-label { font-size:10px; color:#969696; }
+      .stash-hero-value { font-size:26px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; margin:4px 0 12px; }
       .stash-bar { height:6px; background:#333; border-radius:4px; overflow:hidden; }
       .stash-bar span { display:block; height:100%; border-radius:4px; }
-      .stash-details { display:grid; grid-template-columns:1fr 1fr; gap:13px 10px; padding: 4px 0 16px; }
-      .stash-detail-value { font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:3px; }
+      .stash-details { display:grid; grid-template-columns:1fr 1fr; gap:10px 10px; padding: 4px 0 12px; }
+      .stash-detail-value { font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:3px; }
       .stash-form { border-top:1px solid #333; padding-top:14px; }
       .stash-form .modal-input-block { min-width:0; }
       .stash-form .modal-num-input { width:100%; box-sizing:border-box; }
@@ -2673,7 +2673,13 @@
       .stash-form-title { font-size:13px; font-weight:600; margin-bottom:10px; }
       .stash-actions { display:flex; gap:8px; margin-top:10px; }
       .stash-actions button { flex:1; }
-      html.light-mode .stash-form { border-color:#d6d8de; }
+      .stash-purchases { margin-top:16px; border-top:1px solid #333; padding-top:12px; }
+      .stash-purchase-row { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.8fr) minmax(0,1fr); align-items:center; gap:8px; padding:9px 0; border-top:1px solid #282828; font-size:12px; font-variant-numeric:tabular-nums; }
+      .stash-purchase-row > :nth-child(2), .stash-purchase-row > :nth-child(3) { text-align:right; overflow-wrap:anywhere; }
+      .stash-purchase-head { color:#969696; font-size:10px; padding:0 0 7px; border-top:0; }
+      html.light-mode .stash-form, html.light-mode .stash-purchases { border-color:#d6d8de; }
+      html.light-mode .stash-purchase-row { border-color:#d6d8de; }
+      html.light-mode .stash-purchase-head { color:#6e6e73; }
       html.light-mode .stash-bar { background:#d6d8de; }
       html.light-mode .stash-hero-label, html.light-mode .stash-detail-label { color:#6e6e73; }
     </style>
@@ -3072,15 +3078,15 @@
             <div class="stash-details">
               <div><div class="stash-detail-label">Purchased</div><div class="stash-detail-value">{{ formatMass(stashInfo.amount) }}</div></div>
               <div><div class="stash-detail-label">Consumed</div><div class="stash-detail-value">{{ formatMass(stashInfo.used) }}</div></div>
-              <div><div class="stash-detail-label">Purchase date</div><div class="stash-detail-value">{{ stashInfo.dateStr }}</div></div>
+              <div><div class="stash-detail-label">Last purchase</div><div class="stash-detail-value">{{ stashInfo.dateStr }}</div></div>
               <div><div class="stash-detail-label">Total cost</div><div class="stash-detail-value">{{ stashInfo.costText }}</div></div>
-              <div><div class="stash-detail-label">Days since purchase</div><div class="stash-detail-value">{{ stashInfo.elapsed }} d</div></div>
+              <div><div class="stash-detail-label">Days since last purchase</div><div class="stash-detail-value">{{ stashInfo.elapsed }} d</div></div>
               <div><div class="stash-detail-label">Est. days remaining</div><div class="stash-detail-value">{{ stashInfo.daysLast === null ? '—' : '~' + stashInfo.daysLast + ' d' }}</div></div>
             </div>
-            <div class="stash-meta" style="margin-bottom:14px;">Both profiles · usage since purchase date (inclusive). Estimate: last 7 completed days of recorded usage; incomplete logs can overestimate it.</div>
+            <div class="stash-meta" style="margin-bottom:14px;">Both profiles · usage counted by purchase date. Estimate: last 7 completed days of recorded usage; incomplete logs can overestimate it.</div>
           </div>
           <form class="stash-form" @submit.prevent="saveStashPurchase">
-            <div class="stash-form-title">{{ stashInfo.visible ? 'Stock entry' : 'Add stock' }}</div>
+            <div class="stash-form-title">Add purchase</div>
             <div class="modal-inputs-row">
               <div class="modal-input-block"><label for="stashPurchaseAmount">Amount (g)</label><input id="stashPurchaseAmount" class="modal-num-input" type="text" inputmode="decimal" v-model="stashForm.amount" placeholder="250" required></div>
               <div class="modal-input-block"><label for="stashPurchaseCost">Cost ({{ stashForm.currency }})</label><input id="stashPurchaseCost" class="modal-num-input" type="text" inputmode="decimal" v-model="stashForm.cost" placeholder="—"></div>
@@ -3090,11 +3096,16 @@
               <div class="modal-input-block"><label for="stashCurrency">Currency</label><select id="stashCurrency" class="modal-num-input" v-model="stashForm.currency"><option>Ft</option><option>€</option><option>$</option><option>£</option></select></div>
             </div>
             <div class="stash-actions">
-              <button type="submit" class="settings-toggle-btn active" :disabled="!canSaveStash">Save stock</button>
-              <button type="button" v-if="stashInfo.visible" class="settings-toggle-btn" @click="resetStashForm(true)">New entry</button>
+              <button type="submit" class="settings-toggle-btn active" :disabled="!canSaveStash">Add purchase</button>
             </div>
-            <div v-if="stashInfo.visible" class="stash-meta">Saving a new entry replaces the current stock record.</div>
           </form>
+          <div v-if="stashInfo.visible" class="stash-purchases">
+            <div class="stash-form-title">Purchases</div>
+            <div class="stash-purchase-row stash-purchase-head"><span>Date</span><span>Amount</span><span>Cost</span></div>
+            <div v-for="entry in stashInfo.purchases" :key="entry.id" class="stash-purchase-row">
+              <span>{{ entry.dateStr }}</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}</span>
+            </div>
+          </div>
         </div>
       </div>
       <div v-if="showProgressView" class="modal-overlay" @click.self="showProgressView = false">
@@ -3514,12 +3525,7 @@
                 @keydown.enter.prevent="$event.target.blur()"
               >
             </div>
-            <div class="modal-input-block">
-              <label>Stash</label>
-              <button type="button" class="settings-toggle-btn" style="width:100%; min-height:36px;" @click="goTab('stash')">Manage ›</button>
-            </div>
           </div>
-          <div v-if="stashInfo.visible" class="stash-meta" :style="{ color: stashInfo.color }">{{ stashInfo.text }}</div>
 
           <div class="settings-toggle-row">
             <label style="margin: 0;">Modes config</label>
@@ -3719,19 +3725,6 @@
                 <span class="tile-info-lbl">Shortest / Longest gap</span>
                 <span class="tile-info-val">{{ averageTileDetails.minGap }} / {{ averageTileDetails.maxGap }}</span>
               </div>
-            </div>
-            <div v-if="homeDoseRangeCandles.hasData" class="tile-info-intervals" style="margin-top: 10px; margin-bottom: 0;">
-              <div class="tile-info-subhdr">7d Dose Spread (Min · Avg · Max)</div>
-              <svg viewBox="0 0 280 94" width="100%" height="94" style="display: block;">
-                <line x1="28" :y1="homeDoseRangeCandles.capY" x2="272" :y2="homeDoseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.7" />
-                <text x="24" y="13" fill="#777" font-size="8" text-anchor="end">{{ homeDoseRangeCandles.yMaxLbl }}</text>
-                <text x="24" y="74" fill="#777" font-size="8" text-anchor="end">{{ homeDoseRangeCandles.yMinLbl }}</text>
-                <g v-for="c in homeDoseRangeCandles.bars" :key="c.date">
-                  <line :x1="c.x" :y1="c.maxY" :x2="c.x" :y2="c.minY" :stroke="c.overCap ? '#ef5350' : '#5EA8F0'" stroke-width="3" stroke-linecap="round" opacity="0.75" />
-                  <circle :cx="c.x" :cy="c.avgY" r="3" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
-                  <text :x="c.x" y="88" fill="#777" font-size="8" text-anchor="middle">{{ c.lbl }}</text>
-                </g>
-              </svg>
             </div>
           </template>
           <div v-else class="tile-info-list" style="margin-bottom: 0;">
@@ -4516,14 +4509,6 @@
           const rateUnitLabel = computed(() => isMg.value ? 'mg/h' : 'g/h');
           const setUnitMode = (u) => {
             const next = u === 'mg' ? 'mg' : 'g';
-            if (unitMode.value !== next && settingsForm.stash) {
-              const curVal = parseFloat(String(settingsForm.stash).replace(',', '.'));
-              if (!isNaN(curVal) && curVal > 0) {
-                settingsForm.stash = next === 'mg'
-                  ? String(Math.round(curVal * 1000))
-                  : String(parseFloat((curVal / 1000).toFixed(2)));
-              }
-            }
             unitMode.value = next;
             safeStorageSet(UNIT_CACHE_KEY, next);
           };
@@ -4781,7 +4766,6 @@
             stepDropPct: '2',
             maxDoses: 8,
             halfLife: '4',
-            stash: '',
             morning: '',
             hold: false,
             notifications: false,
@@ -4826,28 +4810,63 @@
             return st;
           };
 
-          const resetStashForm = (fresh=false) => {
-            const st=fresh ? null : getSharedStashObj();
-            stashForm.amount=st?.amount>0 ? String(st.amount) : '';
-            stashForm.cost=st?.cost!=null ? String(st.cost) : '';
-            stashForm.dateStr=st?.dateStr || getTodayDateStr();
-            stashForm.currency=st?.currency || pricing.currency || 'Ft';
+          const stashPurchases = st => {
+            if (!st) return [];
+            const raw=Array.isArray(st.purchases) ? st.purchases : (Number(st.amount)>0 ? [st] : []);
+            const entries=[];
+            const seen=new Set();
+            raw.forEach((v,i)=>{
+              const amount=Number(v?.amount);
+              if (!Number.isFinite(amount) || !(amount>0)) return;
+              const dateStr=v.dateStr || getTodayDateStr();
+              const cost=v.cost!=null && Number.isFinite(Number(v.cost)) && Number(v.cost)>=0 ? Number(v.cost) : null;
+              const currency=['Ft','€','$','£'].includes(v.currency) ? v.currency : 'Ft';
+              const id=v.id || 'legacy:'+dateStr+':'+amount+':'+cost+':'+currency+':'+i;
+              if (seen.has(id)) return;
+              seen.add(id);
+              entries.push({id,dateStr,amount,cost,currency});
+            });
+            return entries;
+          };
+
+          const stashEntryCost = entry => entry.cost == null ? '—' :
+            Number(entry.cost).toLocaleString('hu-HU',{maximumFractionDigits:2})+' '+entry.currency;
+
+          const packStash = purchases => {
+            const amount=Math.round(purchases.reduce((sum,p)=>sum+p.amount,0)*1000)/1000;
+            const dateStr=purchases.map(p=>p.dateStr).sort()[0] || '';
+            const currency=purchases[0]?.currency || 'Ft';
+            const cost=purchases.every(p=>p.cost!=null && p.currency===currency)
+              ? purchases.reduce((sum,p)=>sum+p.cost,0) : null;
+            return {amount,dateStr,cost,currency,purchases};
+          };
+
+          const resetStashForm = () => {
+            stashForm.amount='';
+            stashForm.cost='';
+            stashForm.dateStr=getTodayDateStr();
+            stashForm.currency=pricing.currency || 'Ft';
           };
 
           const saveStashPurchase = () => {
             if (!canSaveStash.value) return false;
-            const payloadObj={
+            const purchase={
+              id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12),
               amount:Math.round(stashNumber(stashForm.amount)*1000)/1000,
               dateStr:stashForm.dateStr,
               cost:stashForm.cost.trim()==='' ? null : stashNumber(stashForm.cost),
               currency:['Ft','€','$','£'].includes(stashForm.currency) ? stashForm.currency : 'Ft'
             };
-            if (!(payloadObj.amount>0)) return false;
+            if (!(purchase.amount>0)) return false;
+            const payloadObj=packStash([...stashPurchases(getSharedStashObj()),purchase]);
             safeStorageSet(SHARED_STASH_KEY,payloadObj);
             cloudSettings.value = { ...cloudSettings.value, SHARED_STASH: payloadObj };
             safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
             stashVersion.value++;
             enqueueWrite({action:'saveSettings',key:'SHARED_STASH',payload:JSON.stringify(payloadObj)});
+            resetStashForm();
+            // The input is blank again so a second tap cannot duplicate the entry.
+            stashForm.currency=purchase.currency;
             loadOtherProfileData();
             return true;
           };
@@ -8596,7 +8615,7 @@
             return tObj.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0).length;
           };
 
-          const getProfileConsumedSince = (prof, startDateStr, todayStr, includeToday=true) => {
+          const getProfileUsageByDate = (prof, startDateStr, todayStr, includeToday=true) => {
             const byDate = new Map();
             const prefix = `taper_fast_cache_v24_${prof}_`;
             try {
@@ -8618,33 +8637,55 @@
               if (p.total > 0 && !hasPendingWritesFor(prof,p.date)) byDate.set(p.date, p.total);
             }
 
-            let sum = 0;
-            for (const val of byDate.values()) sum += val;
             if (includeToday && startDateStr <= todayStr) {
-              sum += getProfileTodayActual(prof, todayStr);
+              byDate.set(todayStr,getProfileTodayActual(prof, todayStr));
             }
-            return sum;
+            return byDate;
           };
 
           const stashInfo = computed(() => {
             stashVersion.value;
             historyCacheVersion.value;
             nowTick.value;
-            const st=getSharedStashObj();
-            if (!(st?.amount>0)) return {visible:false,text:'',color:'#888',daysLast:null,rem:0};
-            const todayStr=getTodayDateStr(), startDate=st.dateStr || todayStr;
-            const used=['Kori','Zoli'].reduce((sum,prof)=>sum+getProfileConsumedSince(prof,startDate,todayStr),0);
-            const rem=Math.max(0,st.amount-used);
-            const elapsed=Math.max(0,Math.round((Date.parse(todayStr)-Date.parse(startDate))/86400000));
+            const purchases=stashPurchases(getSharedStashObj());
+            if (!purchases.length) return {visible:false,text:'',color:'#888',daysLast:null,rem:0,purchases:[]};
+            const todayStr=getTodayDateStr();
+            const sortedDates=purchases.map(p=>p.dateStr).sort();
+            const startDate=sortedDates[0], lastDate=sortedDates.at(-1);
             const recentStart=getDateStrOffset(7,todayStr);
-            const recentUsed=['Kori','Zoli'].reduce((sum,prof)=>sum+getProfileConsumedSince(prof,recentStart,todayStr,false),0);
+            const firstDate=startDate<recentStart ? startDate : recentStart;
+            const usage=new Map();
+            for (const prof of ['Kori','Zoli']) {
+              for (const [date,grams] of getProfileUsageByDate(prof,firstDate,todayStr)) {
+                usage.set(date,(usage.get(date)||0)+grams);
+              }
+            }
+            const additions=new Map();
+            for (const p of purchases) additions.set(p.dateStr,(additions.get(p.dateStr)||0)+p.amount);
+            const dates=[...new Set([...usage.keys(),...additions.keys()])].filter(d=>d>=startDate&&d<=todayStr).sort();
+            let rem=0, used=0, amount=0;
+            for (const date of dates) {
+              const added=additions.get(date)||0;
+              rem+=added;
+              amount+=added;
+              const consumed=Math.min(rem,usage.get(date)||0);
+              rem-=consumed;
+              used+=consumed;
+            }
+            rem=Math.max(0,Math.round(rem*1000)/1000);
+            used=Math.round(used*1000)/1000;
+            const elapsed=Math.max(0,Math.round((Date.parse(todayStr)-Date.parse(lastDate))/86400000));
+            let recentUsed=0;
+            for (const [date,grams] of usage) if (date>=recentStart && date<todayStr) recentUsed+=grams;
             const avg=recentUsed/7;
             const daysLast=rem<=0 ? 0 : (avg>0 ? Math.round(rem/avg*10)/10 : null);
-            const costText=st.cost!=null && Number.isFinite(Number(st.cost))
-              ? Number(st.cost).toLocaleString('hu-HU',{maximumFractionDigits:2})+' '+(st.currency||'Ft') : '—';
+            const costs=new Map();
+            for (const p of purchases) if (p.cost!=null) costs.set(p.currency,(costs.get(p.currency)||0)+p.cost);
+            let costText=[...costs].map(([currency,cost])=>stashEntryCost({currency,cost})).join(' + ') || '—';
+            if (costs.size && purchases.some(p=>p.cost==null)) costText+=' + ?';
             return {
-              visible:true, amount:Number(st.amount), dateStr:startDate, used, rem, elapsed, daysLast, costText,
-              pct:Math.max(0,Math.min(100,rem/st.amount*100)),
+              visible:true,purchases,amount,dateStr:lastDate,used,rem,elapsed,daysLast,costText,
+              pct:amount>0 ? Math.max(0,Math.min(100,rem/amount*100)) : 0,
               text:'Left: '+formatMass(rem)+(daysLast===null?'':' · ~'+daysLast+'d'),
               color:greenMain.value
             };
@@ -8776,9 +8817,6 @@
             settingsForm.stepDropPct = String(getStepDropPct(sheetName.value, activeDayType.value, lookupDate));
             settingsForm.maxDoses = getMaxDoses(sheetName.value, activeDayType.value, lookupDate);
             settingsForm.halfLife = String(getHalfLifeHours(sheetName.value, activeDayType.value, lookupDate));
-            const stObj = getSharedStashObj();
-            settingsForm.stash = (stObj && stObj.amount > 0) ? (isMg.value ? String(Math.round(stObj.amount * 1000)) : String(stObj.amount)) : '';
-            if (stObj && stObj.amount > 0) loadOtherProfileData();
 
             settingsForm.hold = !!(mode && mode.hold);
             const effDateStr = getEffectiveDateForMode(lookupDate, mode);
@@ -10965,9 +11003,6 @@
               yMaxLbl: isMg.value ? String(Math.round(yMax*1000)) : yMax.toFixed(1),
               yMinLbl: isMg.value ? String(Math.round(yMin*1000)) : yMin.toFixed(1) };
           };
-          const homeDoseRangeCandles = computed(() => buildDoseSpread(
-            Array.from({length: 7}, (_,i) => getDateStrOffset(6-i, doseDate.value))
-          ));
           const doseRangeCandles = computed(() => buildDoseSpread(
             chartRangeDays.value.map(d => d.date), activeStatsDayType.value, true
           ));
@@ -11468,11 +11503,11 @@
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
-            stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase,
+            stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
-            peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, homeDoseRangeCandles, doseSpreadLoading,
+            peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
