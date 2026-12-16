@@ -1,21 +1,91 @@
-const CACHE = 'taper-shell-v1';
+
+const CACHE = 'taper-shell-v2';
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.json']).catch(() => {})).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
-self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.hostname.endsWith('google.com') || u.hostname.endsWith('googleusercontent.com')) return;
-  e.respondWith(
-    fetch(e.request).then(r => {
-      if (r.ok && (u.origin === location.origin || u.hostname === 'unpkg.com')) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }
-      return r;
-    }).catch(() => caches.match(e.request).then(m => m || caches.match('./index.html')))
+  e.waitUntil(
+    caches.open(CACHE).then(async cache => {
+      for (const url of ['./', './index.html', './manifest.json']) {
+        try {
+          const response = await fetch(url, { cache: 'no-store' });
+          if (response.ok) await cache.put(url, response);
+        } catch (_) {}
+      }
+      await self.skipWaiting();
+    })
   );
 });
+
+self.addEventListener('activate', e => {
+  e.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', e => {
+  const request = e.request;
+  const url = new URL(request.url);
+
+  if (request.method !== 'GET') return;
+  if (url.hostname.endsWith('google.com')) return;
+  if (url.hostname.endsWith('googleusercontent.com')) return;
+
+  if (request.mode === 'navigate' && url.origin === self.location.origin) {
+    e.respondWith((async () => {
+      try {
+        const freshURL = new URL(request.url);
+        freshURL.searchParams.set('_refresh', Date.now());
+
+        const response = await fetch(freshURL, {
+          cache: 'no-store',
+          credentials: 'same-origin'
+        });
+
+        if (response.ok) {
+          const cache = await caches.open(CACHE);
+          await cache.put('./index.html', response.clone()).catch(() => {});
+        }
+
+        return response;
+      } catch (_) {
+        const cache = await caches.open(CACHE);
+
+        return await cache.match('./index.html')
+          || await caches.match('./index.html')
+          || Response.error();
+      }
+    })());
+
+    return;
+  }
+
+  if (url.origin !== self.location.origin &&
+      url.hostname !== 'unpkg.com') return;
+
+  e.respondWith((async () => {
+    try {
+      const response = await fetch(request);
+
+      if (response.ok || response.type === 'opaque') {
+        const cache = await caches.open(CACHE);
+        await cache.put(request, response.clone()).catch(() => {});
+      }
+
+      return response;
+    } catch (_) {
+      const cache = await caches.open(CACHE);
+
+      return await cache.match(request)
+        || await caches.match(request)
+        || Response.error();
+    }
+  })());
+});
+
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./')));
+
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window' })
+      .then(cs => cs.length
+        ? cs[0].focus()
+        : self.clients.openWindow('./'))
+  );
 });
