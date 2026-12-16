@@ -2659,6 +2659,33 @@
       .modal-overlay { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
       .modal-box { max-height: calc(92dvh - 60px); }
       .stash-page { max-width: 360px; }
+      .stash-page.stash-summary { overflow:hidden; overscroll-behavior:none; }
+      .stash-locked-overlay { touch-action:none; overscroll-behavior:none; }
+      .stash-page.stash-history { display:flex; flex-direction:column; overflow:hidden; }
+      .stash-history-list { overflow-y:auto; overscroll-behavior:contain; min-height:0; }
+      .stash-history-list .stash-purchases { margin-top:4px; padding-top:0; border-top:0; }
+      .stash-list-open { width:100%; display:flex; align-items:center; justify-content:space-between; color:inherit; background:none; border:0; font:inherit; padding:0 0 7px; cursor:pointer; font-size:13px; font-weight:600; text-align:left; }
+      .stash-list-open span:last-child { color:#969696; font-size:16px; }
+      .stash-summary .stash-purchases { margin-top:6px; padding-top:8px; }
+      .stash-summary .stash-purchase-row { padding:7px 0; }
+      .stash-primary-action { width:100%; margin-top:10px; min-height:30px; }
+      .stash-editor .stash-form { border-top:0; padding-top:5px; }
+      .stash-view-back { color:inherit; font-size:19px; line-height:1; border:0; background:none; cursor:pointer; padding:0 8px 0 0; }
+      .stash-title-group { display:flex; align-items:center; gap:3px; }
+      @media (max-height:500px) {
+        .stash-summary { padding:10px 14px; }
+        .stash-summary .stash-hero { padding:1px 0 6px; }
+        .stash-summary .stash-hero-value { margin:2px 0 5px; font-size:22px; }
+        .stash-summary .stash-details { gap:5px 8px; padding:2px 0 5px; }
+        .stash-summary .stash-detail-value { margin-top:1px; }
+        .stash-summary .stash-purchases { margin-top:3px; padding-top:5px; }
+        .stash-summary .stash-primary-action { margin-top:4px; }
+      }
+      @media (max-height:390px) {
+        .stash-summary .stash-details { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 6px; }
+        .stash-summary .stash-detail-label { font-size:9px; }
+        .stash-summary .stash-detail-value { font-size:12px; }
+      }
       .stash-page .modal-header { margin-bottom: 4px; }
       .stash-hero { padding: 3px 0 12px; text-align:center; }
       .stash-hero-label, .stash-detail-label { font-size:10px; color:#969696; }
@@ -3067,12 +3094,16 @@
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"></path></svg>
         </button>
       </nav>
-      <div v-if="showStashView" class="modal-overlay" @click.self="showStashView = false">
-        <div class="modal-box stash-page">
+      <div v-if="showStashView" class="modal-overlay" :class="{'stash-locked-overlay':stashPane === 'summary'}" @click.self="showStashView = false" @wheel="onStashWheel">
+        <div class="modal-box stash-page" :class="'stash-'+stashPane">
           <div class="modal-header">
-            <span class="modal-title">Stash</span>
+            <div class="stash-title-group">
+              <button v-if="stashPane !== 'summary'" type="button" class="stash-view-back" @click="backStashPane" aria-label="Back">‹</button>
+              <span class="modal-title">{{ stashPane === 'history' ? 'Purchases' : stashPane === 'editor' ? (stashEditingId !== null ? 'Edit purchase' : 'Add purchase') : 'Stash' }}</span>
+            </div>
             <button type="button" class="modal-close" @click="showStashView = false">×</button>
           </div>
+          <template v-if="stashPane === 'summary'">
           <div v-if="stashInfo.visible">
             <div class="stash-hero">
               <div class="stash-hero-label">Remaining · {{ stashCountBothProfiles ? 'shared stock' : sheetName }}</div>
@@ -3090,8 +3121,16 @@
               <div><div class="stash-detail-label" title="Based on recorded usage over the last 7 completed days; incomplete logs can overestimate it.">Est. days remaining</div><div class="stash-detail-value">{{ stashInfo.daysLast === null ? '—' : '~' + stashInfo.daysLast + ' d' }}</div><div v-if="stashInfo.depletionDate" class="stash-detail-label" style="margin-top:3px;">~ {{ stashInfo.depletionDate }}</div></div>
             </div>
           </div>
-          <form id="stashPurchaseForm" class="stash-form" @submit.prevent="saveStashPurchase">
-            <div class="stash-form-title">{{ stashEditingId !== null ? 'Edit purchase' : 'Add purchase' }}</div>
+          <div v-if="stashInfo.visible" class="stash-purchases">
+            <button type="button" class="stash-list-open" @click="openStashPurchases" aria-label="View all purchases"><span>Purchases</span><span>›</span></button>
+            <div class="stash-purchase-row stash-purchase-head"><span>Date</span><span>Amount</span><span>Cost</span></div>
+            <button type="button" v-for="entry in stashInfo.purchases.slice(-1)" :key="entry.id" class="stash-purchase-row" @click="beginStashEdit(entry)" :aria-label="'Edit purchase: '+entry.dateStr">
+              <span>{{ entry.dateStr }}</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}</span>
+            </button>
+          </div>
+          <button type="button" class="settings-toggle-btn active stash-primary-action" @click="openStashPurchaseForm">Add purchase</button>
+          </template>
+          <form v-else-if="stashPane === 'editor'" id="stashPurchaseForm" class="stash-form" @submit.prevent="saveStashPurchase">
             <div class="modal-inputs-row">
               <div class="modal-input-block"><label for="stashPurchaseAmount">Amount (g)</label><input id="stashPurchaseAmount" class="modal-num-input" type="text" inputmode="decimal" v-model="stashForm.amount" placeholder="250" required></div>
               <div class="modal-input-block"><label for="stashPurchaseCost">Cost ({{ stashForm.currency }})</label><input id="stashPurchaseCost" class="modal-num-input" type="text" inputmode="decimal" v-model="stashForm.cost" placeholder="—"></div>
@@ -3102,17 +3141,21 @@
             </div>
             <div class="stash-actions">
               <button type="submit" class="settings-toggle-btn active" :disabled="!canSaveStash">{{ stashEditingId !== null ? 'Save changes' : 'Add purchase' }}</button>
-              <button v-if="stashEditingId !== null" type="button" class="settings-toggle-btn" @click="resetStashForm">Cancel</button>
+              <button type="button" class="settings-toggle-btn" @click="backStashPane">Cancel</button>
               <button v-if="stashEditingId !== null" type="button" class="settings-toggle-btn stash-delete-btn" @click="deleteStashPurchase">Delete</button>
             </div>
           </form>
-          <div v-if="stashInfo.visible" class="stash-purchases">
-            <div class="stash-form-title">Purchases</div>
-            <div class="stash-purchase-row stash-purchase-head"><span>Date</span><span>Amount</span><span>Cost</span></div>
-            <button type="button" v-for="entry in stashInfo.purchases" :key="entry.id" class="stash-purchase-row" :class="{selected: stashEditingId === entry.id}" :aria-label="'Edit purchase: ' + entry.dateStr + ', ' + formatMass(entry.amount)" @click="beginStashEdit(entry)">
-              <span>{{ entry.dateStr }}</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}</span>
-            </button>
-          </div>
+          <template v-else>
+            <div class="stash-history-list">
+              <div v-if="stashInfo.visible" class="stash-purchases">
+                <div class="stash-purchase-row stash-purchase-head"><span>Date</span><span>Amount</span><span>Cost</span></div>
+                <button type="button" v-for="entry in stashInfo.purchases" :key="entry.id" class="stash-purchase-row" :aria-label="'Edit purchase: ' + entry.dateStr + ', ' + formatMass(entry.amount)" @click="beginStashEdit(entry)">
+                  <span>{{ entry.dateStr }}</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}</span>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="settings-toggle-btn active stash-primary-action" @click="openStashPurchaseForm">Add purchase</button>
+          </template>
         </div>
       </div>
       <div v-if="showProgressView" class="modal-overlay" @click.self="showProgressView = false">
@@ -4797,6 +4840,21 @@
           };
           const showStashView = ref(false);
           const stashEditingId = ref(null);
+          const stashPane=ref('summary');
+          let stashEditorReturnPane='summary';
+          const onStashWheel=e=>{if(stashPane.value==='summary')e.preventDefault();};
+          const openStashPurchases=()=>{ stashPane.value='history'; };
+          const openStashPurchaseForm=()=>{
+            stashEditorReturnPane=stashPane.value==='history'?'history':'summary';
+            resetStashForm();
+            stashPane.value='editor';
+          };
+          const backStashPane=()=>{
+            if(stashPane.value==='editor'){
+              resetStashForm();
+              stashPane.value=stashEditorReturnPane==='history'&&stashPurchases(getSharedStashObj()).length?'history':'summary';
+            }else stashPane.value='summary';
+          };
           const stashForm = reactive({amount:'',cost:'',dateStr:getTodayDateStr(),currency:pricing.currency});
           const stashToday = computed(()=>{nowTick.value; return getTodayDateStr();});
           const stashNumber = value => String(value ?? '').trim() === '' ? NaN : Number(String(value).trim().replace(',', '.'));
@@ -4872,15 +4930,14 @@
 
           const beginStashEdit = entry => {
             if (!entry || !stashPurchases(getSharedStashObj()).some(p=>p.id===entry.id)) return false;
+            stashEditorReturnPane=stashPane.value==='history'?'history':'summary';
+            stashPane.value='editor';
             stashEditingId.value=entry.id;
             stashForm.amount=String(entry.amount);
             stashForm.cost=entry.cost==null ? '' : String(entry.cost);
             stashForm.dateStr=entry.dateStr;
             stashForm.currency=entry.currency;
-            Vue.nextTick(()=>{
-              const el=document.getElementById('stashPurchaseForm');
-              if (el?.scrollIntoView) el.scrollIntoView({block:'nearest',behavior:'smooth'});
-            });
+
             return true;
           };
 
@@ -4912,6 +4969,7 @@
             persistStashPurchases(editingId!==null
               ? purchases.map(p=>p.id===editingId ? purchase : p)
               : [...purchases,purchase]);
+            backStashPane();
             resetStashForm();
             stashForm.currency=purchase.currency;
             return true;
@@ -4924,6 +4982,7 @@
             if (!purchases.some(p=>p.id===id)) { resetStashForm(); return false; }
             if (!confirm('Delete this purchase?')) return false;
             persistStashPurchases(purchases.filter(p=>p.id!==id));
+            backStashPane();
             resetStashForm();
             return true;
           };
@@ -11403,7 +11462,7 @@
           const goTab = (t) => {
             showStatsModal.value = false; showProgressView.value = false; showStashView.value = false; showCalendarModal.value = false; showSettingsModal.value = false;
             showTileRangeModal.value = false; activeTileInfoModal.value = null; showModesConfig.value = false;
-            if (t === 'stash') { resetStashForm(); showStashView.value = true; loadHistoryInBackground(); if (!getSharedStashObj()?.amount) loadOtherProfileData(); }
+            if (t === 'stash') { resetStashForm(); stashPane.value='summary'; showStashView.value = true; loadHistoryInBackground(); if (!getSharedStashObj()?.amount) loadOtherProfileData(); }
             else if (t === 'statistics') openStatsModal('total');
             else if (t === 'progress') {
               resetCalendarMonth();
@@ -11563,7 +11622,7 @@
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
-            stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase,
+            stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
