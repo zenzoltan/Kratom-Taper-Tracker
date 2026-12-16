@@ -2677,6 +2677,10 @@
       .stash-actions button { flex:1; }
       .stash-purchases { margin-top:16px; border-top:1px solid #333; padding-top:12px; }
       .stash-purchase-row { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.8fr) minmax(0,1fr); align-items:center; gap:8px; padding:9px 0; border-top:1px solid #282828; font-size:12px; font-variant-numeric:tabular-nums; }
+      button.stash-purchase-row { width:100%; background:transparent; color:inherit; border:0; border-top:1px solid #282828; border-radius:0; text-align:left; font-family:inherit; cursor:pointer; }
+      button.stash-purchase-row:focus-visible { outline:1px solid var(--green-main, #81c784); outline-offset:-1px; }
+      button.stash-purchase-row.selected { color:var(--green-main, #81c784); }
+      .stash-delete-btn { color:#ef5350; }
       .stash-purchase-row > :nth-child(2), .stash-purchase-row > :nth-child(3) { text-align:right; overflow-wrap:anywhere; }
       .stash-purchase-head { color:#969696; font-size:10px; padding:0 0 7px; border-top:0; }
       html.light-mode .stash-form, html.light-mode .stash-purchases { border-color:#d6d8de; }
@@ -3086,8 +3090,8 @@
               <div><div class="stash-detail-label" title="Based on recorded usage over the last 7 completed days; incomplete logs can overestimate it.">Est. days remaining</div><div class="stash-detail-value">{{ stashInfo.daysLast === null ? '—' : '~' + stashInfo.daysLast + ' d' }}</div></div>
             </div>
           </div>
-          <form class="stash-form" @submit.prevent="saveStashPurchase">
-            <div class="stash-form-title">Add purchase</div>
+          <form id="stashPurchaseForm" class="stash-form" @submit.prevent="saveStashPurchase">
+            <div class="stash-form-title">{{ stashEditingId !== null ? 'Edit purchase' : 'Add purchase' }}</div>
             <div class="modal-inputs-row">
               <div class="modal-input-block"><label for="stashPurchaseAmount">Amount (g)</label><input id="stashPurchaseAmount" class="modal-num-input" type="text" inputmode="decimal" v-model="stashForm.amount" placeholder="250" required></div>
               <div class="modal-input-block"><label for="stashPurchaseCost">Cost ({{ stashForm.currency }})</label><input id="stashPurchaseCost" class="modal-num-input" type="text" inputmode="decimal" v-model="stashForm.cost" placeholder="—"></div>
@@ -3097,15 +3101,17 @@
               <div class="modal-input-block"><label for="stashCurrency">Currency</label><select id="stashCurrency" class="modal-num-input" v-model="stashForm.currency"><option>Ft</option><option>€</option><option>$</option><option>£</option></select></div>
             </div>
             <div class="stash-actions">
-              <button type="submit" class="settings-toggle-btn active" :disabled="!canSaveStash">Add purchase</button>
+              <button type="submit" class="settings-toggle-btn active" :disabled="!canSaveStash">{{ stashEditingId !== null ? 'Save changes' : 'Add purchase' }}</button>
+              <button v-if="stashEditingId !== null" type="button" class="settings-toggle-btn" @click="resetStashForm">Cancel</button>
+              <button v-if="stashEditingId !== null" type="button" class="settings-toggle-btn stash-delete-btn" @click="deleteStashPurchase">Delete</button>
             </div>
           </form>
           <div v-if="stashInfo.visible" class="stash-purchases">
             <div class="stash-form-title">Purchases</div>
             <div class="stash-purchase-row stash-purchase-head"><span>Date</span><span>Amount</span><span>Cost</span></div>
-            <div v-for="entry in stashInfo.purchases" :key="entry.id" class="stash-purchase-row">
+            <button type="button" v-for="entry in stashInfo.purchases" :key="entry.id" class="stash-purchase-row" :class="{selected: stashEditingId === entry.id}" :aria-label="'Edit purchase: ' + entry.dateStr + ', ' + formatMass(entry.amount)" @click="beginStashEdit(entry)">
               <span>{{ entry.dateStr }}</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}</span>
-            </div>
+            </button>
           </div>
         </div>
       </div>
@@ -4790,6 +4796,7 @@
             if (stashCountBothProfiles.value) loadOtherProfileData();
           };
           const showStashView = ref(false);
+          const stashEditingId = ref(null);
           const stashForm = reactive({amount:'',cost:'',dateStr:getTodayDateStr(),currency:pricing.currency});
           const stashToday = computed(()=>{nowTick.value; return getTodayDateStr();});
           const stashNumber = value => String(value ?? '').trim() === '' ? NaN : Number(String(value).trim().replace(',', '.'));
@@ -4805,7 +4812,7 @@
           const getSharedStashObj = () => {
             stashVersion.value;
             let st = safeStorageGet(SHARED_STASH_KEY, true);
-            if (!st && cloudSettings.value && cloudSettings.value.SHARED_STASH && cloudSettings.value.SHARED_STASH.amount > 0) {
+            if (!st && cloudSettings.value && cloudSettings.value.SHARED_STASH && typeof cloudSettings.value.SHARED_STASH === 'object') {
               st = cloudSettings.value.SHARED_STASH;
               safeStorageSet(SHARED_STASH_KEY, st);
             }
@@ -4850,38 +4857,74 @@
             const amount=Math.round(purchases.reduce((sum,p)=>sum+p.amount,0)*1000)/1000;
             const dateStr=purchases.map(p=>p.dateStr).sort()[0] || '';
             const currency=purchases[0]?.currency || 'Ft';
-            const cost=purchases.every(p=>p.cost!=null && p.currency===currency)
+            const cost=purchases.length && purchases.every(p=>p.cost!=null && p.currency===currency)
               ? purchases.reduce((sum,p)=>sum+p.cost,0) : null;
             return {amount,dateStr,cost,currency,purchases};
           };
 
           const resetStashForm = () => {
+            stashEditingId.value=null;
             stashForm.amount='';
             stashForm.cost='';
             stashForm.dateStr=getTodayDateStr();
             stashForm.currency=pricing.currency || 'Ft';
           };
 
+          const beginStashEdit = entry => {
+            if (!entry || !stashPurchases(getSharedStashObj()).some(p=>p.id===entry.id)) return false;
+            stashEditingId.value=entry.id;
+            stashForm.amount=String(entry.amount);
+            stashForm.cost=entry.cost==null ? '' : String(entry.cost);
+            stashForm.dateStr=entry.dateStr;
+            stashForm.currency=entry.currency;
+            Vue.nextTick(()=>{
+              const el=document.getElementById('stashPurchaseForm');
+              if (el?.scrollIntoView) el.scrollIntoView({block:'nearest',behavior:'smooth'});
+            });
+            return true;
+          };
+
+          const persistStashPurchases = purchases => {
+            const payloadObj=packStash(purchases);
+            // Keep an explicit empty ledger after deleting the final entry;
+            // otherwise the old per-profile stash fallback could resurrect it.
+            safeStorageSet(SHARED_STASH_KEY,payloadObj);
+            cloudSettings.value = { ...cloudSettings.value, SHARED_STASH: payloadObj };
+            safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
+            stashVersion.value++;
+            enqueueWrite({action:'saveSettings',key:'SHARED_STASH',payload:JSON.stringify(payloadObj)});
+            if (purchases.length && stashCountBothProfiles.value) loadOtherProfileData();
+          };
+
           const saveStashPurchase = () => {
             if (!canSaveStash.value) return false;
+            const editingId=stashEditingId.value;
+            const purchases=stashPurchases(getSharedStashObj());
+            if (editingId!==null && !purchases.some(p=>p.id===editingId)) { resetStashForm(); return false; }
             const purchase={
-              id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12),
+              id:editingId!==null ? editingId : Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12),
               amount:Math.round(stashNumber(stashForm.amount)*1000)/1000,
               dateStr:stashForm.dateStr,
               cost:stashForm.cost.trim()==='' ? null : stashNumber(stashForm.cost),
               currency:['Ft','€','$','£'].includes(stashForm.currency) ? stashForm.currency : 'Ft'
             };
             if (!(purchase.amount>0)) return false;
-            const payloadObj=packStash([...stashPurchases(getSharedStashObj()),purchase]);
-            safeStorageSet(SHARED_STASH_KEY,payloadObj);
-            cloudSettings.value = { ...cloudSettings.value, SHARED_STASH: payloadObj };
-            safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, cloudSettings.value);
-            stashVersion.value++;
-            enqueueWrite({action:'saveSettings',key:'SHARED_STASH',payload:JSON.stringify(payloadObj)});
+            persistStashPurchases(editingId!==null
+              ? purchases.map(p=>p.id===editingId ? purchase : p)
+              : [...purchases,purchase]);
             resetStashForm();
-            // The input is blank again so a second tap cannot duplicate the entry.
             stashForm.currency=purchase.currency;
-            loadOtherProfileData();
+            return true;
+          };
+
+          const deleteStashPurchase = () => {
+            const id=stashEditingId.value;
+            if (id===null) return false;
+            const purchases=stashPurchases(getSharedStashObj());
+            if (!purchases.some(p=>p.id===id)) { resetStashForm(); return false; }
+            if (!confirm('Delete this purchase?')) return false;
+            persistStashPurchases(purchases.filter(p=>p.id!==id));
+            resetStashForm();
             return true;
           };
 
@@ -5258,11 +5301,7 @@
                   j => j.params && j.params.action === 'saveSettings' && j.params.key === 'SHARED_STASH'
                 );
                 if (!hasPendingStash && migrated.SHARED_STASH && typeof migrated.SHARED_STASH === 'object') {
-                  if (migrated.SHARED_STASH.amount > 0) {
-                    safeStorageSet(SHARED_STASH_KEY, migrated.SHARED_STASH);
-                  } else {
-                    try { localStorage.removeItem(SHARED_STASH_KEY); } catch (_) {}
-                  }
+                  safeStorageSet(SHARED_STASH_KEY, migrated.SHARED_STASH);
                   stashVersion.value++;
                 }
                 settingsVersion.value++;
@@ -11517,7 +11556,7 @@
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
-            stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles,
+            stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
