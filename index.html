@@ -3756,6 +3756,15 @@
                   <div class="taper-status-fill" :style="{ width: settingsTaperStatus.capStepPct + '%', background: '#5EA8F0' }"></div>
                 </div>
               </div>
+              <div v-if="sleepTaperStatus" class="taper-status-item">
+                <div class="taper-status-top">
+                  <span class="taper-status-lbl" :title="sleepTaperStatus.changeDate">Sleep step · {{ sleepTaperStatus.cycleLabel }}</span>
+                  <span class="taper-status-vals" :title="sleepTaperStatus.changeDate">{{ sleepTaperStatus.current }} · {{ sleepTaperStatus.elapsedLabel }}</span>
+                </div>
+                <div class="taper-status-track">
+                  <div class="taper-status-fill" :style="{ width: sleepTaperStatus.pct + '%', background: '#ffb74d' }"></div>
+                </div>
+              </div>
               <div class="taper-status-item">
                 <div class="taper-status-top">
                   <span class="taper-status-lbl">Rate step · Day {{ settingsTaperStatus.rateDayInStep }}/{{ settingsTaperStatus.stepDays }}</span>
@@ -6621,6 +6630,41 @@
               nextRateDate: formatDateShort(curDateObj, rateCycle.remDays),
               rateStepPct: rateCycle.pct
             };
+          });
+
+          // Report the duration of the currently configured sleep target.
+          // Read the same historical target function used by the Sleep dose tile.
+          const sleepTaperStatus = computed(() => {
+            if (activeTileInfoModal.value !== 'elapsed') return null;
+            settingsVersion.value;
+            nowTick.value;
+            const date=doseDate.value || getTodayDateStr();
+            const profile=sheetName.value, mode=activeDayType.value;
+            const value=getBedDoseTarget(date,profile,mode);
+            if(value===null)return null;
+            const anchors=bedSettings.value[getSettingsKey(profile,mode)]||[];
+            const anchor=anchors.filter(a=>a.date<=date).sort((a,b)=>a.date.localeCompare(b.date)).pop();
+            if(!anchor)return null;
+            const stepDays=getStepDays(profile,mode,date);
+            const modeSettings=getModeSettings(profile,mode,date)||{};
+            const held=getEffectiveDateForMode(date,modeSettings)!==date || !!(modeSettings.hold && (!modeSettings.holdUntil||date<=modeSettings.holdUntil));
+            const anchorDays=Math.max(0,Math.round((Date.parse(date)-Date.parse(anchor.date))/86400000));
+            let elapsed=0, reduced=false;
+            const limit=Math.min(anchorDays,3660);
+            for(let d=1;d<=limit;d++){
+              const prev=getBedDoseTarget(getDateStrOffset(d,date),profile,mode);
+              if(prev===null || Math.abs(prev-value)>0.0000001){
+                reduced=prev!==null && prev>value;
+                break;
+              }
+              elapsed=d;
+            }
+            const truncated=elapsed===limit && anchorDays>limit;
+            const changeDate=getDateStrOffset(elapsed,date);
+            const cycleLabel=held?'Hold':value===0?'0':elapsed<stepDays?'Day '+(elapsed+1)+'/'+stepDays:'Day '+(elapsed+1);
+            const elapsedLabel=(truncated?'≥':'')+elapsed+'d '+(reduced?'since cut':'at dose');
+            return {current:formatMass(value),elapsed,elapsedLabel,changeDate,cycleLabel,
+              reduced,pct:Math.min(100,Math.round((elapsed+1)/stepDays*100))};
           });
 
           const eodProjectionText = computed(() => {
@@ -11666,7 +11710,7 @@
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
             onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd, resetStatsPeriod,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, sleepTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             progressCompareMetric, setProgressCompareMetric, expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d, progressHistoryChart, progressChartSelection, onProgressChartDown, onProgressChartMove, onProgressChartEnd,
