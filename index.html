@@ -3111,7 +3111,7 @@
             <div class="stash-hero">
               <div class="stash-hero-label">Remaining · {{ stashCountBothProfiles ? 'shared stock' : sheetName }}</div>
               <div class="stash-hero-value" :style="{color: greenMain}">{{ formatMass(stashInfo.rem) }}</div>
-              <div class="stash-bar" role="progressbar" :aria-valuenow="Math.round(stashInfo.pct)" aria-valuemin="0" aria-valuemax="100" aria-label="Stock remaining">
+              <div class="stash-bar" role="progressbar" :aria-valuenow="Math.round(stashInfo.pct)" aria-valuemin="0" aria-valuemax="100" aria-label="Stock remaining" :title="formatMass(stashInfo.rem) + ' / ' + formatMass(stashInfo.refillMax)">
                 <span :style="{width: stashInfo.pct + '%', background: greenMain}"></span>
               </div>
             </div>
@@ -8793,11 +8793,14 @@
             const additions=new Map();
             for (const p of purchases) additions.set(p.dateStr,(additions.get(p.dateStr)||0)+p.amount);
             const dates=[...new Set([...usage.keys(),...additions.keys()])].filter(d=>d>=startDate&&d<=todayStr).sort();
-            let rem=0, used=0, amount=0, periodUsed=0;
+            let rem=0, used=0, amount=0, periodUsed=0, refillMax=0;
             for (const date of dates) {
               const added=additions.get(date)||0;
               rem+=added;
               amount+=added;
+              // Reset the bar to the balance at the latest refill, before
+              // subtracting that date's recorded consumption.
+              if(added>0) refillMax=rem;
               const consumed=Math.min(rem,usage.get(date)||0);
               rem-=consumed;
               used+=consumed;
@@ -8832,7 +8835,8 @@
             const periodCostText=costFor(periodPurchases);
             return {
               visible:true,purchases,amount,dateStr:lastDate,used,rem,elapsed,daysLast,depletionDate,costText,periodAmount,periodUsed,periodCostText,
-              pct:Math.max(...purchases.map(p=>p.amount))>0 ? Math.max(0,Math.min(100,rem/Math.max(...purchases.map(p=>p.amount))*100)) : 0,
+              refillMax:Math.round(refillMax*1000)/1000,
+              pct:refillMax>0 ? Math.max(0,Math.min(100,rem/refillMax*100)) : 0,
               text:'Left: '+formatMass(rem)+(daysLast===null?'':' · ~'+daysLast+'d'),
               color:greenMain.value
             };
