@@ -499,7 +499,8 @@
       }
       .timeline-header {
         display: flex;
-        justify-content: flex-end;
+        justify-content: space-between;
+        gap: 8px;
         align-items: center;
         margin-bottom: 2px;
         padding-right: 6px;
@@ -508,6 +509,9 @@
         transform: translateY(-16px);
       }
       .timeline-selected-readout {
+        margin-left:auto;
+        text-align:right;
+        white-space:nowrap;
         font-size: 10px;
         line-height: 11px;
         font-weight: 700;
@@ -2677,7 +2681,7 @@
       .stash-summary .stash-purchase-row { padding:7px 0; }
       .stash-primary-action { width:100%; margin-top:10px; min-height:30px; }
       .stash-editor .stash-form { border-top:0; padding-top:5px; }
-      .substance-selector { display:flex; align-items:center; justify-content:center; gap:7px; color:inherit; background:none; border:0; font:inherit; font-size:12px; font-weight:600; padding:0 6px 6px; margin:0 auto; max-width:100%; overflow-wrap:anywhere; cursor:pointer; }
+      .substance-selector { display:flex; align-items:center; justify-content:flex-start; gap:5px; color:inherit; background:none; border:0; font:inherit; font-size:12px; font-weight:600; line-height:14px; padding:5px 0; margin:0; min-width:0; max-width:48%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
       .substance-selector span { color:#888; }
       .substance-list { display:grid; gap:6px; margin-bottom:12px; max-height:40vh; overflow-y:auto; }
       .substance-option { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 12px; border:1px solid #ffffff12; border-radius:8px; background:#ffffff08; color:inherit; font:inherit; cursor:pointer; overflow-wrap:anywhere; text-align:left; }
@@ -2690,6 +2694,8 @@
       .stash-goal > div { flex:1; min-width:0; }
       .stash-goal input { width:100%; min-width:0; font-size:12px; }
       .stash-goal .stash-detail-value { font-size:15px; }
+      .stash-goal-apply { border:0; background:none; color:inherit; font:inherit; font-size:10px; text-decoration:underline; padding:2px 0; cursor:pointer; }
+      .stash-goal-feedback { margin:2px 0 4px; font-size:10px; }
       @media(max-height:500px) { .stash-goal { padding:3px 0; margin:2px 0; } .stash-goal input { padding:3px 2px; } }
       .stash-view-back { color:inherit; font-size:19px; line-height:1; border:0; background:none; cursor:pointer; padding:0 8px 0 0; }
       .stash-title-group { display:flex; align-items:center; gap:3px; }
@@ -2754,7 +2760,6 @@
 
       <!-- Unified Top Bar + Main Dose Input + Preview Card -->
       <div class="dose-container">
-        <button type="button" class="substance-selector" @click="openSubstances" aria-label="Switch substance">{{ activeSubstance.name }} <span aria-hidden="true">⌄</span></button>
         <div class="top-row">
         <div class="top-left-group">
           <div class="form-group fg-profile">
@@ -2851,6 +2856,7 @@
         <!-- Timeline -->
         <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
+          <button type="button" class="substance-selector" @click.stop="openSubstances" aria-label="Switch substance">{{ activeSubstance.name }} <span aria-hidden="true">⌄</span></button>
           <span
             v-if="activeSelectedDot"
             class="timeline-selected-readout"
@@ -3148,8 +3154,10 @@
                 <div class="stash-detail-label">{{ stashCountBothProfiles ? 'Shared stock / day' : 'Stock / day' }}</div>
                 <div class="stash-detail-value" :style="{color:greenMain}">{{ stashGoal ? stashGoal.text : '—' }}</div>
                 <div class="stash-detail-label">{{ stashGoal ? stashGoal.days + ' d · stock only' : 'No date selected' }}</div>
+                <button v-if="stashGoal" type="button" class="stash-goal-apply" @click="applyStashGoalTargets">Apply targets</button>
               </div>
             </div>
+            <div v-if="stashGoalFeedback" class="stash-meta stash-goal-feedback" role="status">{{ stashGoalFeedback }}</div>
           </div>
           <div v-if="stashInfo.visible" class="stash-purchases">
             <button type="button" class="stash-list-open" @click="openStashPurchases" aria-label="View all purchases"><span>Purchases</span><span>›</span></button>
@@ -4754,7 +4762,8 @@
           const formatRate = (gPerH, decimals = 2) => {
             if (gPerH === null || gPerH === undefined || isNaN(gPerH)) return '-';
             if (isMg.value) return `${Math.round(Number(gPerH) * 1000)} mg/h`;
-            return `${Number(gPerH).toFixed(decimals)} g/h`;
+            const n=Number(gPerH);
+            return `${n.toFixed(decimals===2 && Math.abs(n)>0 && Math.abs(n)<0.1 ? 3 : decimals)} g/h`;
           };
           const formatRateSigned = (gPerH, decimals = 2) => {
             if (gPerH === null || gPerH === undefined || isNaN(gPerH)) return '-';
@@ -5036,11 +5045,14 @@
           const stashToday = computed(()=>{nowTick.value; return getTodayDateStr();});
           const stashGoalKey='taper_stash_goal_date_v1';
           const stashGoalDate=ref(safeStorageGet(stashGoalKey)||'');
+          const stashGoalFeedback=ref('');
           const setStashGoalDate = value => {
             const date=String(value||'');
             if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || date<stashToday.value)) return false;
             if(!safeStorageSet(stashGoalKey,date))return false;
             stashGoalDate.value=date;
+            stashGoalFeedback.value='';
+            if (date && stashGoal.value) applyStashGoalTargets();
             return true;
           };
           const stashNumber = value => String(value ?? '').trim() === '' ? NaN : Number(String(value).trim().replace(',', '.'));
@@ -9090,6 +9102,90 @@
             return {days,grams,text:text+' g/day'};
           });
 
+          const applyStashGoalTargets = () => {
+            const goal=stashGoal.value;
+            if(!goal || !Number.isFinite(goal.grams) || goal.grams<=0) {
+              stashGoalFeedback.value='No remaining stock to apply.';return false;
+            }
+            const today=getTodayDateStr();
+            const profile=sheetName.value;
+            const modes=profile==='Zoli' ? ['Exercise','Rest'] : ['Munkanap','Szabadnap'];
+            const proposals=modes.map(mode=>{
+              const count=getMaxDoses(profile,mode,today);
+              const hours=16+getBufferHoursForDay(profile,mode);
+              const cap=Math.floor((goal.grams/count+1e-10)*100)/100;
+              const rate=Math.floor((goal.grams/hours+1e-10)*1000)/1000;
+              const key=getSettingsKey(profile,mode);
+              return {mode,key,count,cap,rate,oldBed:getBedDoseTarget(today,profile,mode)};
+            });
+            if(proposals.some(p=>p.cap<=0 || p.rate<=0)) {
+              stashGoalFeedback.value='Stock target is below the logging precision. Targets unchanged.';return false;
+            }
+            if(proposals.some(p=>p.cap<getLandingFloor('cap',profile)||p.rate<getLandingFloor('rate',profile))) {
+              stashGoalFeedback.value='Stock target is below a landing floor in Settings. Targets unchanged.';return false;
+            }
+            // Never fabricate a replacement schedule, modify another person's
+            // profile, or change historical records. Only update the two
+            // existing modes of the currently selected profile from today.
+            const nextSettings={...cloudSettings.value};
+            const nextBeds={...bedSettings.value};
+            const written=[];
+            let bedExceedsCap=false;
+            for(const p of proposals){
+              const raw=cloudSettings.value[p.key] || {};
+              const old=getModeSettings(profile,p.mode,today)||{};
+              const history=getNormalizedModeHistory(profile,raw).filter(h=>h.fromDate<today);
+              // If this profile previously used legacy anchors, preserve the
+              // effective trajectory before the newly selected start date.
+              if(!history.length && !isCustomSubstance && !Array.isArray(raw.history)){
+                const capAnchor=raw.capAnchor||safeStorageGet('taper_custom_cap_anchor_v1_'+profile,true)||{dateStr:'2026-11-10',cap:3.67};
+                const rateAnchor=raw.rateAnchor||safeStorageGet('taper_custom_rate_anchor_v1_'+profile,true)||{dateStr:'2026-11-18',rate:1.19};
+                const fromDate=[capAnchor.dateStr,rateAnchor.dateStr].sort()[0];
+                if(fromDate<today)history.push(extractModeSnapshot({...old,
+                  days:getStepDays(profile,p.mode,today),stepDrop:getStepDrop(profile,p.mode,today),
+                  dropMode:getDropMode(profile,p.mode,today),stepDropPct:getStepDropPct(profile,p.mode,today),
+                  maxDoses:p.count,halfLife:getHalfLifeHours(profile,p.mode,today),capAnchor,rateAnchor},fromDate));
+              }
+              const next={...raw,...old,
+                days:getStepDays(profile,p.mode,today),stepDrop:getStepDrop(profile,p.mode,today),
+                dropMode:getDropMode(profile,p.mode,today),stepDropPct:getStepDropPct(profile,p.mode,today),
+                maxDoses:p.count,halfLife:getHalfLifeHours(profile,p.mode,today),
+                capAnchor:{dateStr:today,cap:p.cap},rateAnchor:{dateStr:today,rate:p.rate},
+                notifications:getNotificationsEnabledForMode(profile,p.mode)};
+              next.history=[...history,extractModeSnapshot(next,today)];
+              nextSettings[p.key]=next;
+              written.push({key:p.key,payload:JSON.stringify(next)});
+              if(p.oldBed!==null){
+                const anchors=(nextBeds[p.key]||[]).filter(a=>a.date!==today);
+                nextBeds[p.key]=[...anchors,{date:today,amount:p.oldBed,cap:p.cap,dropMode:next.dropMode}];
+                if(p.oldBed>p.cap)bedExceedsCap=true;
+              }
+            }
+            // Keep the separate bedtime dose from changing merely because a
+            // new stock budget resets the ordinary cap reference.
+            if(!safeStorageSet(CLOUD_SETTINGS_CACHE_KEY,nextSettings)){
+              stashGoalFeedback.value='Settings could not be saved.';return false;
+            }
+            if(!safeStorageSet(BED_SETTINGS_KEY,nextBeds)){
+              safeStorageSet(CLOUD_SETTINGS_CACHE_KEY,cloudSettings.value);
+              stashGoalFeedback.value='Settings could not be saved.';return false;
+            }
+            if(settingsSyncTimer){clearTimeout(settingsSyncTimer);settingsSyncTimer=null;}
+            cloudSettings.value=nextSettings;bedSettings.value=nextBeds;
+            settingsVersion.value++;
+            for(const job of written)enqueueWrite({action:'saveSettings',...job});
+            if(doseDate.value===today && stats.value){
+              isUserModified.value=false;
+              applyDoseRecommendation(stats.value,null,true);
+            }
+            checkAndScheduleDoseNotifications();
+            const p=proposals.find(x=>x.mode===activeDayType.value)||proposals[0];
+            stashGoalFeedback.value='Applied: '+formatMass(p.cap)+' max · '+formatRate(p.rate,3)+' (both modes).'+
+              (stashCountBothProfiles.value?' Shared stock; other profile unchanged.':'')+
+              (bedExceedsCap?' Sleep target unchanged and exceeds max.':'');
+            return true;
+          };
+
           const autoSaveSettings = (changedField = null) => {
             const key = getSettingsKey(sheetName.value, activeDayType.value);
             const days = Math.min(10, Math.max(1, Math.round(settingsForm.days || 2)));
@@ -9213,7 +9309,8 @@
 
             settingsForm.days = getStepDays(sheetName.value, activeDayType.value, lookupDate);
             settingsForm.max = getDoseCap(lookupDate, sheetName.value, activeDayType.value).toFixed(2);
-            settingsForm.rate = getRecommendationRate(lookupDate, sheetName.value, activeDayType.value).toFixed(2);
+            const liveRate=getRecommendationRate(lookupDate, sheetName.value, activeDayType.value);
+            settingsForm.rate = liveRate.toFixed(Math.abs(liveRate-Math.round(liveRate*100)/100)>0.0001 ? 3 : 2);
             settingsForm.stepDrop = getStepDrop(sheetName.value, activeDayType.value, lookupDate).toFixed(2);
             settingsForm.dropMode = getDropMode(sheetName.value, activeDayType.value, lookupDate);
             settingsForm.stepDropPct = String(getStepDropPct(sheetName.value, activeDayType.value, lookupDate));
@@ -11955,7 +12052,7 @@
             currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, isBedOver, toggleBedDose, bedClosedNow,
             showProgressView, activeTab, goTab, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
-            activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal,
+            activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
