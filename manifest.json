@@ -7,22 +7,16 @@
   "theme_color": "#121212",
   "icons": [
     {
-      "src": "./icon8-192.png",
+      "src": "./icon6-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
-      "src": "./icon8-512.png",
+      "src": "./icon6-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon8-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }

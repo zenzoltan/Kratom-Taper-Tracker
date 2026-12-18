@@ -19,33 +19,15 @@
         } catch (_) {}
       })();
     </script>
-    <link rel="manifest" href="manifest.json?v=10">
-    <link rel="icon" type="image/png" sizes="192x192" href="./icon8-192.png">
-    <link rel="apple-touch-icon" sizes="192x192" href="./icon8-192.png">
-    <link rel="preload" as="image" href="./icon7-512.png">
+    <link rel="manifest" href="manifest.json?v=11">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Cpath d='M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z' fill='none' stroke='%2381c784' stroke-width='22' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M256 132 L256 436' fill='none' stroke='%2381c784' stroke-width='18' stroke-linecap='round'/%3E%3Cpath d='M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302' fill='none' stroke='%2381c784' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
     <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js" integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous"></script>
 
     <style>
       * {
         box-sizing: border-box;
         -webkit-tap-highlight-color: transparent;
-      }
-      #launch-logo {
-        position: fixed;
-        inset: 0;
-        z-index: 2147483647;
-        display: grid;
-        place-items: center;
-        background: #000;
-        pointer-events: none;
-      }
-      #launch-logo img {
-        width: min(36vw, 144px);
-        height: auto;
-        aspect-ratio: 1;
-        object-fit: contain;
-        display: block;
-        border-radius: 0;
       }
       [v-cloak] {
         display: none;
@@ -2743,13 +2725,6 @@
     </style>
   </head>
   <body>
-    <div id="launch-logo" aria-hidden="true">
-      <img src="./icon7-512.png" alt="" width="144" height="144">
-    </div>
-    <script>
-      // Fail open if startup cannot finish, rather than covering the app.
-      setTimeout(() => document.getElementById('launch-logo')?.remove(), 5000);
-    </script>
     <div id="app" v-cloak>
       <!-- Exposed Error Banner -->
       <div v-if="activeError" class="error-banner">
@@ -11807,7 +11782,6 @@
       };
 
       app.mount('#app');
-      setTimeout(() => document.getElementById('launch-logo')?.remove(), 400);
     </script>
   </body>
 </html>
