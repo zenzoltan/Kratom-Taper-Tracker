@@ -2677,6 +2677,20 @@
       .stash-summary .stash-purchase-row { padding:7px 0; }
       .stash-primary-action { width:100%; margin-top:10px; min-height:30px; }
       .stash-editor .stash-form { border-top:0; padding-top:5px; }
+      .substance-selector { display:flex; align-items:center; justify-content:center; gap:7px; color:inherit; background:none; border:0; font:inherit; font-size:12px; font-weight:600; padding:0 6px 6px; margin:0 auto; max-width:100%; overflow-wrap:anywhere; cursor:pointer; }
+      .substance-selector span { color:#888; }
+      .substance-list { display:grid; gap:6px; margin-bottom:12px; max-height:40vh; overflow-y:auto; }
+      .substance-option { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 12px; border:1px solid #ffffff12; border-radius:8px; background:#ffffff08; color:inherit; font:inherit; cursor:pointer; overflow-wrap:anywhere; text-align:left; }
+      .substance-option.active { color:#81c784; border-color:#81c78455; }
+      html.light-mode .substance-option { border-color:#00000018; background:#00000005; }
+      html.light-mode .substance-option.active { color:#16a34a; border-color:#16a34a55; }
+      .substance-add { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+      .substance-add input { flex:1; min-width:0; text-align:left; }
+      .stash-goal { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; margin:4px 0; border-top:1px solid #8883; border-bottom:1px solid #8883; }
+      .stash-goal > div { flex:1; min-width:0; }
+      .stash-goal input { width:100%; min-width:0; font-size:12px; }
+      .stash-goal .stash-detail-value { font-size:15px; }
+      @media(max-height:500px) { .stash-goal { padding:3px 0; margin:2px 0; } .stash-goal input { padding:3px 2px; } }
       .stash-view-back { color:inherit; font-size:19px; line-height:1; border:0; background:none; cursor:pointer; padding:0 8px 0 0; }
       .stash-title-group { display:flex; align-items:center; gap:3px; }
       @media (max-height:500px) {
@@ -2740,6 +2754,7 @@
 
       <!-- Unified Top Bar + Main Dose Input + Preview Card -->
       <div class="dose-container">
+        <button type="button" class="substance-selector" @click="openSubstances" aria-label="Switch substance">{{ activeSubstance.name }} <span aria-hidden="true">⌄</span></button>
         <div class="top-row">
         <div class="top-left-group">
           <div class="form-group fg-profile">
@@ -3101,7 +3116,7 @@
           <div class="modal-header">
             <div class="stash-title-group">
               <button v-if="stashPane !== 'summary'" type="button" class="stash-view-back" @click="backStashPane" aria-label="Back">‹</button>
-              <span class="modal-title">{{ stashPane === 'history' ? 'Purchases' : stashPane === 'editor' ? (stashEditingId !== null ? 'Edit purchase' : 'Add purchase') : 'Stash' }}</span>
+              <span class="modal-title">{{ stashPane === 'history' ? 'Purchases' : stashPane === 'editor' ? (stashEditingId !== null ? 'Edit purchase' : 'Add purchase') : 'Stash · ' + activeSubstance.name }}</span>
             </div>
             <button type="button" class="modal-close" @click="showStashView = false">×</button>
           </div>
@@ -3124,6 +3139,16 @@
               <div><div class="stash-detail-label">Total cost</div><div class="stash-detail-value">{{ stashInfo.periodCostText }}</div></div>
               <div><div class="stash-detail-label">Days since last purchase</div><div class="stash-detail-value">{{ stashInfo.elapsed }} d</div></div>
               <div><div class="stash-detail-label" title="Based on recorded usage in the selected period, excluding today; incomplete logs can overestimate it.">Est. days remaining</div><div class="stash-detail-value">{{ stashInfo.daysLast === null ? '—' : '~' + stashInfo.daysLast + ' d' }}</div><div v-if="stashInfo.depletionDate" class="stash-detail-label" style="margin-top:3px;">~ {{ stashInfo.depletionDate }}</div></div>
+            </div>
+            <div class="stash-goal">
+              <div><label class="stash-detail-label" for="stashGoalDate">Stock until (inclusive)</label>
+                <input id="stashGoalDate" class="modal-num-input" type="date" :value="stashGoalDate" :min="stashToday" @change="setStashGoalDate($event.target.value)">
+              </div>
+              <div aria-live="polite">
+                <div class="stash-detail-label">{{ stashCountBothProfiles ? 'Shared stock / day' : 'Stock / day' }}</div>
+                <div class="stash-detail-value" :style="{color:greenMain}">{{ stashGoal ? stashGoal.text : '—' }}</div>
+                <div class="stash-detail-label">{{ stashGoal ? stashGoal.days + ' d · stock only' : 'No date selected' }}</div>
+              </div>
             </div>
           </div>
           <div v-if="stashInfo.visible" class="stash-purchases">
@@ -3649,7 +3674,8 @@
             <label style="margin: 0;">Failed sync: {{ droppedWrites.length }}</label>
             <button type="button" class="settings-toggle-btn" @click="retryDropped">Retry</button>
           </div>
-          <div class="modal-input-block" style="margin-bottom: 10px;">
+          <div v-if="isCustomSubstance" class="stash-meta">Device-local log. Set only your own personal tracking targets. The effect model is off until you enter a half-life; it is a simplified estimate, not a measured level.</div>
+          <div v-if="!isCustomSubstance" class="modal-input-block" style="margin-bottom: 10px;">
             <label for="settingsApiToken">API token</label>
             <input type="password" id="settingsApiToken" class="modal-num-input" :value="apiToken" @input="onApiToken">
           </div>
@@ -3665,6 +3691,26 @@
             </button>
           </div>
 
+        </div>
+      </div>
+
+      <div v-if="showSubstances" class="modal-overlay" @click.self="showSubstances=false">
+        <div class="modal-box" style="max-width:330px;">
+          <div class="modal-header">
+            <span class="modal-title">Substances</span>
+            <button type="button" class="modal-close" @click="showSubstances=false">×</button>
+          </div>
+          <div class="substance-list">
+            <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-option" :class="{active:substance.id===activeSubstance.id}" @click="switchSubstance(substance.id)">
+              <span>{{ substance.name }}</span><span>{{ substance.id===activeSubstance.id ? '✓' : '›' }}</span>
+            </button>
+          </div>
+          <form class="substance-add" @submit.prevent="addSubstance">
+            <input class="modal-num-input" type="text" maxlength="40" v-model="newSubstanceName" placeholder="Substance name" aria-label="Substance name" required>
+            <button class="settings-toggle-btn active" type="submit">Add</button>
+          </form>
+          <div v-if="substanceError" class="stash-meta" role="alert">{{ substanceError }}</div>
+          <div class="stash-meta">Additional substances are saved on this device. Export backups in Settings.</div>
         </div>
       </div>
 
@@ -3809,7 +3855,7 @@
       <div v-if="showStatsModal" class="modal-overlay" @click.self="showStatsModal = false">
         <div class="modal-box modal-box-wide">
           <div class="modal-header">
-            <span class="modal-title">Statistics</span>
+            <span class="modal-title">Statistics<span v-if="isCustomSubstance"> · {{ activeSubstance.name }}</span></span>
             <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
@@ -4138,6 +4184,49 @@
 
     <script>
       const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
+      // Original kratom data retains its original keys. New substances have
+      // independent device-local stores and never write to the Sheets API.
+      const nativeStorage = localStorage;
+      const SUBSTANCE_LIST_KEY = 'taper-substances-list-v1';
+      const SUBSTANCE_ACTIVE_KEY = 'taper-substances-active-v1';
+      const KRATOM = {id:'kratom',name:'Kratom'};
+      function readSubstances() {
+        try {
+          const value = JSON.parse(nativeStorage.getItem(SUBSTANCE_LIST_KEY) || '[]');
+          return [KRATOM,...(Array.isArray(value)?value:[]).filter(x=>x && /^s-[a-z0-9-]+$/.test(x.id) && typeof x.name==='string' && x.name.trim())];
+        } catch (_) { return [KRATOM]; }
+      }
+      const initialSubstances = readSubstances();
+      const activeSubstance = initialSubstances.find(x=>x.id===nativeStorage.getItem(SUBSTANCE_ACTIVE_KEY)) || KRATOM;
+      const isCustomSubstance = activeSubstance.id !== 'kratom';
+      const scopePrefix = 'taper-substance:' + activeSubstance.id + ':';
+      function scopedKey(key) {
+        return !isCustomSubstance || key==='taper_theme_v1' ? key : scopePrefix+key;
+      }
+      // Snapshot the keys for enumeration; custom stores cannot see other
+      // substance records, even through history scans or backup exports.
+      let scopeKeys = null;
+      const getScopeKeys = () => {
+        if (scopeKeys) return scopeKeys;
+        scopeKeys=[];
+        for (let i=0;i<nativeStorage.length;i++) {
+          const key=nativeStorage.key(i);
+          if (key && key.startsWith(scopePrefix)) scopeKeys.push(key.slice(scopePrefix.length));
+        }
+        return scopeKeys;
+      };
+      const appStorage = isCustomSubstance ? {
+        getItem:key=>nativeStorage.getItem(scopedKey(key)),
+        setItem:(key,val)=>{nativeStorage.setItem(scopedKey(key),val);scopeKeys=null;},
+        removeItem:key=>{nativeStorage.removeItem(scopedKey(key));scopeKeys=null;},
+        get length(){return getScopeKeys().length;},
+        key:i=>getScopeKeys()[i] ?? null
+      } : nativeStorage;
+      window.addEventListener('storage',()=>{scopeKeys=null;});
+      // Carry over only the user's profile selection when a new logger is first opened.
+      if (isCustomSubstance && !appStorage.getItem('taper_active_profile')) {
+        appStorage.setItem('taper_active_profile',nativeStorage.getItem('taper_active_profile') || 'Kori');
+      }
       const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyhTAG6CGVUvCOrsaDbzbZe1riSTx08nv6NBxL1KZPu6MFCIVsTEY19YJndCIfLlic/exec";
       const API_TIMEOUT_MS = 12000;
       const VIRTUAL_BUFFER_HOURS = 3;
@@ -4185,12 +4274,12 @@
 
       function safeStorageGet(key, parseJson = false) {
         try {
-          const raw = localStorage.getItem(key);
+          const raw = appStorage.getItem(key);
           if (raw === null) return null;
           if (!parseJson) return raw;
           return JSON.parse(raw);
         } catch (err) {
-          try { localStorage.removeItem(key); } catch (_) {}
+          try { appStorage.removeItem(key); } catch (_) {}
           reportAppError('ERR_STORAGE_READ', `Corrupted storage key auto-cleared: ${key}`, { key }, err);
           return null;
         }
@@ -4199,7 +4288,7 @@
       function safeStorageSet(key, value) {
         try {
           const serialized = typeof value === 'string' ? value : JSON.stringify(value);
-          localStorage.setItem(key, serialized);
+          appStorage.setItem(key, serialized);
           return true;
         } catch (err) {
           reportAppError('ERR_STORAGE_WRITE', `Failed to save local data (${key})`, { key }, err);
@@ -4384,6 +4473,37 @@
       }
 
       function callApi(params, onSuccess, onError, attempt = 1, silent = false) {
+        if (isCustomSubstance) {
+          // Local-only adapter: do not send new substance data to the existing
+          // Apps Script, whose sheet model is reserved for the kratom profiles.
+          Promise.resolve().then(() => {
+            if (params.action === 'getStats') {
+              return onSuccess(safeStorageGet('taper_fast_cache_v24_'+params.sheetName+'_'+params.dateStr,true) || {found:false});
+            }
+            if (params.action === 'getHistory') {
+              const prefix='taper_fast_cache_v24_'+params.sheetName+'_';
+              const history=[];
+              const today=getTodayDateStr();
+              for(let i=0;i<appStorage.length;i++){
+                const k=appStorage.key(i);
+                if (!k || !k.startsWith(prefix)) continue;
+                const date=k.slice(prefix.length), row=safeStorageGet(k,true);
+                if (!row?.found || date>today) continue;
+                const total=getParsedAmount(row.dailyTotal);
+                if (total<=0) continue;
+                history.push({date,total,rate:row.dailyRate || row.lastDose?.rate || null,
+                  count:(row.allDoses || []).filter(d=>d.hasData && getParsedAmount(d.amount)>0).length,
+                  dayType:row.dayType || ''});
+              }
+              history.sort((a,b)=>a.date.localeCompare(b.date));
+              return onSuccess({success:true,history:history.slice(-Math.max(1,Number(params.days)||1000))});
+            }
+            if (params.action === 'getSettings') return onSuccess({success:true,settings:safeStorageGet(CLOUD_SETTINGS_CACHE_KEY,true)||{}});
+            // Writes are already persisted by the app's local mutation handlers.
+            return onSuccess({success:true});
+          }).catch(err=>{if(onError)onError({code:'ERR_LOCAL',message:String(err.message || err)});});
+          return;
+        }
         const maxAttempts = 2;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
@@ -4472,6 +4592,7 @@
       }
 
       function enqueueWrite(params) {
+        if (isCustomSubstance) return; // Local mutations have already been saved.
         const jobId = Date.now() + Math.random().toString(36).substring(2, 7);
         const job = { jobId, params: { ...params, jobId: params.jobId || jobId }, retryCount: 0 };
         localWriteQueue.value.push(job);
@@ -4530,6 +4651,40 @@
             copyFeedback.value = '';
           };
 
+          const substanceList = ref(initialSubstances);
+          const showSubstances = ref(false);
+          const newSubstanceName = ref('');
+          const substanceError = ref('');
+          const openSubstances = () => {
+            substanceList.value=readSubstances();
+            substanceError.value='';
+            newSubstanceName.value='';
+            showSubstances.value=true;
+          };
+          const switchSubstance = id => {
+            if (!readSubstances().some(x=>x.id===id)) return false;
+            if (id===activeSubstance.id) { showSubstances.value=false; return true; }
+            try {
+              nativeStorage.setItem(SUBSTANCE_ACTIVE_KEY,id);
+              // Reinitialize all reactive data, timers, history and cache access
+              // together rather than mutating one profile in a running session.
+              if (settingsSyncTimer) setTimeout(()=>location.reload(),600);
+              else location.reload();
+              return true;
+            } catch (_) { substanceError.value='Could not save selection.'; return false; }
+          };
+          const addSubstance = () => {
+            const name=newSubstanceName.value.trim();
+            if (!name || name.length>40) {substanceError.value='Enter a name (1–40 characters).';return false;}
+            const list=readSubstances();
+            if(list.some(x=>x.name.toLowerCase()===name.toLowerCase())){substanceError.value='This substance already exists.';return false;}
+            const entry={id:'s-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),name};
+            try {
+              nativeStorage.setItem(SUBSTANCE_LIST_KEY,JSON.stringify([...list.filter(x=>x.id!=='kratom'),entry]));
+              substanceList.value=readSubstances();
+              return switchSubstance(entry.id);
+            } catch (_) {substanceError.value='Could not save substance.';return false;}
+          };
           const sheetName = ref(safeStorageGet('taper_active_profile') || 'Kori');
           const doseDate = ref(getTodayDateStr());
           const wakeTime = ref('');
@@ -4640,14 +4795,14 @@
 
           const savedPricing = safeStorageGet(PRICING_CACHE_KEY, true);
           const pricing = reactive({
-            priceFt: (savedPricing && Number(savedPricing.priceFt) > 0) ? Number(savedPricing.priceFt) : 16500,
+            priceFt: (savedPricing && Number(savedPricing.priceFt) > 0) ? Number(savedPricing.priceFt) : (isCustomSubstance ? 0 : 16500),
             priceGrams: (savedPricing && Number(savedPricing.priceGrams) > 0) ? Number(savedPricing.priceGrams) : 250,
             currency: (savedPricing && ['Ft', '$', '€', '£'].includes(savedPricing.currency)) ? savedPricing.currency : 'Ft'
           });
           const pricePerGram = computed(() => {
             return (pricing.priceFt > 0 && pricing.priceGrams > 0)
               ? (pricing.priceFt / pricing.priceGrams)
-              : (16500 / 250);
+              : (isCustomSubstance ? 0 : 16500 / 250);
           });
 
           const getSettingsKey = (profile = sheetName.value, dayType = activeDayType.value) => {
@@ -4657,11 +4812,11 @@
           const extractModeSnapshot = (m, fromDate) => ({
             fromDate,
             days: (m && m.days >= 1 && m.days <= 10) ? m.days : 2,
-            stepDrop: (m && m.stepDrop && !isNaN(parseFloat(m.stepDrop))) ? parseFloat(m.stepDrop) : 0.01,
+            stepDrop: (m && m.stepDrop != null && !isNaN(parseFloat(m.stepDrop))) ? parseFloat(m.stepDrop) : (isCustomSubstance ? 0 : 0.01),
             dropMode: (m && m.dropMode === 'pct') ? 'pct' : 'fixed',
-            stepDropPct: (m && m.stepDropPct && !isNaN(parseFloat(m.stepDropPct))) ? parseFloat(m.stepDropPct) : 2,
+            stepDropPct: (m && m.stepDropPct != null && !isNaN(parseFloat(m.stepDropPct))) ? parseFloat(m.stepDropPct) : (isCustomSubstance ? 0 : 2),
             maxDoses: (m && m.maxDoses >= 1 && m.maxDoses <= 10) ? Math.round(m.maxDoses) : 8,
-            halfLife: (m && m.halfLife !== undefined && !isNaN(parseFloat(m.halfLife))) ? parseFloat(m.halfLife) : 4,
+            halfLife: (m && m.halfLife !== undefined && !isNaN(parseFloat(m.halfLife))) ? parseFloat(m.halfLife) : (isCustomSubstance ? 0 : 4),
             capAnchor: (m && m.capAnchor) ? { ...m.capAnchor } : null,
             rateAnchor: (m && m.rateAnchor) ? { ...m.rateAnchor } : null,
             morning: (m && m.morning !== undefined) ? m.morning : null,
@@ -4714,7 +4869,7 @@
             }
 
             const hist = [];
-            if (profile === 'Zoli' && curFrom >= '2026-12-05' && rawMode.rateAnchor && parseFloat(rawMode.rateAnchor.rate) < 1.19) {
+            if (!isCustomSubstance && profile === 'Zoli' && curFrom >= '2026-12-05' && rawMode.rateAnchor && parseFloat(rawMode.rateAnchor.rate) < 1.19) {
               hist.push({
                 fromDate: '2026-01-01',
                 days: (rawMode.days >= 1 && rawMode.days <= 10) ? rawMode.days : 3,
@@ -4846,7 +5001,7 @@
           const stashVersion = ref(0);
           const SHARED_STASH_KEY = 'taper_stash_shared_v1';
           const STASH_COUNT_BOTH_KEY = 'taper_stash_count_both_profiles_v1';
-          const stashCountBothProfiles = ref(safeStorageGet(STASH_COUNT_BOTH_KEY,false)!=='0');
+          const stashCountBothProfiles = ref(isCustomSubstance ? safeStorageGet(STASH_COUNT_BOTH_KEY,false)==='1' : safeStorageGet(STASH_COUNT_BOTH_KEY,false)!=='0');
           const toggleStashCountBothProfiles = () => {
             stashCountBothProfiles.value=!stashCountBothProfiles.value;
             safeStorageSet(STASH_COUNT_BOTH_KEY,stashCountBothProfiles.value?'1':'0');
@@ -4879,6 +5034,15 @@
           };
           const stashForm = reactive({amount:'',cost:'',dateStr:getTodayDateStr(),currency:pricing.currency});
           const stashToday = computed(()=>{nowTick.value; return getTodayDateStr();});
+          const stashGoalKey='taper_stash_goal_date_v1';
+          const stashGoalDate=ref(safeStorageGet(stashGoalKey)||'');
+          const setStashGoalDate = value => {
+            const date=String(value||'');
+            if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || date<stashToday.value)) return false;
+            if(!safeStorageSet(stashGoalKey,date))return false;
+            stashGoalDate.value=date;
+            return true;
+          };
           const stashNumber = value => String(value ?? '').trim() === '' ? NaN : Number(String(value).trim().replace(',', '.'));
           const canSaveStash = computed(()=>{
             const g=stashNumber(stashForm.amount), cost=stashNumber(stashForm.cost);
@@ -5467,8 +5631,8 @@
 
           const getStepDrop = (profile = sheetName.value, dayType = activeDayType.value, dateStr = null) => {
             const mode = getModeSettings(profile, dayType, dateStr);
-            const val = mode && mode.stepDrop ? parseFloat(mode.stepDrop) : 0.01;
-            return (!isNaN(val) && val >= 0.01) ? parseFloat(val.toFixed(2)) : 0.01;
+            const val = mode && mode.stepDrop != null ? parseFloat(mode.stepDrop) : (isCustomSubstance ? 0 : 0.01);
+            return (!isNaN(val) && val >= (isCustomSubstance ? 0 : 0.01)) ? parseFloat(val.toFixed(2)) : (isCustomSubstance ? 0 : 0.01);
           };
 
           const getDropMode = (profile = sheetName.value, dayType = activeDayType.value, dateStr = null) => {
@@ -5478,8 +5642,8 @@
 
           const getStepDropPct = (profile = sheetName.value, dayType = activeDayType.value, dateStr = null) => {
             const mode = getModeSettings(profile, dayType, dateStr);
-            const val = mode && mode.stepDropPct ? parseFloat(mode.stepDropPct) : 2;
-            return (!isNaN(val) && val >= 0.1 && val <= 50) ? parseFloat(val.toFixed(2)) : 2;
+            const val = mode && mode.stepDropPct != null ? parseFloat(mode.stepDropPct) : (isCustomSubstance ? 0 : 2);
+            return (!isNaN(val) && val >= (isCustomSubstance ? 0 : 0.1) && val <= 50) ? parseFloat(val.toFixed(2)) : (isCustomSubstance ? 0 : 2);
           };
 
           const getMaxDoses = (profile = sheetName.value, dayType = activeDayType.value, dateStr = null) => {
@@ -5493,7 +5657,7 @@
             if (mode && mode.halfLife !== undefined && !isNaN(parseFloat(mode.halfLife))) {
               return Math.max(0, Math.min(48, parseFloat(mode.halfLife)));
             }
-            return 4;
+            return isCustomSubstance ? 0 : 4;
           };
 
           const getStepDoseOrder = (n) => {
@@ -5517,7 +5681,7 @@
             const stepDropPct = getStepDropPct(profile, dayType, dateStr);
             const maxD = getMaxDoses(profile, dayType, dateStr);
             let baseDate = new Date(2026, 10, 10);
-            let baseCap = 3.67;
+            let baseCap = isCustomSubstance ? 0 : 3.67;
 
             const mode = getModeSettings(profile, dayType, dateStr);
             const effDateStr = getEffectiveDateForMode(dateStr, mode);
@@ -5537,7 +5701,7 @@
               let cap;
               if (dropMode === 'pct') {
                 cap = Math.max(0, parseFloat((baseCap * Math.pow(1 - stepDropPct / 100, fullSteps)).toFixed(2)));
-                if (cap < 0.05) cap = 0;
+                if (!isCustomSubstance && cap < 0.05) cap = 0;
               } else {
                 cap = Math.max(0, parseFloat((baseCap - fullSteps * stepDrop).toFixed(2)));
               }
@@ -5566,7 +5730,7 @@
             const stepDrop = getStepDrop(profile, dayType, dateStr);
             const stepDropPct = getStepDropPct(profile, dayType, dateStr);
             let baseDate = new Date(2026, 10, 18);
-            let baseRate = 1.19;
+            let baseRate = isCustomSubstance ? 0 : 1.19;
 
             const mode = getModeSettings(profile, dayType, dateStr);
             const effDateStr = getEffectiveDateForMode(dateStr, mode);
@@ -5585,7 +5749,7 @@
               let dailyRate;
               if (dropMode === 'pct') {
                 dailyRate = baseRate * Math.pow(1 - stepDropPct / 100, diffDays / stepDays);
-                if (dailyRate < 0.05) dailyRate = 0;
+                if (!isCustomSubstance && dailyRate < 0.05) dailyRate = 0;
               } else {
                 dailyRate = Math.max(0, baseRate - (diffDays / stepDays) * stepDrop);
               }
@@ -5596,6 +5760,11 @@
             return baseRate;
           };
 
+          const personalPlanConfigured = () => {
+            if (!isCustomSubstance) return true;
+            const mode=getModeSettings(sheetName.value,activeDayType.value,doseDate.value);
+            return Number(mode?.capAnchor?.cap)>0 && Number(mode?.rateAnchor?.rate)>0;
+          };
           const getDailyTargetRate = (dateStr, profile = sheetName.value, dayType = activeDayType.value) => {
             return getRecommendationRate(dateStr, profile, dayType);
           };
@@ -5927,6 +6096,7 @@
             return net;
           };
           const getCurrentRawNetNeeded = (data, overrideTimeStr = null, ignoreFutureDoses = false) => {
+            if (!personalPlanConfigured()) return null;
             if (bedDayClosed(data, overrideTimeStr || time.value)) return -markedBedOverage();
             const carry = getOvernightCarryContext(data);
             if (carry) {
@@ -6589,7 +6759,7 @@
             const mode = getModeSettings(profile, dayType, lookupDate) || {};
             const effDateStr = getEffectiveDateForMode(lookupDate, mode);
             const stepDays = Math.max(1, Number(settingsForm.days) || getStepDays(profile, dayType, lookupDate));
-            const stepDrop = Math.max(0.01, getParsedAmount(settingsForm.stepDrop) || getStepDrop(profile, dayType, lookupDate));
+            const stepDrop = isCustomSubstance ? getStepDrop(profile, dayType, lookupDate) : Math.max(0.01, getParsedAmount(settingsForm.stepDrop) || getStepDrop(profile, dayType, lookupDate));
             const isHold = !!(settingsForm.hold || mode.hold);
 
             const parseDateObj = (dStr) => {
@@ -6623,7 +6793,7 @@
             const rateCycle = calcCycle(mode.rateAnchor, '2026-11-18');
 
             const dropMode = settingsForm.dropMode === 'pct' ? 'pct' : getDropMode(profile, dayType, lookupDate);
-            const dropPct = Math.max(0.1, parseFloat(settingsForm.stepDropPct) || getStepDropPct(profile, dayType, lookupDate));
+            const dropPct = isCustomSubstance ? getStepDropPct(profile, dayType, lookupDate) : Math.max(0.1, parseFloat(settingsForm.stepDropPct) || getStepDropPct(profile, dayType, lookupDate));
 
             const curCapNum = getDoseCap(lookupDate, profile, dayType);
             const nextCapRaw = dropMode === 'pct' ? (curCapNum * (1 - dropPct / 100)) : (curCapNum - stepDrop);
@@ -7388,7 +7558,7 @@
               // Biztonsági 0.015 g tartalék, hogy sose legyen piros pont (+0.011 g küszöb alatt maradjon)
               const safeAllowed = Math.max(0, Math.min(allowedNow, strictMaxAllowed - 0.015));
               const amt = Math.round(safeAllowed * 100) / 100;
-              if (amt < 0.05) break;
+              if (amt < (isCustomSubstance ? 0.01 : 0.05)) break;
 
               planned.push({ time: tStr, mins: roundedMin, amount: amt });
               if (roundedMin >= endWindowMin) break;
@@ -7710,6 +7880,7 @@
               return;
             }
             if (!force && isUserModified.value) return;
+            if (!personalPlanConfigured()) { amount.value=''; return; }
             const carry = getOvernightCarryContext(data);
             if (carry?.closed || bedDayClosed(data, overrideTimeStr || time.value)) {
               const net = bedDayClosed(data, overrideTimeStr || time.value) ? -markedBedOverage() : -(carry?.overage || 0);
@@ -7797,7 +7968,7 @@
           const clearWakeOpen = (profile,date) => {
             const key=wakeOpenKey(profile,date);
             wakeOpenMemory.delete(key);
-            try { localStorage.removeItem(key); } catch (_) {}
+            try { appStorage.removeItem(key); } catch (_) {}
           };
           const captureWakeOpen = () => {
             const now=new Date();
@@ -7906,7 +8077,7 @@
               if (sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
               if (hasPendingWritesFor(reqProfile, reqDate)) return;
               if (!data || !data.found) {
-                try { localStorage.removeItem(cacheKey); } catch (_) {}
+                try { appStorage.removeItem(cacheKey); } catch (_) {}
                 stats.value = { found: false };
                 tableDoses.value = [];
                 if (!document.activeElement || document.activeElement.id !== 'wakeTime') {
@@ -8066,7 +8237,7 @@
             const confirmedM=parseTimeToMinutes(wakeTime.value);
             const confirmationKey=confirmedWakeKey(sheetName.value,doseDate.value);
             if (confirmedM!==null) safeStorageSet(confirmationKey,{minutes:confirmedM});
-            else { try { localStorage.removeItem(confirmationKey); } catch (_) {} }
+            else { try { appStorage.removeItem(confirmationKey); } catch (_) {} }
             if (confirmedM===null) clearWakeOpen(sheetName.value,doseDate.value);
             else {
               const opening=getWakeOpen(sheetName.value,doseDate.value);
@@ -8728,6 +8899,7 @@
 
           const settingsQuitDateText = computed(() => {
             if (settingsForm.hold) return 'Hold';
+            if (isCustomSubstance && (getParsedAmount(settingsForm.rate)<=0 || (settingsForm.dropMode==='pct'?Number(settingsForm.stepDropPct)<=0:getParsedAmount(settingsForm.stepDrop)<=0))) return '—';
             const qDays = Math.max(0, Number(settingsForm.quitDays) || 0);
             const baseStr = doseDate.value || getTodayDateStr();
             const p = baseStr.split('-');
@@ -8744,7 +8916,7 @@
             if (rate <= 0) return;
             if (settingsForm.dropMode === 'pct') {
               const steps = Math.max(1, quit / days);
-              const ratio = Math.min(0.99, Math.max(0.01, 0.05 / rate));
+              const ratio = Math.min(0.99, Math.max(0.01, (isCustomSubstance ? 0.0005 : 0.05) / rate));
               const pct = (1 - Math.pow(ratio, 1 / steps)) * 100;
               settingsForm.stepDropPct = Math.min(50, Math.max(0.1, pct)).toFixed(1);
             } else {
@@ -8757,13 +8929,14 @@
             const rate = getParsedAmount(settingsForm.rate);
             const days = Math.max(1, Number(settingsForm.days) || 2);
             if (rate <= 0) return;
+            if (isCustomSubstance && (settingsForm.dropMode==='pct' ? Number(settingsForm.stepDropPct)<=0 : getParsedAmount(settingsForm.stepDrop)<=0)) return;
             if (settingsForm.dropMode === 'pct') {
               const pct = Math.min(50, Math.max(0.1, parseFloat(settingsForm.stepDropPct) || 2));
-              if (rate <= 0.05) {
+              if (rate <= (isCustomSubstance ? 0.0005 : 0.05)) {
                 settingsForm.quitDays = 7;
                 return;
               }
-              const steps = Math.log(0.05 / rate) / Math.log(1 - pct / 100);
+              const steps = Math.log((isCustomSubstance ? 0.0005 : 0.05) / rate) / Math.log(1 - pct / 100);
               settingsForm.quitDays = Math.max(7, Math.min(maxQuitDays.value, Math.ceil(steps * days)));
             } else {
               const drop = Math.max(0.01, getParsedAmount(settingsForm.stepDrop) || 0.01);
@@ -8810,8 +8983,8 @@
             const byDate = new Map();
             const prefix = `taper_fast_cache_v24_${prof}_`;
             try {
-              for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
+              for (let i = 0; i < appStorage.length; i++) {
+                const k = appStorage.key(i);
                 if (!k || !k.startsWith(prefix)) continue;
                 const dStr = k.substring(prefix.length);
                 if (dStr < startDateStr || dStr >= todayStr) continue;
@@ -8907,6 +9080,16 @@
             };
           });
 
+          const stashGoal = computed(()=>{
+            const date=stashGoalDate.value, today=stashToday.value;
+            if(!date || date<today || !stashInfo.value.visible) return null;
+            const days=Math.round((Date.parse(date)-Date.parse(today))/86400000)+1;
+            if(!Number.isFinite(days)||days<1) return null;
+            const grams=stashInfo.value.rem/days;
+            const text=grams>0 && grams<0.000001 ? '<0.000001' : grams.toLocaleString('en-US',{maximumFractionDigits:6,useGrouping:false});
+            return {days,grams,text:text+' g/day'};
+          });
+
           const autoSaveSettings = (changedField = null) => {
             const key = getSettingsKey(sheetName.value, activeDayType.value);
             const days = Math.min(10, Math.max(1, Math.round(settingsForm.days || 2)));
@@ -8918,24 +9101,24 @@
 
             const maxVal = getParsedAmount(settingsForm.max);
             const currentMax = getDoseCap(effFromDate);
-            const capAnchor = changedField === 'max' && maxVal > 0 && Math.abs(maxVal-currentMax)>0.0001
+            const capAnchor = changedField === 'max' && (maxVal > 0 || (isCustomSubstance && /^0(?:\.0*)?$/.test(String(settingsForm.max)))) && Math.abs(maxVal-currentMax)>0.0001
               ? { dateStr: effFromDate, cap: parseFloat(maxVal.toFixed(2)) }
-              : existing.capAnchor || safeStorageGet('taper_custom_cap_anchor_v1_' + sheetName.value, true) || {dateStr:'2026-11-10',cap:3.67};
+              : existing.capAnchor || safeStorageGet('taper_custom_cap_anchor_v1_' + sheetName.value, true) || (isCustomSubstance ? {dateStr:effFromDate,cap:0} : {dateStr:'2026-11-10',cap:3.67});
 
             const rateVal = getParsedAmount(settingsForm.rate);
             const currentRate = getRecommendationRate(effFromDate);
-            const rateAnchor = changedField === 'rate' && rateVal > 0 && Math.abs(rateVal-Number(currentRate.toFixed(2)))>0.0001
+            const rateAnchor = changedField === 'rate' && (rateVal > 0 || (isCustomSubstance && /^0(?:\.0*)?$/.test(String(settingsForm.rate)))) && Math.abs(rateVal-Number(currentRate.toFixed(2)))>0.0001
               ? { dateStr: effFromDate, rate: parseFloat(rateVal.toFixed(2)) }
-              : existing.rateAnchor || safeStorageGet('taper_custom_rate_anchor_v1_' + sheetName.value, true) || {dateStr:'2026-11-18',rate:1.19};
+              : existing.rateAnchor || safeStorageGet('taper_custom_rate_anchor_v1_' + sheetName.value, true) || (isCustomSubstance ? {dateStr:effFromDate,rate:0} : {dateStr:'2026-11-18',rate:1.19});
 
             const dropVal = getParsedAmount(settingsForm.stepDrop);
-            const stepDrop = dropVal >= 0.01 ? parseFloat(dropVal.toFixed(2)) : 0.01;
+            const stepDrop = dropVal >= 0.01 ? parseFloat(dropVal.toFixed(2)) : (isCustomSubstance ? 0 : 0.01);
             const dropMode = settingsForm.dropMode === 'pct' ? 'pct' : 'fixed';
             const rawPct = parseFloat(String(settingsForm.stepDropPct || '').replace(',', '.'));
-            const stepDropPct = (!isNaN(rawPct) && rawPct >= 0.1 && rawPct <= 50) ? parseFloat(rawPct.toFixed(2)) : 2;
+            const stepDropPct = (!isNaN(rawPct) && rawPct >= 0.1 && rawPct <= 50) ? parseFloat(rawPct.toFixed(2)) : (isCustomSubstance ? 0 : 2);
             const maxDoses = Math.min(10, Math.max(1, Math.round(Number(settingsForm.maxDoses) || 8)));
             const rawHl = parseFloat(String(settingsForm.halfLife || '').replace(',', '.'));
-            const halfLife = (!isNaN(rawHl) && rawHl >= 0 && rawHl <= 48) ? parseFloat(rawHl.toFixed(1)) : 4;
+            const halfLife = (!isNaN(rawHl) && rawHl >= 0 && rawHl <= 48) ? parseFloat(rawHl.toFixed(1)) : (isCustomSubstance ? 0 : 4);
 
             const quitAnchor = {
               dateStr: effFromDate,
@@ -9092,7 +9275,7 @@
             if (!dayStats || !dayStats.found) return false;
             const cnt = getValidDoseCount(dayStats);
             const tot = parseFloat(String(dayStats.dailyTotal || '0').replace(' g', '').replace(',', '.').trim()) || 0;
-            if (cnt < 6 || tot <= 0) return false;
+            if (cnt < (isCustomSubstance ? 2 : 6) || tot <= 0) return false;
             return true;
           };
 
@@ -9242,8 +9425,8 @@
             const prefix = `taper_fast_cache_v24_${sheetName.value}_`;
             const results = [];
             try {
-              for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
+              for (let i = 0; i < appStorage.length; i++) {
+                const key = appStorage.key(i);
                 if (!key || !key.startsWith(prefix)) continue;
                 const dStr = key.substring(prefix.length);
                 if (dStr > todayStr || dStr < cutoffStr) continue;
@@ -10479,7 +10662,7 @@
 
             const rawMode = (cloudSettings.value && cloudSettings.value[`${profile}_${targetDt}`]) || null;
             const hist = getNormalizedModeHistory(profile, rawMode).filter(h => h.fromDate <= refDateStr);
-            let earliestRate = 1.19;
+            let earliestRate = isCustomSubstance ? 0 : 1.19;
             if (hist.length > 0) {
               const rates = hist
                 .map(h => h && h.rateAnchor && !isNaN(parseFloat(h.rateAnchor.rate)) ? parseFloat(h.rateAnchor.rate) : null)
@@ -10497,10 +10680,10 @@
             const isHold = !!(latestMode && latestMode.hold && (!latestMode.holdUntil || refDateStr <= latestMode.holdUntil));
 
             let zeroDateText = 'Hold';
-            let startDateStr = '2026-11-18';
+            let startDateStr = isCustomSubstance ? refDateStr : '2026-11-18';
             if (!isHold) {
               let baseDate = new Date(2026, 10, 18);
-              let baseRate = 1.19;
+              let baseRate = isCustomSubstance ? 0 : 1.19;
               const anchor = (latestMode && latestMode.rateAnchor)
                 ? latestMode.rateAnchor
                 : safeStorageGet('taper_custom_rate_anchor_v1_' + profile, true);
@@ -10516,12 +10699,15 @@
               const fmtDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
               const historyDates = hist.map(h => h && h.rateAnchor && h.rateAnchor.dateStr).filter(Boolean).sort();
               startDateStr = historyDates.length && historyDates[0] < fmtDate(baseDate) ? historyDates[0] : fmtDate(baseDate);
+              const floor = isCustomSubstance ? 0.0005 : 0.05;
               const totalDaysFromBase = dMode === 'pct'
-                ? (baseRate <= 0.05 ? 0 : Math.ceil((Math.log(0.05 / baseRate) / Math.log(1 - dPct / 100)) * stepDays))
-                : Math.ceil((baseRate / stepDrop) * stepDays);
-              const endD = new Date(baseDate.getTime());
-              endD.setDate(endD.getDate() + totalDaysFromBase);
-              zeroDateText = `${endD.getFullYear()}-${String(endD.getMonth() + 1).padStart(2, '0')}-${String(endD.getDate()).padStart(2, '0')}`;
+                ? (dPct>0 ? (baseRate <= floor ? 0 : Math.ceil((Math.log(floor / baseRate) / Math.log(1 - dPct / 100)) * stepDays)) : null)
+                : (stepDrop>0 ? Math.ceil((baseRate / stepDrop) * stepDays) : null);
+              if (Number.isFinite(totalDaysFromBase) && (!isCustomSubstance || baseRate>0)) {
+                const endD = new Date(baseDate.getTime());
+                endD.setDate(endD.getDate() + totalDaysFromBase);
+                zeroDateText = fmtDate(endD);
+              } else zeroDateText = '—';
             }
 
             const curDisp = Math.abs(rawCurRate * 100 - Math.round(rawCurRate * 100)) < 0.01
@@ -10553,7 +10739,7 @@
                 if (!d || !d.date || !(d.total > 0)) return false;
                 if (filterDt !== 'all' && d.dayType !== filterDt) return false;
                 if (d.date < todayStr) {
-                  return (d.count === 0 || d.count >= 4) && d.total >= 3;
+                  return isCustomSubstance ? d.total>0 : (d.count === 0 || d.count >= 4) && d.total >= 3;
                 }
                 if (d.date === todayStr) {
                   return d.count >= 8;
@@ -10569,7 +10755,7 @@
             } else if (isEst) {
               const defaultPrimary = profile === 'Zoli' ? 'Exercise' : 'Munkanap';
               const dtForBase = filterDt !== 'all' ? filterDt : defaultPrimary;
-              const startR = parseFloat(taperProgress.value.startRate) || 1.19;
+              const startR = parseFloat(taperProgress.value.startRate) || (isCustomSubstance ? 0 : 1.19);
               baseAvg = startR * (16 + getBufferHoursForDay(profile, dtForBase));
             } else {
               return { isEst: false, text: `0.0 g · ${formatMoneyValue(0)}`, baseText: '', color: '#888' };
@@ -11349,7 +11535,9 @@
               const raw = (cloudSettings.value || {})[getSettingsKey(profile, dt)];
               const history = getNormalizedModeHistory(profile, raw);
               // Avoid drawing a plan before a known settings history begins.
-              const hasPlan = raw ? history.some(h => h.fromDate <= date)
+              const hasPlan = isCustomSubstance
+                ? history.some(h=>h.fromDate<=date && Number(h.rateAnchor?.rate)>0)
+                : raw ? history.some(h => h.fromDate <= date)
                 : date >= (customAnchor?.dateStr || '2026-11-18');
               let target = hasPlan ? getDailyTargetRate(date, profile, dt) : null;
               if (!Number.isFinite(target) || target < 0) target = null;
@@ -11533,10 +11721,10 @@
           const SKIP_KEYS = [WRITE_QUEUE_KEY, 'taper_api_token_v1', 'taper_dropped_writes_v1'];
           const exportBackup = () => {
             const o = {};
-            for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('taper_') && !SKIP_KEYS.includes(k)) o[k] = localStorage.getItem(k); }
+            for (let i = 0; i < appStorage.length; i++) { const k = appStorage.key(i); if (k.startsWith('taper_') && !SKIP_KEYS.includes(k)) o[k] = appStorage.getItem(k); }
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, at: new Date().toISOString(), data: o })], { type: 'application/json' }));
-            a.download = 'taper-backup-' + getTodayDateStr() + '.json';
+            a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, substance: activeSubstance, at: new Date().toISOString(), data: o })], { type: 'application/json' }));
+            a.download = 'taper-backup-' + activeSubstance.name.replace(/[^a-zA-Z0-9_-]/g,'_') + '-' + getTodayDateStr() + '.json';
             a.click();
             setTimeout(() => URL.revokeObjectURL(a.href), 2000);
           };
@@ -11546,7 +11734,11 @@
             r.onload = () => {
               try {
                 const j = JSON.parse(r.result);
-                Object.entries(j.data || {}).forEach(([k, v]) => { if (k.startsWith('taper_') && !SKIP_KEYS.includes(k)) localStorage.setItem(k, v); });
+                const backupName=j.substance?.name || 'Kratom';
+                if(typeof backupName!=='string' || backupName.toLowerCase()!==activeSubstance.name.toLowerCase()) {
+                  throw new Error('Switch to '+String(backupName)+' before importing this backup.');
+                }
+                Object.entries(j.data || {}).forEach(([k, v]) => { if (k.startsWith('taper_') && !SKIP_KEYS.includes(k)) appStorage.setItem(k, v); });
                 location.reload();
               } catch (err) { reportAppError('ERR_IMPORT', 'Backup import failed', {}, err); }
             };
@@ -11560,7 +11752,7 @@
             safeStorageSet(key, String(landingState[key]));
             settingsVersion.value++;
           };
-          const showOnboarding = ref(!safeStorageGet('taper_onboarded_v1') && !Object.keys(cloudSettings.value || {}).length && !safeStorageGet('taper_custom_cap_anchor_v1_' + sheetName.value));
+          const showOnboarding = ref(!isCustomSubstance && !safeStorageGet('taper_onboarded_v1') && !Object.keys(cloudSettings.value || {}).length && !safeStorageGet('taper_custom_cap_anchor_v1_' + sheetName.value));
           const obForm = reactive({ date: getTodayDateStr(), cap: '', total: '' });
           const skipOnboarding = () => { safeStorageSet('taper_onboarded_v1', '1'); showOnboarding.value = false; };
           const finishOnboarding = () => {
@@ -11763,6 +11955,7 @@
             currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, isBedOver, toggleBedDose, bedClosedNow,
             showProgressView, activeTab, goTab, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
+            activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
