@@ -33,7 +33,9 @@
         display: none;
       }
       html, body {
-        overscroll-behavior-y: none;
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
         background: #181818;
       }
       body {
@@ -43,8 +45,9 @@
         --main-nav-height: calc(39px + max(8px, env(safe-area-inset-bottom, 0px)));
         --bottom-nav-height: var(--main-nav-height);
         --timeline-height: clamp(74px, 10.5dvh, 86px);
-        min-height: 100vh;
-        min-height: 100dvh;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
         font-family: Arial, Helvetica, sans-serif;
         padding: calc(env(safe-area-inset-top, 0px) + clamp(8px, 1.6dvh, 16px)) 14px max(clamp(8px, 1.6dvh, 16px), env(safe-area-inset-bottom, 0px));
         background: #181818;
@@ -58,6 +61,8 @@
       #app {
         display: flex;
         flex-direction: column;
+        height: 100%;
+        min-height: 0;
         gap: clamp(6px, 1.3dvh, 12px);
       }
       .app-update-banner {
@@ -395,6 +400,13 @@
         box-shadow: none;
       }
       .dose-container {
+        /* Only the actual home content may scroll, within the space above navigation. */
+        flex: 1 1 0;
+        min-height: 0;
+        min-width: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: none;
         margin: 0;
         background: transparent;
         border: none;
