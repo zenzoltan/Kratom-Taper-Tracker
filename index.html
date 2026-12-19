@@ -406,6 +406,7 @@
         -webkit-touch-callout: none;
       }
       .dose-slider-layout {
+        grid-column: 1 / -1;
         display: flex;
         align-items: center;
         width: 100%;
@@ -2840,43 +2841,6 @@
           </div>
         </div>
 
-        <div class="dose-slider-layout">
-          <div
-            id="doseInputWrap"
-            class="dose-input-wrap"
-            :class="{ 'dose-fill-strong': doseFillHighContrast, 'dose-fill-complete': doseFillHighContrast && doseFillPercent >= 96 }"
-            @click.stop="onDoseWrapClick"
-            @pointerdown="onDosePointerDown"
-            @pointermove="onDosePointerMove"
-            @pointerup="onDosePointerUp"
-            @pointercancel="onDosePointerUp"
-          >
-            <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
-            <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended" aria-label="Reset to recommended dose">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
-              </svg>
-            </button>
-            <input
-              type="text"
-              id="amount"
-              class="dose-input"
-              :placeholder="isMg ? '0' : '0.00'"
-              inputmode="numeric"
-              enterkeyhint="done"
-              :value="formatDisplayAmountStr(amount)"
-              :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
-              @input="onAmountInput"
-              @keydown.enter.prevent="autoSubmit"
-              @blur="handleAmountBlur"
-            >
-            <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="isPastDate || getParsedAmount(amount) <= 0" title="Submit" aria-label="Submit dose">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-            </button>
-          </div>
-        </div>
         <!-- Statistics Tile Grid (Merged) -->
         <div class="stats-grid" :aria-label="homeTiles.preview ? 'Preview after adding dose (not saved)' : 'Statistics'">
           <div class="stat-tile clickable" @click="openTileInfo('rate')">
@@ -2925,6 +2889,43 @@
             <span class="stat-tile-value" :style="{ color: homeTiles.onTarget.color }">{{ homeTiles.onTarget.text }}</span>
             <span class="stat-tile-sub">Over: {{ homeTiles.over }}</span>
           </div>
+          <div class="dose-slider-layout">  
+            <div  
+              id="doseInputWrap"  
+              class="dose-input-wrap"  
+              :class="{ 'dose-fill-strong': doseFillHighContrast, 'dose-fill-complete': doseFillHighContrast && doseFillPercent >= 96 }"  
+              @click.stop="onDoseWrapClick"  
+              @pointerdown="onDosePointerDown"  
+              @pointermove="onDosePointerMove"  
+              @pointerup="onDosePointerUp"  
+              @pointercancel="onDosePointerUp"  
+            >  
+              <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>  
+              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended" aria-label="Reset to recommended dose">  
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">  
+                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>  
+                </svg>  
+              </button>  
+              <input  
+                type="text"  
+                id="amount"  
+                class="dose-input"  
+                :placeholder="isMg ? '0' : '0.00'"  
+                inputmode="numeric"  
+                enterkeyhint="done"  
+                :value="formatDisplayAmountStr(amount)"  
+                :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"  
+                @input="onAmountInput"  
+                @keydown.enter.prevent="autoSubmit"  
+                @blur="handleAmountBlur"  
+              >  
+              <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="isPastDate || getParsedAmount(amount) <= 0" title="Submit" aria-label="Submit dose">  
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">  
+                  <polyline points="20 6 9 17 4 12"></polyline>  
+                </svg>  
+              </button>  
+            </div>  
+          </div>  
           <!-- Timeline -->
           <div class="stat-tile timeline-card timeline-bar" id="timelineBar"
             @pointerdown="onTimelinePointerDown"
