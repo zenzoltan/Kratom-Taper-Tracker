@@ -1,5 +1,5 @@
 
-const CACHE = 'taper-shell-v17';
+const CACHE = 'taper-shell-v18';
 
 self.addEventListener('install', e => {
   e.waitUntil(

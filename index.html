@@ -37,13 +37,12 @@
         background: #181818;
       }
       body {
-        /* Reserve the fixed navigation and timeline; scroll only for real content. */
+        /* Reserve only the fixed navigation; scroll only for real content. */
         --top-icon-gap: 10px;
         --top-icon-pair-width: calc(64px + var(--top-icon-gap));
         --main-nav-height: calc(39px + max(8px, env(safe-area-inset-bottom, 0px)));
         --bottom-nav-height: var(--main-nav-height);
-        --timeline-height: clamp(60px, 8.1dvh, 66px);
-        --timeline-dock-height: calc(var(--timeline-height) + 62px);
+        --timeline-height: clamp(32px, 4.7dvh, 38px);
         min-height: 100vh;
         min-height: 100dvh;
         font-family: Arial, Helvetica, sans-serif;
@@ -506,30 +505,24 @@
       .preview-item {
         font-weight: 600;
       }
-      .timeline-card {
-        position: fixed;
-        bottom: var(--bottom-nav-height);
-        left: 50%;
-        transform: translateX(-50%);
+      .stat-tile.timeline-card {
+        grid-column: 1 / -1;
         width: 100%;
-        max-width: 460px;
-        height: var(--timeline-dock-height);
-        z-index: 900;
-        background: #181818;
-        border-radius: 0;
-        padding: 0 14px 6px;
+        justify-content: flex-start;
+        padding: 5px 9px 5px;
         margin: 0;
         text-align: left;
       }
-      html.light-mode .timeline-card { background:#e8e9ed; }
+      .timeline-card .substance-nav { height:24px; }
+      .timeline-card .substance-tab { padding:0; }
       .timeline-header {
         display: flex;
         justify-content: space-between;
         gap: 8px;
         align-items: center;
-        margin-bottom: 4px;
-        padding-right: 6px;
-        min-height: 36px;
+        margin-bottom: 2px;
+        padding-right: 2px;
+        min-height: 24px;
         line-height: 14px;
       }
       .timeline-selected-readout {
@@ -654,11 +647,11 @@
         z-index: 4;
       }
       .timeline-hours {
-        height: 12px;
-        line-height: 12px;
+        height: 10px;
+        line-height: 10px;
         display: flex;
         justify-content: space-between;
-        margin-top: 4px;
+        margin-top: 2px;
         padding: 0 2px;
       }
       .timeline-hour-lbl {
@@ -2694,7 +2687,7 @@
       html.light-mode .bottom-nav { background: #e8e9ed; border-top-color: #d6d8de; }
       html.light-mode .bottom-nav-btn { color: #6e6e73; }
       html.light-mode .bottom-nav-btn.active { color: #141416; }
-      body { padding-bottom: calc(var(--bottom-nav-height) + var(--timeline-dock-height) + 8px); }
+      body { padding-bottom: var(--bottom-nav-height); }
       .modal-overlay { padding-bottom: calc(var(--bottom-nav-height) + 13px); }
       .modal-box { max-height: calc(92dvh - var(--bottom-nav-height) - 13px); }
       .stash-page { max-width: 360px; }
@@ -2964,6 +2957,100 @@
             <span class="stat-tile-value" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span>
             <span class="stat-tile-sub">Over: {{ overLimitAnalysis.text }}</span>
           </div>
+          <!-- Timeline -->
+          <div class="stat-tile timeline-card" @click="selectedTimelineDot = null">
+          <div class="timeline-header">
+            <nav v-if="!showTopSubstances" class="substance-nav" aria-label="Substances" @click.stop>
+              <div class="substance-nav-list">
+                <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
+                  <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
+                  <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
+                  <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
+                </button>
+                <button type="button" class="substance-tab substance-nav-add" @click="openSubstances" aria-label="Add substance" title="Add substance">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+              </div>
+            </nav>
+            <span
+              v-if="activeSelectedDot"
+              class="timeline-selected-readout"
+              :style="{ color: getTimelineDotReadoutColor(activeSelectedDot) }"
+            >
+              {{ activeSelectedDot.time }} · {{ formatMass(getParsedAmount(activeSelectedDot.amount)) }}<template v-if="activeSelectedDot.isBed"> · Sleep dose</template><template v-else-if="activeSelectedDot.isOver"> - +{{ formatMass(activeSelectedDot.overAmount) }}</template>
+            </span>
+            <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
+              {{ timelineScrubTime }}
+            </span>
+            <span
+              v-else-if="doseTargetTimeline"
+              class="timeline-selected-readout"
+              :style="doseTargetTimeline.isOver ? { color: '#ef5350' } : {}"
+            >
+              {{ doseTargetTimeline.isOver ? ('On target ' + doseTargetTimeline.zeroAtTime + ' (' + doseTargetTimeline.zeroInText + ')') : doseTargetTimeline.time }}
+            </span>
+            <span v-else class="timeline-selected-readout">
+              {{ time }}
+            </span>
+          </div>
+          <div
+            class="timeline-bar"
+            id="timelineBar"
+            @pointerdown="onTimelinePointerDown"
+            @pointermove="onTimelinePointerMove"
+            @pointerup="onTimelinePointerUp"
+            @pointercancel="onTimelinePointerUp"
+            @mouseleave="onTimelinePointerUp"
+          >
+            <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
+            <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
+              <path
+                :d="timelineHalfLifePath.fill"
+                :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
+                stroke="none"
+              />
+              <path
+                :d="timelineHalfLifePath.stroke"
+                fill="none"
+                :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'"
+                :stroke-width="themeMode === 'light' ? '1.15' : '0.8'"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+            <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
+            <div v-if="timelineZeroDebtPosition" class="timeline-zero-line" :style="timelineZeroDebtPosition"></div>
+            <div v-if="timelineCapReachedPosition" class="timeline-zero-line" :style="timelineCapReachedPosition"></div>
+            <div
+              v-if="timelineNextMaxPosition && !timelineScrubTime && !activeSelectedDot && !doseTargetTimeline"
+              class="timeline-next-max-line"
+              :style="{ left: timelineNextMaxPosition.left }"
+            >
+              <span class="timeline-next-max-label">{{ timelineNextMaxPosition.time }}</span>
+            </div>
+            <div v-if="timelineScrubPercent !== null" class="timeline-wake-line" :style="{ left: timelineScrubPercent + '%' }"></div>
+            <div v-else-if="doseTargetTimeline" class="timeline-wake-line" :style="{ left: doseTargetTimeline.percent + '%' }"></div>
+            <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
+            <div
+              v-for="(gDot, gIdx) in ghostTimelineDots"
+              :key="'ghost-' + gIdx"
+              class="timeline-dot ghost"
+              :style="{ left: gDot.percent + '%', width: gDot.size + 'px', height: gDot.size + 'px' }"
+            >
+              <span class="timeline-ghost-label">{{ gDot.time }}</span>
+            </div>
+            <div
+              v-for="(dot, idx) in timelineDots"
+              :key="idx"
+              class="timeline-dot"
+              :class="{ future: dot.isFuture, over: dot.isOver && !dot.isBed, bed: dot.isBed, 'bed-over': dot.isBedOver, selected: activeSelectedDot && activeSelectedDot.index === idx }"
+              :style="{ left: dot.percent + '%', top: dot.topPercent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
+              @click.stop="selectTimelineDot(dot)"
+            ></div>
+          </div>
+          <div class="timeline-hours">
+            <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
+          </div>
+          </div>
         </div>
 
         <!-- Compact Doses Table (Merged) -->
@@ -3044,100 +3131,6 @@
               </button>
             </div>
           </template>
-        </div>
-        <!-- Timeline -->
-        <div class="timeline-card" @click="selectedTimelineDot = null">
-        <div class="timeline-header">
-          <nav v-if="!showTopSubstances" class="substance-nav" aria-label="Substances" @click.stop>
-            <div class="substance-nav-list">
-              <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
-                <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
-                <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
-                <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
-              </button>
-              <button type="button" class="substance-tab substance-nav-add" @click="openSubstances" aria-label="Add substance" title="Add substance">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              </button>
-            </div>
-          </nav>
-          <span
-            v-if="activeSelectedDot"
-            class="timeline-selected-readout"
-            :style="{ color: getTimelineDotReadoutColor(activeSelectedDot) }"
-          >
-            {{ activeSelectedDot.time }} · {{ formatMass(getParsedAmount(activeSelectedDot.amount)) }}<template v-if="activeSelectedDot.isBed"> · Sleep dose</template><template v-else-if="activeSelectedDot.isOver"> - +{{ formatMass(activeSelectedDot.overAmount) }}</template>
-          </span>
-          <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
-            {{ timelineScrubTime }}
-          </span>
-          <span
-            v-else-if="doseTargetTimeline"
-            class="timeline-selected-readout"
-            :style="doseTargetTimeline.isOver ? { color: '#ef5350' } : {}"
-          >
-            {{ doseTargetTimeline.isOver ? ('On target ' + doseTargetTimeline.zeroAtTime + ' (' + doseTargetTimeline.zeroInText + ')') : doseTargetTimeline.time }}
-          </span>
-          <span v-else class="timeline-selected-readout">
-            {{ time }}
-          </span>
-        </div>
-        <div
-          class="timeline-bar"
-          id="timelineBar"
-          @pointerdown="onTimelinePointerDown"
-          @pointermove="onTimelinePointerMove"
-          @pointerup="onTimelinePointerUp"
-          @pointercancel="onTimelinePointerUp"
-          @mouseleave="onTimelinePointerUp"
-        >
-          <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
-          <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
-            <path
-              :d="timelineHalfLifePath.fill"
-              :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
-              stroke="none"
-            />
-            <path
-              :d="timelineHalfLifePath.stroke"
-              fill="none"
-              :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'"
-              :stroke-width="themeMode === 'light' ? '1.15' : '0.8'"
-              vector-effect="non-scaling-stroke"
-            />
-          </svg>
-          <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
-          <div v-if="timelineZeroDebtPosition" class="timeline-zero-line" :style="timelineZeroDebtPosition"></div>
-          <div v-if="timelineCapReachedPosition" class="timeline-zero-line" :style="timelineCapReachedPosition"></div>
-          <div
-            v-if="timelineNextMaxPosition && !timelineScrubTime && !activeSelectedDot && !doseTargetTimeline"
-            class="timeline-next-max-line"
-            :style="{ left: timelineNextMaxPosition.left }"
-          >
-            <span class="timeline-next-max-label">{{ timelineNextMaxPosition.time }}</span>
-          </div>
-          <div v-if="timelineScrubPercent !== null" class="timeline-wake-line" :style="{ left: timelineScrubPercent + '%' }"></div>
-          <div v-else-if="doseTargetTimeline" class="timeline-wake-line" :style="{ left: doseTargetTimeline.percent + '%' }"></div>
-          <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
-          <div
-            v-for="(gDot, gIdx) in ghostTimelineDots"
-            :key="'ghost-' + gIdx"
-            class="timeline-dot ghost"
-            :style="{ left: gDot.percent + '%', width: gDot.size + 'px', height: gDot.size + 'px' }"
-          >
-            <span class="timeline-ghost-label">{{ gDot.time }}</span>
-          </div>
-          <div
-            v-for="(dot, idx) in timelineDots"
-            :key="idx"
-            class="timeline-dot"
-            :class="{ future: dot.isFuture, over: dot.isOver && !dot.isBed, bed: dot.isBed, 'bed-over': dot.isBedOver, selected: activeSelectedDot && activeSelectedDot.index === idx }"
-            :style="{ left: dot.percent + '%', top: dot.topPercent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
-            @click.stop="selectTimelineDot(dot)"
-          ></div>
-        </div>
-        <div class="timeline-hours">
-          <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
-        </div>
         </div>
 
       </div>
