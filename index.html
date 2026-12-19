@@ -4193,7 +4193,7 @@
     <script>
       const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
       // Original kratom data retains its original keys. New substances have
-      // independent device-local stores and never write to the Sheets API.
+      // independent device-local dose stores; only the common wake time syncs to Sheets.
       const nativeStorage = localStorage;
       const SUBSTANCE_LIST_KEY = 'taper-substances-list-v1';
       const SUBSTANCE_ACTIVE_KEY = 'taper-substances-active-v1';
@@ -4208,6 +4208,14 @@
       const activeSubstance = initialSubstances.find(x=>x.id===nativeStorage.getItem(SUBSTANCE_ACTIVE_KEY)) || KRATOM;
       const isCustomSubstance = activeSubstance.id !== 'kratom';
       const scopePrefix = 'taper-substance:' + activeSubstance.id + ':';
+      const storageKeyForSubstance = (id,key) => id==='kratom' ? key : 'taper-substance:'+id+':'+key;
+      const nativeJson = key => { try { return JSON.parse(nativeStorage.getItem(key) || 'null'); } catch (_) { return null; } };
+      const sharedWakeKey = (profile,date) => 'taper-shared-wake-v1:'+profile+':'+date;
+      const readSharedWake = (profile,date) => nativeJson(sharedWakeKey(profile,date));
+      const mergeSharedWake = (profile,date,data) => {
+        const shared=readSharedWake(profile,date);
+        return shared && data?.found ? {...data,wakeTime:shared.time} : data;
+      };
       function scopedKey(key) {
         return !isCustomSubstance || key==='taper_theme_v1' ? key : scopePrefix+key;
       }
@@ -4480,8 +4488,8 @@
         return { avgDose, avgInterval: `${h}:${m}` };
       }
 
-      function callApi(params, onSuccess, onError, attempt = 1, silent = false) {
-        if (isCustomSubstance) {
+      function callApi(params, onSuccess, onError, attempt = 1, silent = false, forceKratomQueue = false) {
+        if (isCustomSubstance && !forceKratomQueue) {
           // Local-only adapter: do not send new substance data to the existing
           // Apps Script, whose sheet model is reserved for the kratom profiles.
           Promise.resolve().then(() => {
@@ -4519,11 +4527,11 @@
         const query = Object.keys(params)
           .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
           .join('&');
-        const _tk = safeStorageGet('taper_api_token_v1'); const url = `${APPS_SCRIPT_URL}?${query}&_ts=${Date.now()}${_tk ? '&token=' + encodeURIComponent(_tk) : ''}`;
+        const _tk = forceKratomQueue ? nativeStorage.getItem('taper_api_token_v1') : safeStorageGet('taper_api_token_v1'); const url = `${APPS_SCRIPT_URL}?${query}&_ts=${Date.now()}${_tk ? '&token=' + encodeURIComponent(_tk) : ''}`;
 
         const retryOrFail = (code, msg, extraContext = {}, errObj = null) => {
           if (attempt < maxAttempts) {
-            setTimeout(() => callApi(params, onSuccess, onError, attempt + 1, silent), 800);
+            setTimeout(() => callApi(params, onSuccess, onError, attempt + 1, silent, forceKratomQueue), 800);
             return;
           }
           if (silent) {
@@ -4583,8 +4591,12 @@
           });
       }
 
-      const localWriteQueue = ref(safeStorageGet(WRITE_QUEUE_KEY, true) || []);
-      const droppedWrites = ref(safeStorageGet('taper_dropped_writes_v1', true) || []);
+      const localWriteQueue = ref(nativeJson(WRITE_QUEUE_KEY) || []);
+      const droppedWrites = ref(nativeJson('taper_dropped_writes_v1') || []);
+      const saveKratomQueue = (key,value) => {
+        try { nativeStorage.setItem(key,JSON.stringify(value)); return true; }
+        catch(err) { reportAppError('ERR_STORAGE_WRITE','Failed to save sync queue',{key},err); return false; }
+      };
       let isProcessingQueue = false;
 
       function triggerLocalVibration(pattern) {
@@ -4594,17 +4606,21 @@
       }
 
       function hasPendingWritesFor(sName, dStr) {
+        if (isCustomSubstance) return false;
         return localWriteQueue.value.some(
           j => j.params && j.params.sheetName === sName && j.params.dateStr === dStr
         );
       }
 
-      function enqueueWrite(params) {
-        if (isCustomSubstance) return; // Local mutations have already been saved.
+      function hasPendingNonWakeWritesFor(sName,dStr) {
+        return !isCustomSubstance && localWriteQueue.value.some(j=>j.params?.sheetName===sName && j.params?.dateStr===dStr && j.params?.action!=='saveWakeTime');
+      }
+      function enqueueWrite(params, explicitlyKratom = false) {
+        if (isCustomSubstance && !explicitlyKratom) return; // Custom mutations stay local.
         const jobId = Date.now() + Math.random().toString(36).substring(2, 7);
         const job = { jobId, params: { ...params, jobId: params.jobId || jobId }, retryCount: 0 };
         localWriteQueue.value.push(job);
-        safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
+        saveKratomQueue(WRITE_QUEUE_KEY, localWriteQueue.value);
         processWriteQueue();
       }
 
@@ -4621,7 +4637,7 @@
           job.params,
           () => {
             localWriteQueue.value.shift();
-            safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
+            saveKratomQueue(WRITE_QUEUE_KEY, localWriteQueue.value);
             isProcessingQueue = false;
             if (localWriteQueue.value.length > 0) {
               processWriteQueue();
@@ -4630,10 +4646,10 @@
           () => {
             job.retryCount = (job.retryCount || 0) + 1;
             if (job.retryCount > 5) {
-              droppedWrites.value.push(job.params); safeStorageSet('taper_dropped_writes_v1', droppedWrites.value); localWriteQueue.value.shift();
-              safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
+              droppedWrites.value.push(job.params); saveKratomQueue('taper_dropped_writes_v1', droppedWrites.value); localWriteQueue.value.shift();
+              saveKratomQueue(WRITE_QUEUE_KEY, localWriteQueue.value);
             } else {
-              safeStorageSet(WRITE_QUEUE_KEY, localWriteQueue.value);
+              saveKratomQueue(WRITE_QUEUE_KEY, localWriteQueue.value);
             }
             isProcessingQueue = false;
             if (localWriteQueue.value.length > 0) {
@@ -4641,6 +4657,7 @@
             }
           },
           1,
+          true,
           true
         );
       }
@@ -7755,7 +7772,7 @@
           };
 
           const saveToLocalCache = (sName, dStr, data) => {
-            safeStorageSet(`taper_fast_cache_v24_${sName}_${dStr}`, data);
+            safeStorageSet(`taper_fast_cache_v24_${sName}_${dStr}`, mergeSharedWake(sName,dStr,data));
             historyCacheVersion.value++;
           };
 
@@ -7926,6 +7943,7 @@
           };
 
           const hydrateStats = (data) => {
+            data=mergeSharedWake(sheetName.value,doseDate.value,data);
             stats.value = data;
             selectedTimelineDot.value = null;
             const activeEl = document.activeElement;
@@ -7982,10 +8000,60 @@
             wakeOpenMemory.delete(key);
             try { appStorage.removeItem(key); } catch (_) {}
           };
+          const publishSharedWake = (profile,date,value,sendToKratom=true) => {
+            const time=normalizeTimeStr(value || '');
+            const mins=parseTimeToMinutes(time);
+            const previous=readSharedWake(profile,date);
+            const changed=!previous || previous.time!==time;
+            try {
+              nativeStorage.setItem(sharedWakeKey(profile,date),JSON.stringify({time,updatedAt:Date.now()}));
+              for (const substance of readSubstances()){
+                const key=k=>storageKeyForSubstance(substance.id,k);
+                const cacheKey=key(`taper_fast_cache_v24_${profile}_${date}`);
+                const cached=nativeJson(cacheKey);
+                if(cached?.found)nativeStorage.setItem(cacheKey,JSON.stringify({...cached,wakeTime:time}));
+                if(mins===null){
+                  nativeStorage.removeItem(key(confirmedWakeKey(profile,date)));
+                  nativeStorage.removeItem(key(wakeOpenKey(profile,date)));
+                }else{
+                  nativeStorage.setItem(key(confirmedWakeKey(profile,date)),JSON.stringify({minutes:mins}));
+                  nativeStorage.setItem(key(wakeOpenKey(profile,date)),JSON.stringify({time,handled:true}));
+                }
+              }
+              scopeKeys=null;
+              if(mins===null)wakeOpenMemory.delete(wakeOpenKey(profile,date));
+              else wakeOpenMemory.set(wakeOpenKey(profile,date),{time,handled:true});
+              historyCacheVersion.value++;
+            }catch(err){
+              reportAppError('ERR_STORAGE_WRITE','Failed to share wake time',{profile,date},err);return false;
+            }
+            if(sendToKratom && changed)enqueueWrite({action:'saveWakeTime',sheetName:profile,dateStr:date,wakeTime:time},true);
+            return true;
+          };
+          const adoptCachedWake = (profile,date) => {
+            if(readSharedWake(profile,date))return false;
+            // If an existing logger already has a confirmed wake, use it rather
+            // than treating a later substance switch as a second wake-up.
+            for(const substance of [activeSubstance,...readSubstances().filter(x=>x.id!==activeSubstance.id)]){
+              const key=k=>storageKeyForSubstance(substance.id,k);
+              const cached=nativeJson(key(`taper_fast_cache_v24_${profile}_${date}`));
+              const time=cached?.wakeTime || '';
+              const mins=parseTimeToMinutes(time);
+              const confirmed=nativeJson(key(confirmedWakeKey(profile,date)));
+              if(mins!==null && (mins>=180 || confirmed?.minutes===mins)){
+                publishSharedWake(profile,date,time,substance.id!=='kratom');
+                return true;
+              }
+            }
+            return false;
+          };
           const captureWakeOpen = () => {
             const now=new Date();
             if (document.visibilityState==='hidden' || now.getHours()<WAKE_OPEN_HOUR) return false;
             const date=getTodayDateStr(), profile=sheetName.value;
+            adoptCachedWake(profile,date);
+            const shared=readSharedWake(profile,date);
+            if(shared?.time)return false;
             const previous=getWakeOpen(profile,date);
             if (previous) {
               if (!previous.handled) return false;
@@ -8000,7 +8068,28 @@
           };
           const tryAutoSetWakeOnFirstOpen = (reqProfile, reqDate) => {
             const todayStr = getTodayDateStr();
-            if (reqDate !== todayStr || sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
+            if (sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
+            if (document.activeElement && document.activeElement.id === 'wakeTime') return;
+            let shared=readSharedWake(reqProfile,reqDate);
+            if(!shared && reqDate===todayStr && hasConfirmedWake(stats.value,reqProfile,reqDate) &&
+                parseTimeToMinutes(wakeTime.value || stats.value?.wakeTime || '')!==null){
+              publishSharedWake(reqProfile,reqDate,wakeTime.value || stats.value.wakeTime,isCustomSubstance);
+              shared=readSharedWake(reqProfile,reqDate);
+            }
+            if(shared){
+              wakeTime.value=shared.time;
+              // Do not create a Kratom row before its real remote records arrive.
+              if(stats.value?.found || isCustomSubstance || stats.value?.found===false){
+                if(shared.time)ensureLocalStatsObj();
+                if(stats.value?.found){
+                  stats.value.wakeTime=shared.time;
+                  saveToLocalCache(reqProfile,reqDate,stats.value);
+                  if(!isUserModified.value)applyDoseRecommendation(stats.value);
+                }
+              }
+              if(shared.time){checkSleepReminder();return;}
+            }
+            if(reqDate!==todayStr)return;
             const entry=getWakeOpen(reqProfile,reqDate);
             if (!entry || entry.handled || parseTimeToMinutes(entry.time)===null) return;
             if (document.activeElement && document.activeElement.id === 'wakeTime') return;
@@ -8017,7 +8106,7 @@
             saveToLocalCache(reqProfile,todayStr,stats.value);
             maybeInferDayTypeFromWake(reqProfile,todayStr,openedAt);
             if (!isUserModified.value) applyDoseRecommendation(stats.value);
-            enqueueWrite({action:'saveWakeTime',sheetName:reqProfile,dateStr:todayStr,wakeTime:openedAt});
+            publishSharedWake(reqProfile,todayStr,openedAt);
             setWakeOpen(reqProfile,reqDate,{...entry,handled:true});
             checkSleepReminder();
           };
@@ -8065,7 +8154,7 @@
               hasCache = true;
             }
 
-            if (hasPendingWritesFor(reqProfile, reqDate)) {
+            if (hasPendingNonWakeWritesFor(reqProfile, reqDate) || (hasCache && hasPendingWritesFor(reqProfile, reqDate))) {
               loading.value = false;
               tryAutoSetWakeOnFirstOpen(reqProfile, reqDate);
               restoreOvernightCounter();
@@ -8087,7 +8176,7 @@
             callApi({ action: 'getStats', sheetName: reqProfile, dateStr: reqDate }, (data) => {
               loading.value = false;
               if (sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
-              if (hasPendingWritesFor(reqProfile, reqDate)) return;
+              if (hasPendingNonWakeWritesFor(reqProfile, reqDate)) return;
               if (!data || !data.found) {
                 try { appStorage.removeItem(cacheKey); } catch (_) {}
                 stats.value = { found: false };
@@ -8262,7 +8351,7 @@
             if (confirmedM !== null && bedDoseMark.value && parseTimeToMinutes(bedDoseMark.value.time) < confirmedM) isUserModified.value = false;
             if (!isUserModified.value) applyDoseRecommendation(stats.value);
 
-            enqueueWrite({ action: 'saveWakeTime', sheetName: sheetName.value, dateStr: doseDate.value, wakeTime: wakeTime.value });
+            publishSharedWake(sheetName.value,doseDate.value,wakeTime.value);
             checkSleepReminder();
           };
 
@@ -11814,7 +11903,7 @@
 
           const apiToken = ref(safeStorageGet('taper_api_token_v1') || '');
           const onApiToken = (e) => { apiToken.value = e.target.value.trim(); safeStorageSet('taper_api_token_v1', apiToken.value); };
-          const retryDropped = () => { const d = droppedWrites.value.splice(0); safeStorageSet('taper_dropped_writes_v1', droppedWrites.value); d.forEach(p => enqueueWrite(p)); };
+          const retryDropped = () => { const d = droppedWrites.value.splice(0); saveKratomQueue('taper_dropped_writes_v1', droppedWrites.value); d.forEach(p => enqueueWrite(p,true)); };
           const SKIP_KEYS = [WRITE_QUEUE_KEY, 'taper_api_token_v1', 'taper_dropped_writes_v1'];
           const exportBackup = () => {
             const o = {};
