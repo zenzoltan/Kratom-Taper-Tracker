@@ -985,8 +985,11 @@
         overflow-y: auto;
         box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
       }
-      .modal-box-wide {
+      .modal-box-wide,
+      .main-view-box {
         max-width: 420px;
+      }
+      .modal-box-wide {
         background: #181818;
       }
       .modal-box-wide .range-tabs {
@@ -2742,7 +2745,6 @@
       body { padding-bottom: var(--bottom-nav-height); }
       .modal-overlay { padding-bottom: calc(var(--bottom-nav-height) + 13px); }
       .modal-box { max-height: calc(92dvh - var(--bottom-nav-height) - 13px); }
-      .stash-page { max-width: 360px; }
       .stash-page.stash-summary { overflow:hidden; overscroll-behavior:none; }
       .stash-locked-overlay { touch-action:none; overscroll-behavior:none; }
       .stash-page.stash-history { display:flex; flex-direction:column; overflow:hidden; }
@@ -3241,7 +3243,7 @@
         </button>
       </nav>
       <div v-if="showStashView" class="modal-overlay" :class="{'stash-locked-overlay':stashPane === 'summary'}" @click.self="showStashView = false" @wheel="onStashWheel">
-        <div class="modal-box stash-page" :class="'stash-'+stashPane">
+        <div class="modal-box main-view-box stash-page" :class="'stash-'+stashPane">
           <div class="modal-header">
             <div class="stash-title-group">
               <button v-if="stashPane !== 'summary'" type="button" class="stash-view-back" @click="backStashPane" aria-label="Back">‹</button>
@@ -3320,7 +3322,7 @@
         </div>
       </div>
       <div v-if="showProgressView" class="modal-overlay" @click.self="showProgressView = false">
-        <div class="modal-box" style="max-width: 340px;">
+        <div class="modal-box main-view-box">
           <div class="modal-header">
             <span class="modal-title">{{ progressHistoryChart.referenceHasPlan ? ((taperProgress.isEst ? 'Est Progress' : 'Plan Progress') + ' · ' + taperProgress.pctText) : 'Progress' }}</span>
             <button type="button" class="modal-close" @click="showProgressView = false">×</button>
@@ -3987,7 +3989,7 @@
 
       <!-- Statistics Modal -->
       <div v-if="showStatsModal" class="modal-overlay" @click.self="showStatsModal = false">
-        <div class="modal-box modal-box-wide">
+        <div class="modal-box modal-box-wide main-view-box">
           <div class="modal-header">
             <span class="modal-title">Statistics<span v-if="isCustomSubstance"> · {{ activeSubstance.name }}</span></span>
             <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
