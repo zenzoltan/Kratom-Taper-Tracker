@@ -672,6 +672,21 @@
         -webkit-touch-callout: none;
         user-select: none;
       }
+      .stats-grid > [data-home-tile="log"] {
+        grid-column: 1 / -1;
+        margin-top: 0;
+        min-width: 0;
+        touch-action: pan-y;
+        user-select: auto;
+        -webkit-user-select: auto;
+      }
+      /* Non-input parts are safe long-press handles; normal log scrolling stays available. */
+      [data-home-tile="log"] .dose-pill-gap,
+      [data-home-tile="log"] .dose-pill-rate,
+      [data-home-tile="log"] .card-footer-actions,
+      .stats-grid.home-reordering > [data-home-tile="log"] {
+        touch-action: none;
+      }
       .stats-grid.home-reordering > [data-home-tile] {
         position: relative;
         cursor: grab;
@@ -691,6 +706,10 @@
         outline-offset: -2px;
       }
       .home-layout-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 8;
+        background: #181818;
         display: flex;
         align-items: center;
         gap: 8px;
@@ -709,6 +728,7 @@
         font-weight: 600;
         cursor: pointer;
       }
+      html.light-mode .home-layout-actions { background: #e8e9ed; }
       html.light-mode .home-layout-actions button { background: #e4e6ea; color: #222; }
       .stat-tile {
         background: #1f1f1f;
@@ -3077,16 +3097,9 @@
             <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
           </div>
           </div>
-        </div>
 
-        <div v-if="homeReordering" class="home-layout-actions">
-          <span>Drag tiles to rearrange</span>
-          <button type="button" @click="resetHomeLayout">Reset</button>
-          <button type="button" @click="finishHomeLayout">Done</button>
-        </div>
-
-        <!-- Compact Doses Table (Merged) -->
-        <div class="card">
+          <!-- Compact Doses Table (Merged) -->
+          <div class="card" data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')">
           <div v-if="loading && !stats" class="loading">Loading...</div>
           <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
           <template v-else>
@@ -3163,6 +3176,13 @@
               </button>
             </div>
           </template>
+          </div>
+        </div>
+
+        <div v-if="homeReordering" class="home-layout-actions">
+          <span>Drag to rearrange</span>
+          <button type="button" @click="resetHomeLayout">Reset</button>
+          <button type="button" @click="finishHomeLayout">Done</button>
         </div>
 
       </div>
@@ -7744,8 +7764,8 @@
 
           // One device-wide layout, independent of profile/substance and dosing data.
           const HOME_LAYOUT_KEY = 'taper_home_layout_v1';
-          const defaultHomeOrder = ['rate','elapsed','awake','total','average','target','dose','timeline'];
-          const isWideHomeTile = id => id === 'dose' || id === 'timeline';
+          const defaultHomeOrder = ['rate','elapsed','awake','total','average','target','dose','timeline','log'];
+          const isWideHomeTile = id => id === 'dose' || id === 'timeline' || id === 'log';
           const homeRows = order => {
             const rows = [];
             for (const id of order) {
@@ -7760,6 +7780,10 @@
             && homeRows(order).every(row => isWideHomeTile(row[0]) || row.length === 3);
           let savedHomeOrder;
           try { savedHomeOrder = JSON.parse(nativeStorage.getItem(HOME_LAYOUT_KEY)); } catch (_) {}
+          // Keep the user's existing arrangement when adding the log as a new block.
+          if (Array.isArray(savedHomeOrder) && savedHomeOrder.length === defaultHomeOrder.length - 1 && !savedHomeOrder.includes('log')) {
+            savedHomeOrder = [...savedHomeOrder, 'log'];
+          }
           const homeTileOrder = ref(validHomeOrder(savedHomeOrder) ? savedHomeOrder : [...defaultHomeOrder]);
           const homeReordering = ref(false);
           const homeDragId = ref(null);
@@ -7792,7 +7816,10 @@
           const stopHomeEvent = e => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); };
           const clearHomeGesture = () => {
             const g = homeGesture;
-            if (g) clearTimeout(g.timer);
+            if (g) {
+              clearTimeout(g.timer);
+              if (g.scrollTimer != null) clearInterval(g.scrollTimer);
+            }
             homeGesture = null;
             homeDragId.value = null;
             homeDropId = null;
@@ -7829,6 +7856,22 @@
               ? (homeRows(homeTileOrder.value).find(row => row.includes(homeDropId)) || [])
               : [homeDropId];
           };
+          // Long logs can extend past the viewport. Drag near an edge to
+          // reach other rows without giving up the pointer or the selected block.
+          const scrollHomeDrag = g => {
+            if (homeGesture !== g || !g.active || !g.scrollArea || !g.dragPoint) return;
+            const {x,y} = g.dragPoint, area = g.scrollArea;
+            const r = area.getBoundingClientRect();
+            if (x < r.left || x > r.right || y < r.top - 20 || y > r.bottom + 20) return;
+            const edge = Math.min(42, r.height / 4);
+            if (edge <= 0) return;
+            let delta = 0;
+            if (y < r.top + edge) delta = -Math.ceil(12 * Math.min(1, (r.top + edge - y) / edge));
+            else if (y > r.bottom - edge) delta = Math.ceil(12 * Math.min(1, (y - r.bottom + edge) / edge));
+            const before = area.scrollTop;
+            if (delta) area.scrollTop += delta;
+            if (area.scrollTop !== before) updateHomeDrop(g,x,y);
+          };
           const beginHomeDrag = g => {
             if (homeGesture !== g) return;
             // Transfer capture from slider/timeline to the grid. Their own
@@ -7852,6 +7895,8 @@
             }
             homeReordering.value = true;
             homeDragId.value = g.id;
+            g.scrollArea = g.grid.closest?.('.dose-container');
+            if (g.scrollArea) g.scrollTimer = setInterval(() => scrollHomeDrag(g), 24);
           };
           const onHomePointerDown = e => {
             if (e.isPrimary === false || e.button !== 0 || homeGesture) {
@@ -7883,6 +7928,7 @@
               return;
             }
             stopHomeEvent(e);
+            g.dragPoint = {x:e.clientX,y:e.clientY};
             updateHomeDrop(g,e.clientX,e.clientY);
           };
           const onHomePointerUp = e => {
