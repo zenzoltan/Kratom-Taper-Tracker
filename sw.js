@@ -1,5 +1,5 @@
 
-const CACHE = 'taper-shell-v10';
+const CACHE = 'taper-shell-v11';
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -24,6 +24,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(request.url);
 
   if (request.method !== 'GET') return;
+  // Update probes must reach the network, never read an old offline shell.
+  if (url.origin === self.location.origin && url.searchParams.has('_taper_update')) return;
   if (url.hostname.endsWith('google.com')) return;
   if (url.hostname.endsWith('googleusercontent.com')) return;
 
