@@ -660,11 +660,12 @@
         color:#b0b0b0;
       }
       .puff-panel { text-align:left; }
-      .puff-dose-tile { touch-action:manipulation; cursor:default; }
+      .puff-dose-tile { touch-action:none; cursor:ew-resize; }
       .puff-dose-input { pointer-events:auto; user-select:text; -webkit-user-select:text; inset:0 18%; width:64%; height:100%; }
       .puff-timeline-chart { position:absolute; left:0; right:0; top:30%; bottom:13%; height:57%; width:100%; pointer-events:none; }
       .puff-dot { width:11px; height:11px; padding:0; }
-      .puff-panel > [data-home-tile="dose"], .puff-panel > [data-home-tile="timeline"] { touch-action:manipulation; }
+      .puff-panel > [data-home-tile="dose"] { touch-action:none; }
+      .puff-panel > [data-home-tile="timeline"] { touch-action:manipulation; }
       .puff-header { display:flex; align-items:center; justify-content:space-between; min-height:32px; }
       .puff-header > .timeline-selected-readout { position:static; margin-left:auto; }
       .puff-summary { font-size:22px; font-weight:600; padding:8px 0; }
@@ -3200,10 +3201,10 @@
           @pointerup.capture="onHomePointerUp" @pointercancel.capture="onHomePointerCancel"
           @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
           @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
-          <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">            <form class="dose-input-wrap puff-dose-tile" @submit.prevent="savePuffEntry">
-              <div v-if="puffTarget" class="dose-progress-fill" :style="{width:Math.min(100,puffTotal/puffTarget*100)+'%',backgroundColor:puffTotal>puffTarget?'rgba(239,83,80,.23)':'rgba(129,199,132,.18)'}"></div>
+          <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">            <form class="dose-input-wrap puff-dose-tile" @submit.prevent="savePuffEntry" @pointerdown="onPuffDoseDown" @pointermove="onPuffDoseMove" @pointerup="onPuffDoseEnd" @pointercancel="onPuffDoseEnd" @lostpointercapture="onPuffDoseEnd" @click.capture="onPuffDoseClick">
+              <div v-if="puffTarget" class="dose-progress-fill" :style="{width:Math.min(100,puffPreviewTotal/puffTarget*100)+'%',backgroundColor:puffPreviewTotal>puffTarget?'rgba(239,83,80,.23)':'rgba(129,199,132,.18)'}"></div>
               <button type="button" class="dose-btn-left" @pointerdown.stop @click="resetPuffEntry" title="Clear entry" aria-label="Clear entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button>
-              <input id="puffMainCount" type="text" inputmode="numeric" class="dose-input puff-dose-input" v-model="puffCount" @input="updatePuffTime" placeholder="0" aria-label="Puff count" required @pointerdown.stop>
+              <input id="puffMainCount" type="text" inputmode="numeric" class="dose-input puff-dose-input" v-model="puffCount" @input="updatePuffTime" placeholder="0" aria-label="Puff count" required>
               <button type="submit" class="dose-btn-right" @pointerdown.stop :disabled="doseDate > stashToday || !puffCount" aria-label="Save puff entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></button>
             </form></div>
           <div data-home-tile="timeline" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar puff-timeline" @pointerdown="onPuffTimelineDown" @pointermove="onPuffTimelineMove" @pointerup="onPuffTimelineEnd" @pointercancel="onPuffTimelineEnd" @lostpointercapture="onPuffTimelineEnd">            <div class="timeline-header"><nav v-if="!showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
@@ -3345,7 +3346,7 @@
         <button type="button" class="bottom-nav-btn" :class="{ active: activeTab === 'progress' }" @click="goTab('progress')" aria-label="Progress">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
         </button>
-        <button v-if="!isPuff" type="button" class="bottom-nav-btn" :class="{ active: activeTab === 'stash' }" @click="goTab('stash')" aria-label="Stash" title="Stash">
+        <button type="button" class="bottom-nav-btn" :class="{ active: activeTab === 'stash' }" @click="goTab('stash')" aria-label="Stash" title="Stash">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"></path></svg>
         </button>
       </nav>
@@ -3370,7 +3371,7 @@
           <template v-if="stashPane === 'summary'">
           <div v-if="stashInfo.visible">
             <div class="stash-hero">
-              <div class="stash-hero-label">Remaining · {{ stashCountBothProfiles ? 'shared stock' : sheetName }}</div>
+              <div class="stash-hero-label">Remaining · {{ stashCountBothProfiles ? 'shared stock' : sheetName }}<template v-if="puffStashFactor"> · est.</template></div>
               <div class="stash-hero-value" :style="{color: greenMain}">{{ formatMass(stashInfo.rem) }}</div>
               <div class="stash-bar" role="progressbar" :aria-valuenow="Math.round(stashInfo.pct)" aria-valuemin="0" aria-valuemax="100" aria-label="Stock remaining" :title="formatMass(stashInfo.rem) + ' / ' + formatMass(stashInfo.refillMax)">
                 <span :style="{width: stashInfo.pct + '%', background: greenMain}"></span>
@@ -3395,7 +3396,7 @@
                 <div class="stash-detail-label">{{ stashCountBothProfiles ? 'Shared stock / day' : 'Stock / day' }}</div>
                 <div class="stash-detail-value" :style="{color:greenMain}">{{ stashGoal ? stashGoal.text : '—' }}</div>
                 <div class="stash-detail-label">{{ stashGoal ? stashGoal.days + ' d · stock only' : 'No date selected' }}</div>
-                <button v-if="stashGoal" type="button" class="stash-goal-apply" @click="applyStashGoalTargets">Apply targets</button>
+                <button v-if="stashGoal && !isPuff" type="button" class="stash-goal-apply" @click="applyStashGoalTargets">Apply targets</button>
               </div>
             </div>
             <div v-if="stashGoalFeedback" class="stash-meta stash-goal-feedback" role="status">{{ stashGoalFeedback }}</div>
@@ -3694,7 +3695,8 @@
             <label for="puffTarget">Personal daily tracking target (Puff)</label>
             <input id="puffTarget" class="modal-num-input" type="text" inputmode="numeric" placeholder="—" :value="puffTarget || ''" @change="setPuffTarget" @keydown.enter.prevent="$event.target.blur()">
           </div>
-          <div v-if="isPuff" class="stash-meta">Puff timeline shows logged totals. Gram history and stash stay separate.</div>
+<div v-if="puffStashFactor" class="stash-meta">Stash estimate: 1 Puff = 0.02 g. Log each session in one unit only.</div>
+          <div v-else-if="isPuff" class="stash-meta">Puff entries are not converted to grams for this substance.</div>
           <template v-if="!isPuff">
           <div class="modal-section">
             <div class="slider-header">
@@ -3893,12 +3895,12 @@
 
 
 
-          <template v-if="!isPuff">
           <div class="settings-toggle-row">
             <label id="stashBothProfilesLabel" style="margin: 0;">Stash usage counted for both profiles</label>
             <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="stashBothProfilesLabel" :aria-checked="stashCountBothProfiles" :class="{ active: stashCountBothProfiles }" @click="toggleStashCountBothProfiles">{{ stashCountBothProfiles ? 'ON' : 'OFF' }}</button>
           </div>
 
+          <template v-if="!isPuff">
           <div class="settings-toggle-row">
             <label style="margin: 0;">Taper hold</label>
             <button
@@ -5109,6 +5111,8 @@
           const estBlue = computed(() => themeMode.value === 'light' ? '#2563eb' : '#64b5f6');
 
           const canUsePuff = isCustomSubstance;
+          // User-supplied inventory estimate, not THC content or a dose equivalence.
+          const puffStashFactor = isCustomSubstance && /^(weed|cannabis|marijuana|thc)$/i.test(activeSubstance.name.trim()) ? 0.02 : 0;
           const savedUnit = safeStorageGet(UNIT_CACHE_KEY, false);
           const unitMode = ref(canUsePuff && savedUnit === 'puff' ? 'puff' : savedUnit === 'mg' ? 'mg' : 'g');
           const isPuff = computed(() => unitMode.value === 'puff');
@@ -5130,6 +5134,44 @@
           const puffPeriod = ref(null);
           const puffRows = computed(() => puffLog.value.filter(r => r.profile === sheetName.value && r.date === doseDate.value).sort((a,b)=>a.time.localeCompare(b.time)));
           const puffTotal = computed(() => puffRows.value.reduce((n,r)=>n+r.count,0));
+          const puffPreviewTotal=computed(()=>{
+            const val=Number(puffCount.value);
+            if(!Number.isSafeInteger(val)||val<=0)return puffTotal.value;
+            return puffTotal.value+val-(puffRows.value.find(r=>r.id===puffEditing.value)?.count||0);
+          });
+          let puffDoseGesture=null, puffSuppressClickUntil=0;
+          const onPuffDoseDown=e=>{
+            if(homeReordering.value||e.isPrimary===false||e.button!==0||e.target.closest('button')||doseDate.value>getTodayDateStr())return;
+            puffDoseGesture={id:e.pointerId,x:e.clientX,val:Math.max(0,Number(puffCount.value)||0),dragged:false};
+          };
+          const onPuffDoseMove=e=>{
+            const g=puffDoseGesture;
+            if(!g||g.id!==e.pointerId||homeReordering.value)return;
+            const dx=e.clientX-g.x;
+            if(!g.dragged&&Math.abs(dx)<9)return;
+            if(!g.dragged){
+              g.dragged=true;
+              const el=document.getElementById('puffMainCount');
+              if(el&&document.activeElement===el)el.blur();
+              try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}
+            }
+            if(e.cancelable)e.preventDefault();
+            const steps=Math.sign(dx)*Math.floor(Math.max(0,Math.abs(dx)-8)/22+0.5);
+            puffCount.value=String(Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.round(g.val)+steps)));
+            updatePuffTime();
+          };
+          const onPuffDoseEnd=e=>{
+            const g=puffDoseGesture;
+            if(!g||g.id!==e.pointerId)return;
+            puffDoseGesture=null;
+            if(g.dragged){
+              puffSuppressClickUntil=Date.now()+250;
+              try{e.currentTarget.releasePointerCapture(e.pointerId);}catch(_){}
+            }
+          };
+          const onPuffDoseClick=e=>{
+            if(Date.now()<puffSuppressClickUntil){e.preventDefault();e.stopPropagation();}
+          };
           const puffTimelineSelection = ref(null);
           let puffTimelinePointer=null;
           const updatePuffTimelinePointer=e=>{
@@ -5596,7 +5638,7 @@
             if(!safeStorageSet(stashGoalKey,date))return false;
             stashGoalDate.value=date;
             stashGoalFeedback.value='';
-            if (date && stashGoal.value) applyStashGoalTargets();
+            if (date && stashGoal.value && !isPuff.value) applyStashGoalTargets();
             return true;
           };
           const stashNumber = value => String(value ?? '').trim() === '' ? NaN : Number(String(value).trim().replace(',', '.'));
@@ -8182,6 +8224,7 @@
             g.active = true;
             if (!homeReordering.value) {
               if (g.id === 'dose') {
+                puffDoseGesture=null;
                 isDraggingDose.value = false;
                 doseDidDrag = false;
                 if (g.hadDoseReset) scheduleDoseAutoReset();
@@ -9854,6 +9897,12 @@
             if (includeToday && startDateStr <= todayStr) {
               byDate.set(todayStr,getProfileTodayActual(prof, todayStr));
             }
+            if (puffStashFactor) {
+              for (const row of puffLog.value) {
+                if (row.profile!==prof || row.date<startDateStr || row.date>todayStr || (!includeToday && row.date===todayStr))continue;
+                byDate.set(row.date,(byDate.get(row.date)||0)+row.count*puffStashFactor);
+              }
+            }
             return byDate;
           };
 
@@ -9941,6 +9990,7 @@
           });
 
           const applyStashGoalTargets = () => {
+            if (isPuff.value) return false;
             const goal=stashGoal.value;
             if(!goal || !Number.isFinite(goal.grams) || goal.grams<=0) {
               stashGoalFeedback.value='No remaining stock to apply.';return false;
@@ -12711,7 +12761,8 @@
             finishHomeLayout();
             showStatsModal.value = false; showProgressView.value = false; showStashView.value = false; showCalendarModal.value = false; showSettingsModal.value = false;
             showTileRangeModal.value = false; activeTileInfoModal.value = null; showModesConfig.value = false;
-            if (isPuff.value) { puffPeriod.value=t==='statistics'?7:t==='progress'?30:null; return; }
+            puffPeriod.value=null;
+            if (isPuff.value && t!=='stash') { puffPeriod.value=t==='statistics'?7:t==='progress'?30:null; return; }
             if (t === 'stash') { resetStashForm(); stashPane.value='summary'; showStashView.value = true; loadHistoryInBackground(); if (!getSharedStashObj()?.amount) loadOtherProfileData(); }
             else if (t === 'statistics') openStatsModal('total');
             else if (t === 'progress') {
@@ -12977,7 +13028,7 @@
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
-            isPuff, canUsePuff, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
+            isPuff, canUsePuff, puffStashFactor, puffPreviewTotal, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             getOvernightCarryContext, getCurrentRawNetNeeded, applyDoseRecommendation, rollLiveCalendarDate, captureWakeOpen, tryAutoSetWakeOnFirstOpen, loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
