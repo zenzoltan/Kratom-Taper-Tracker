@@ -454,7 +454,7 @@
       .dose-input-wrap {
         position: relative;
         width: 100%;
-        height: var(--timeline-height);
+        height: calc(var(--timeline-height) / 2);
         background: #1f1f1f;
         border-radius: 10px;
         overflow: hidden;
@@ -661,17 +661,12 @@
       }
       .puff-panel { text-align:left; }
       .puff-dose-tile { touch-action:manipulation; cursor:default; }
-      .puff-dose-input { pointer-events:auto; user-select:text; -webkit-user-select:text; inset:24% 18% 0; width:64%; height:76%; }
-      .puff-dose-label { position:absolute; top:7px; left:20%; right:20%; text-align:center; font-size:10px; font-weight:600; color:#888; z-index:2; }
+      .puff-dose-input { pointer-events:auto; user-select:text; -webkit-user-select:text; inset:0 18%; width:64%; height:100%; }
       .puff-timeline-chart { position:absolute; left:0; right:0; top:30%; bottom:13%; height:57%; width:100%; pointer-events:none; }
       .puff-dot { width:11px; height:11px; padding:0; }
       .puff-panel > [data-home-tile="dose"], .puff-panel > [data-home-tile="timeline"] { touch-action:manipulation; }
       .puff-header { display:flex; align-items:center; justify-content:space-between; min-height:32px; }
       .puff-header > .timeline-selected-readout { position:static; margin-left:auto; }
-      .puff-form,.puff-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:6px; align-items:center; margin-top:6px; }
-      .puff-form:has(> button:nth-of-type(2)) { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto; }
-      .puff-form .dose-pill-input,.puff-row .dose-pill-input { width:100%; min-width:0; }
-      .puff-row .dose-pill-input { font:inherit; }
       .puff-summary { font-size:22px; font-weight:600; padding:8px 0; }
       .puff-history-row { display:grid; grid-template-columns:90px minmax(0,1fr) 40px; align-items:center; gap:8px; padding:7px 0; font-size:12px; }
       .puff-history-row strong { text-align:right; }
@@ -3208,7 +3203,6 @@
           <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">            <form class="dose-input-wrap puff-dose-tile" @submit.prevent="savePuffEntry">
               <div v-if="puffTarget" class="dose-progress-fill" :style="{width:Math.min(100,puffTotal/puffTarget*100)+'%',backgroundColor:puffTotal>puffTarget?'rgba(239,83,80,.23)':'rgba(129,199,132,.18)'}"></div>
               <button type="button" class="dose-btn-left" @pointerdown.stop @click="resetPuffEntry" title="Clear entry" aria-label="Clear entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button>
-              <label class="puff-dose-label" for="puffMainCount">{{ puffEditing ? 'Edit puffs' : 'Log puffs' }}</label>
               <input id="puffMainCount" type="text" inputmode="numeric" class="dose-input puff-dose-input" v-model="puffCount" @input="updatePuffTime" placeholder="0" aria-label="Puff count" required @pointerdown.stop>
               <button type="submit" class="dose-btn-right" @pointerdown.stop :disabled="doseDate > stashToday || !puffCount" aria-label="Save puff entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></button>
             </form></div>
@@ -3260,17 +3254,38 @@
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">Average</span><span class="stat-tile-value">{{ puffCounters.average }}</span><span class="stat-tile-sub">Interval: {{ puffCounters.interval }}</span></div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffTarget ? puffTotal+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
           <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
-            <div class="puff-row" v-for="row in puffRows" :key="row.id">
-              <button type="button" class="dose-pill-input" @click="editPuffEntry(row)" :aria-label="'Edit entry '+row.time">{{ row.time }}</button>
-              <button type="button" class="dose-pill-input" @click="editPuffEntry(row)" :aria-label="'Edit '+row.count+' puffs'">{{ row.count }} Puff</button>
-              <button type="button" class="settings-toggle-btn" @click="deletePuffEntry(row)" aria-label="Delete entry">×</button>
+            <div class="dose-rows-list">
+              <div v-for="(row, rIdx) in puffRows" :key="row.id" class="dose-row-pill">
+                <span class="dose-rail"><span class="dose-rail-dot"></span></span>
+                <input type="text" class="dose-pill-input" :id="'puff_time_'+row.id" maxlength="5" inputmode="numeric" enterkeyhint="done" placeholder="00:00" :value="row.time" :aria-label="'Time for entry '+(rIdx+1)" @input="formatPuffTableTime" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffRowTime($event,row)">
+                <span class="dose-pill-gap">{{ puffRowMeta[rIdx]?.gap }}</span>
+                <input type="text" class="dose-pill-input" :id="'puff_amount_'+row.id" inputmode="numeric" enterkeyhint="done" placeholder="0" :value="row.count" :aria-label="'Puff count for entry '+(rIdx+1)" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffRowCount($event,row)">
+                <span class="dose-pill-rate" style="color:#666">{{ puffRowMeta[rIdx]?.rate }}</span>
+              </div>
+              <div class="dose-row-pill" v-if="doseDate <= stashToday">
+                <span class="dose-rail"><span class="dose-rail-dot empty"></span></span>
+                <input type="text" class="dose-pill-input" id="puff_new_time" maxlength="5" inputmode="numeric" enterkeyhint="done" placeholder="00:00" :value="puffDraftTime" aria-label="New entry time" @input="onPuffDraftTimeInput" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffDraftTime">
+                <span class="dose-pill-gap"></span>
+                <input type="text" class="dose-pill-input" id="puff_new_amount" inputmode="numeric" enterkeyhint="done" placeholder="0" v-model="puffDraftCount" aria-label="New puff count" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffDraft">
+                <span class="dose-pill-rate"></span>
+              </div>
             </div>
-            <form class="puff-form" @submit.prevent="savePuffEntry">
-              <input type="time" class="dose-pill-input" v-model="puffTime" @input="markPuffTime" aria-label="Time" required>
-              <input type="text" inputmode="numeric" class="dose-pill-input" v-model="puffCount" @input="updatePuffTime" placeholder="Puff" aria-label="Puff count" required>
-              <button type="submit" class="settings-toggle-btn" :disabled="doseDate > stashToday" :aria-label="puffEditing ? 'Save entry' : 'Add entry'">✓</button>
-              <button v-if="puffEditing" type="button" class="settings-toggle-btn" @click="resetPuffEntry" aria-label="Cancel edit">×</button>
-            </form></div>
+            <div class="card-footer-actions">
+              <div class="footer-left-actions">
+                <button type="button" class="auto-plan-btn" :disabled="!puffCanUndo" @click="undoPuffRows" title="Undo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 14L4 9l5-5"></path>
+                    <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+                  </svg>
+                </button>
+                <button type="button" class="auto-plan-btn" :disabled="!puffCanRedo" @click="redoPuffRows" title="Redo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 14l5-5-5-5"></path>
+                    <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
+                  </svg>
+                </button>
+              </div>
+            </div></div>
         </div>
 
         <div v-if="homeReordering" class="home-layout-actions">
@@ -5179,8 +5194,14 @@
           });
           const puffHistoryTotal = computed(()=>puffHistory.value.reduce((n,r)=>n+r.total,0));
           const resetPuffEntry = () => {puffCount.value=''; puffTime.value=new Date().toTimeString().slice(0,5); puffEditing.value=null; puffManualTime=false; puffError.value='';};
-          const savePuffRows = rows => {
-            try {appStorage.setItem(PUFF_KEY,JSON.stringify(rows)); puffLog.value=rows; return true;}
+          const puffUndoStack=ref([]), puffRedoStack=ref([]);
+          const puffCanUndo=computed(()=>puffUndoStack.value.length>0),puffCanRedo=computed(()=>puffRedoStack.value.length>0);
+          const savePuffRows = (rows,record=true) => {
+            try {
+              appStorage.setItem(PUFF_KEY,JSON.stringify(rows));
+              if(record){puffUndoStack.value=[...puffUndoStack.value.slice(-49),puffLog.value];puffRedoStack.value=[];}
+              puffLog.value=rows; return true;
+            }
             catch (_) {puffError.value='Could not save entry.';return false;}
           };
           const savePuffEntry = () => {
@@ -5195,7 +5216,68 @@
           };
           const editPuffEntry = row => {puffEditing.value=row.id;puffTime.value=row.time;puffCount.value=String(row.count);puffError.value='';};
           const deletePuffEntry = row => {if(!confirm('Delete this entry?'))return false;if(!savePuffRows(puffLog.value.filter(r=>r.id!==row.id)))return false;resetPuffEntry();return true;};
-          Vue.watch([doseDate,sheetName],resetPuffEntry,{flush:'sync'});
+          const puffDraftTime=ref(''),puffDraftCount=ref('');
+          const resetPuffDraft=()=>{puffDraftTime.value='';puffDraftCount.value='';};
+          const undoPuffRows=()=>{
+            if(!puffCanUndo.value)return false;
+            const prev=puffUndoStack.value.at(-1),current=puffLog.value;
+            if(!savePuffRows(prev,false))return false;
+            puffUndoStack.value=puffUndoStack.value.slice(0,-1);puffRedoStack.value=[...puffRedoStack.value,current];resetPuffEntry();resetPuffDraft();return true;
+          };
+          const redoPuffRows=()=>{
+            if(!puffCanRedo.value)return false;
+            const next=puffRedoStack.value.at(-1),current=puffLog.value;
+            if(!savePuffRows(next,false))return false;
+            puffRedoStack.value=puffRedoStack.value.slice(0,-1);puffUndoStack.value=[...puffUndoStack.value,current];resetPuffEntry();resetPuffDraft();return true;
+          };
+          const validPuffTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+          const validPuffCount=v=>/^\d+$/.test(v)&&Number.isSafeInteger(Number(v))&&Number(v)>0;
+          const puffRowMeta=computed(()=>{
+            let awakeCount=0,awakeSessions=0;
+            const wake=parseTimeToMinutes(wakeTime.value);
+            return puffRows.value.map((row,i)=>{
+              const m=parseTimeToMinutes(row.time);
+              const gap=i>0?m-parseTimeToMinutes(puffRows.value[i-1].time):0;
+              if(wake!==null&&m>=wake){awakeCount+=row.count;awakeSessions++;}
+              return {gap:gap>0?'+'+formatMinutesToHM(gap):'',rate:wake!==null&&awakeSessions>=2&&m>wake?(awakeCount*60/(m-wake)).toFixed(2)+' p/h':''};
+            });
+          });
+          const formatPuffTableTime=e=>{e.target.value=formatTimeStr(e.target.value);};
+          const onPuffDraftTimeInput=e=>{formatPuffTableTime(e);puffDraftTime.value=e.target.value;};
+          const commitPuffRowTime=(e,row)=>{
+            const normalized=normalizeTimeStr(e.target.value);
+            if(!validPuffTime(normalized)){e.target.value=row.time;return false;}
+            e.target.value=normalized;
+            if(normalized===row.time)return true;
+            const ok=savePuffRows(puffLog.value.map(r=>r.id===row.id?{...r,time:normalized}:r));
+            if(!ok)e.target.value=row.time;else puffError.value='';
+            return ok;
+          };
+          const commitPuffRowCount=(e,row)=>{
+            const raw=String(e.target.value).trim();
+            if(raw===''||raw==='0'){const ok=deletePuffEntry(row);if(!ok)e.target.value=row.count;return ok;}
+            if(!validPuffCount(raw)){e.target.value=row.count;return false;}
+            const count=Number(raw);e.target.value=String(count);
+            if(count===row.count)return true;
+            const ok=savePuffRows(puffLog.value.map(r=>r.id===row.id?{...r,count}:r));
+            if(!ok)e.target.value=row.count;else puffError.value='';
+            return ok;
+          };
+          const commitPuffDraft=()=>{
+            const raw=String(puffDraftCount.value).trim();
+            if(!raw)return false;
+            if(!validPuffCount(raw)){puffError.value='Enter a whole puff count.';return false;}
+            const t=normalizeTimeStr(puffDraftTime.value) || (doseDate.value===getTodayDateStr()?new Date().toTimeString().slice(0,5):'');
+            if(!validPuffTime(t)||doseDate.value>getTodayDateStr()){puffError.value='Enter a valid time.';return false;}
+            const row={id:'p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),profile:sheetName.value,date:doseDate.value,time:t,count:Number(raw)};
+            if(!savePuffRows([...puffLog.value,row]))return false;
+            resetPuffDraft();puffError.value='';return true;
+          };
+          const commitPuffDraftTime=e=>{
+            puffDraftTime.value=normalizeTimeStr(e.target.value);e.target.value=puffDraftTime.value;
+            if(puffDraftCount.value)commitPuffDraft();
+          };
+          Vue.watch([doseDate,sheetName],()=>{resetPuffEntry();resetPuffDraft();puffUndoStack.value=[];puffRedoStack.value=[];},{flush:'sync'});
           const isMg = computed(() => unitMode.value === 'mg');
           const unitLabel = computed(() => isMg.value ? 'mg' : 'g');
           const rateUnitLabel = computed(() => isMg.value ? 'mg/h' : 'g/h');
@@ -12895,7 +12977,7 @@
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
-            isPuff, canUsePuff, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
+            isPuff, canUsePuff, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             getOvernightCarryContext, getCurrentRawNetNeeded, applyDoseRecommendation, rollLiveCalendarDate, captureWakeOpen, tryAutoSetWakeOnFirstOpen, loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
