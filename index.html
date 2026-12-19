@@ -42,11 +42,12 @@
         --top-icon-pair-width: calc(64px + var(--top-icon-gap));
         --main-nav-height: calc(39px + max(8px, env(safe-area-inset-bottom, 0px)));
         --bottom-nav-height: var(--main-nav-height);
+        --app-top-padding: calc(env(safe-area-inset-top, 0px) + clamp(8px, 1.6dvh, 16px));
         --timeline-height: clamp(32px, 4.7dvh, 38px);
         min-height: 100vh;
         min-height: 100dvh;
         font-family: Arial, Helvetica, sans-serif;
-        padding: calc(env(safe-area-inset-top, 0px) + clamp(8px, 1.6dvh, 16px)) 14px max(clamp(8px, 1.6dvh, 16px), env(safe-area-inset-bottom, 0px));
+        padding: var(--app-top-padding) 14px max(clamp(8px, 1.6dvh, 16px), env(safe-area-inset-bottom, 0px));
         background: #181818;
         color: #e0e0e0;
         margin: 0;
@@ -58,6 +59,7 @@
       #app {
         display: flex;
         flex-direction: column;
+        min-height: calc(100dvh - var(--app-top-padding) - var(--bottom-nav-height) - 6px);
         gap: clamp(6px, 1.3dvh, 12px);
       }
       .app-update-banner {
@@ -394,6 +396,9 @@
         box-shadow: none;
       }
       .dose-container {
+        display: flex;
+        flex-direction: column;
+        flex: 1 0 auto;
         margin: 0;
         background: transparent;
         border: none;
@@ -716,6 +721,10 @@
         text-align: left;
         user-select: auto;
         -webkit-user-select: auto;
+      }
+      .dose-log-card {
+        margin-top: auto;
+        padding-top: 16px;
       }
       .card-footer-actions {
         display: flex;
@@ -3054,7 +3063,7 @@
         </div>
 
         <!-- Compact Doses Table (Merged) -->
-        <div class="card">
+        <div class="card dose-log-card">
           <div v-if="loading && !stats" class="loading">Loading...</div>
           <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
           <template v-else>
