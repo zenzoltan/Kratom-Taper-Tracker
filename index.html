@@ -38,7 +38,9 @@
       }
       body {
         /* Reserve only the fixed navigation height; the document grows with real content. */
-        --bottom-nav-height: calc(39px + max(8px, env(safe-area-inset-bottom, 0px)));
+        --main-nav-height: calc(39px + max(8px, env(safe-area-inset-bottom, 0px)));
+        --substance-nav-height: 48px;
+        --bottom-nav-height: calc(var(--main-nav-height) + var(--substance-nav-height));
         min-height: 100vh;
         min-height: 100dvh;
         font-family: Arial, Helvetica, sans-serif;
@@ -2655,7 +2657,7 @@
       html.light-mode .mini-svg-meta strong,
       html.light-mode .cone-dates-row strong { color: #1c1c1e; }
 
-      .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 460px; height: var(--bottom-nav-height); z-index: 1100; display: flex; justify-content: space-around; background: #181818; border-top: 1px solid #282828; padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px)); }
+      .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 460px; height: var(--main-nav-height); z-index: 1100; display: flex; justify-content: space-around; background: #181818; border-top: 1px solid #282828; padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px)); }
       .bottom-nav-btn { flex: 1; background: none; border: 0; color: #8e8e8e; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; padding: 4px 0; cursor: pointer; font-family: inherit; }
       .bottom-nav-btn.active { color: #ffffff; }
       .bottom-nav-btn.active svg { stroke-width: 2.6; }
@@ -2664,8 +2666,8 @@
       html.light-mode .bottom-nav-btn { color: #6e6e73; }
       html.light-mode .bottom-nav-btn.active { color: #141416; }
       body { padding-bottom: var(--bottom-nav-height); }
-      .modal-overlay { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
-      .modal-box { max-height: calc(92dvh - 60px); }
+      .modal-overlay { padding-bottom: calc(var(--bottom-nav-height) + 13px); }
+      .modal-box { max-height: calc(92dvh - var(--bottom-nav-height) - 13px); }
       .stash-page { max-width: 360px; }
       .stash-page.stash-summary { overflow:hidden; overscroll-behavior:none; }
       .stash-locked-overlay { touch-action:none; overscroll-behavior:none; }
@@ -2681,13 +2683,21 @@
       .stash-summary .stash-purchase-row { padding:7px 0; }
       .stash-primary-action { width:100%; margin-top:10px; min-height:30px; }
       .stash-editor .stash-form { border-top:0; padding-top:5px; }
-      .substance-selector { display:flex; align-items:center; justify-content:flex-start; gap:5px; color:inherit; background:none; border:0; font:inherit; font-size:12px; font-weight:600; line-height:14px; padding:5px 0; margin:0; min-width:0; max-width:48%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
-      .substance-selector span { color:#888; }
-      .substance-list { display:grid; gap:6px; margin-bottom:12px; max-height:40vh; overflow-y:auto; }
-      .substance-option { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 12px; border:1px solid #ffffff12; border-radius:8px; background:#ffffff08; color:inherit; font:inherit; cursor:pointer; overflow-wrap:anywhere; text-align:left; }
-      .substance-option.active { color:#81c784; border-color:#81c78455; }
-      html.light-mode .substance-option { border-color:#00000018; background:#00000005; }
-      html.light-mode .substance-option.active { color:#16a34a; border-color:#16a34a55; }
+      .substance-nav { position:fixed; left:50%; transform:translateX(-50%); bottom:var(--main-nav-height); width:100%; max-width:460px; height:var(--substance-nav-height); z-index:1100; display:flex; align-items:stretch; background:#181818; border-top:1px solid #282828; padding:2px 6px; gap:4px; }
+      .substance-nav-list { flex:1; min-width:0; display:flex; align-items:stretch; justify-content:safe center; gap:4px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; }
+      .substance-nav-list::-webkit-scrollbar { display:none; }
+      .substance-tab { flex:0 0 68px; min-width:0; border:0; background:none; color:#858585; font:inherit; border-radius:9px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:2px 4px; cursor:pointer; }
+      .substance-tab.active { color:#a5d6a7; background:#81c78419; }
+      .substance-tab svg { flex:none; }
+      .substance-tab-label { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:10px; line-height:12px; }
+      .substance-initial { width:21px; height:21px; border:1.6px solid currentColor; border-radius:6px; display:grid; place-items:center; font-size:11px; font-weight:700; line-height:1; }
+      .substance-nav-add { flex:0 0 42px; border-left:1px solid #ffffff0f; border-radius:0 8px 8px 0; }
+      .substance-tab:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+      html.light-mode .substance-nav { background:#e8e9ed; border-top-color:#d6d8de; }
+      html.light-mode .substance-tab { color:#6e6e73; }
+      html.light-mode .substance-tab.active { color:#287c42; background:#287c4214; }
+      html.light-mode .substance-nav-add { border-left-color:#00000012; }
+      .substance-dialog-overlay { z-index:1200; padding-bottom:max(16px, env(safe-area-inset-bottom, 0px)); }
       .substance-add { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
       .substance-add input { flex:1; min-width:0; text-align:left; }
       .stash-goal { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; margin:4px 0; border-top:1px solid #8883; border-bottom:1px solid #8883; }
@@ -2856,7 +2866,6 @@
         <!-- Timeline -->
         <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
-          <button type="button" class="substance-selector" @click.stop="openSubstances" aria-label="Switch substance">{{ activeSubstance.name }} <span aria-hidden="true">⌄</span></button>
           <span
             v-if="activeSelectedDot"
             class="timeline-selected-readout"
@@ -3103,7 +3112,20 @@
           </div>
         </div>
       </div>
-      <nav class="bottom-nav">
+      <nav class="substance-nav" aria-label="Substances">
+        <div class="substance-nav-list">
+          <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
+            <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
+            <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
+            <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
+            <span class="substance-tab-label">{{ substance.name }}</span>
+          </button>
+        </div>
+        <button type="button" class="substance-tab substance-nav-add" @click="openSubstances" aria-label="Add substance" title="Add substance">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </nav>
+      <nav class="bottom-nav" aria-label="Main navigation">
         <button type="button" class="bottom-nav-btn" :class="{ active: activeTab === 'today' }" @click="goTab('today')" aria-label="Home">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="nav-home" d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>
         </button>
@@ -3702,16 +3724,11 @@
         </div>
       </div>
 
-      <div v-if="showSubstances" class="modal-overlay" @click.self="showSubstances=false">
+      <div v-if="showSubstances" class="modal-overlay substance-dialog-overlay" @click.self="showSubstances=false">
         <div class="modal-box" style="max-width:330px;">
           <div class="modal-header">
-            <span class="modal-title">Substances</span>
+            <span class="modal-title">Add substance</span>
             <button type="button" class="modal-close" @click="showSubstances=false">×</button>
-          </div>
-          <div class="substance-list">
-            <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-option" :class="{active:substance.id===activeSubstance.id}" @click="switchSubstance(substance.id)">
-              <span>{{ substance.name }}</span><span>{{ substance.id===activeSubstance.id ? '✓' : '›' }}</span>
-            </button>
           </div>
           <form class="substance-add" @submit.prevent="addSubstance">
             <input class="modal-num-input" type="text" maxlength="40" v-model="newSubstanceName" placeholder="Substance name" aria-label="Substance name" required>
@@ -4691,6 +4708,7 @@
             if (id===activeSubstance.id) { showSubstances.value=false; return true; }
             try {
               nativeStorage.setItem(SUBSTANCE_ACTIVE_KEY,id);
+              try { sessionStorage.setItem('taper-substance-return-tab',activeTab.value); } catch (_) {}
               // Reinitialize all reactive data, timers, history and cache access
               // together rather than mutating one profile in a running session.
               if (settingsSyncTimer) setTimeout(()=>location.reload(),600);
@@ -12030,6 +12048,16 @@
             loadStats();
             loadHistoryInBackground();
             preloadDaysCache(Math.max(30, tileRange.value));
+            try {
+              const returnTab=sessionStorage.getItem('taper-substance-return-tab');
+              sessionStorage.removeItem('taper-substance-return-tab');
+              if (['statistics','progress','stash'].includes(returnTab)) goTab(returnTab);
+            } catch (_) {}
+            nextTick(()=>{
+              const list=document.querySelector('.substance-nav-list');
+              const selected=list?.querySelector('.substance-tab.active');
+              if (selected && list.scrollWidth>list.clientWidth) list.scrollLeft=Math.max(0,selected.offsetLeft-list.offsetLeft-(list.clientWidth-selected.offsetWidth)/2);
+            });
 
             window.addEventListener('online', () => {
               if (localWriteQueue.value.length > 0) {
