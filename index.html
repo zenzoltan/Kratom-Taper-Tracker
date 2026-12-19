@@ -486,27 +486,6 @@
         -webkit-touch-callout: none;
         transition: box-shadow 0.2s;
       }
-      .preview-box {
-        margin:0 0 6px;
-        padding:0 10px;
-        background:transparent;
-        border:0;
-        font-size:clamp(10px,2.7vw,12px);
-        line-height:1.25;
-        color:#a5d6a7;
-        text-align:left;
-        pointer-events:none;
-      }
-      .preview-grid {
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        gap:5px;
-        white-space:nowrap;
-      }
-      .preview-item {
-        font-weight: 600;
-      }
       .stat-tile.timeline-card {
         grid-column: 1 / -1;
         position: relative;
@@ -2107,12 +2086,6 @@
         color: #111111;
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
       }
-      html.light-mode .preview-grid {
-        color: #6e6e73;
-      }
-      html.light-mode .preview-item {
-        color: #1c1c1e;
-      }
       html.light-mode .dose-input-wrap {
         background: #ffffff;
         border: 0;
@@ -2867,14 +2840,6 @@
           </div>
         </div>
 
-        <div v-if="preview.visible" class="preview-box">
-          <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
-            <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
-            <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
-            <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
-          </div>
-        </div>
-
         <div class="dose-slider-layout">
           <div
             id="doseInputWrap"
@@ -2913,17 +2878,17 @@
           </div>
         </div>
         <!-- Statistics Tile Grid (Merged) -->
-        <div class="stats-grid">
+        <div class="stats-grid" :aria-label="homeTiles.preview ? 'Preview after adding dose (not saved)' : 'Statistics'">
           <div class="stat-tile clickable" @click="openTileInfo('rate')">
             <span class="stat-tile-label">Rate</span>
-            <span class="stat-tile-value" :style="{ color: rateColor }">{{ actualDayRate }}</span>
-            <span class="stat-tile-sub">Target: {{ formatRate(currentRecRate) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+            <span class="stat-tile-value" :style="{ color: homeTiles.rateColor }">{{ homeTiles.rate }}</span>
+            <span class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
           <div class="stat-tile clickable" @click="openTileInfo('elapsed')">
             <span class="stat-tile-label">Elapsed</span>
-            <span class="stat-tile-value">{{ liveElapsed }}</span>
-            <span class="stat-tile-sub"><span v-if="elapsedCountdown" :style="{ color: elapsedCountdown.color }">{{ elapsedCountdown.text }}</span></span>
-            <span v-if="elapsedCountdown && elapsedCountdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: elapsedCountdown.subColor }">{{ elapsedCountdown.subText }}</span></span>
+            <span class="stat-tile-value">{{ homeTiles.elapsed }}</span>
+            <span class="stat-tile-sub"><span v-if="homeTiles.countdown" :style="{ color: homeTiles.countdown.color }">{{ homeTiles.countdown.text }}</span></span>
+            <span v-if="homeTiles.countdown && homeTiles.countdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: homeTiles.countdown.subColor }">{{ homeTiles.countdown.subText }}</span></span>
           </div>
           <div class="stat-tile clickable" @click="openTileInfo('awake')">
             <span class="stat-tile-label">Wake</span>
@@ -2947,18 +2912,18 @@
           </div>
           <div class="stat-tile clickable" @click="openTileInfo('total')">
             <span class="stat-tile-label">Total</span>
-            <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.dailyTotal : '0.00') }}</span>
-            <span class="stat-tile-sub" :style="{ color: eodProjectionColor }">{{ eodProjectionText }}</span>
+            <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.total) }}</span>
+            <span class="stat-tile-sub" :style="{ color: homeTiles.projectionColor }">{{ homeTiles.projection }}</span>
           </div>
           <div class="stat-tile clickable" @click="openTileInfo('average')">
             <span class="stat-tile-label">Average</span>
-            <span class="stat-tile-value">{{ cleanDisplayMass(stats ? stats.avgDose : '0.00 g') }}</span>
-            <span class="stat-tile-sub">Interval: {{ cleanDisplay(stats ? stats.avgInterval : '0:00') }}</span>
+            <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.average) }}</span>
+            <span class="stat-tile-sub">Interval: {{ cleanDisplay(homeTiles.interval) }}</span>
           </div>
           <div class="stat-tile clickable" @click="showTileRangeModal = true">
             <span class="stat-tile-label">On target</span>
-            <span class="stat-tile-value" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span>
-            <span class="stat-tile-sub">Over: {{ overLimitAnalysis.text }}</span>
+            <span class="stat-tile-value" :style="{ color: homeTiles.onTarget.color }">{{ homeTiles.onTarget.text }}</span>
+            <span class="stat-tile-sub">Over: {{ homeTiles.over }}</span>
           </div>
           <!-- Timeline -->
           <div class="stat-tile timeline-card timeline-bar" id="timelineBar"
@@ -6144,20 +6109,22 @@
             isUserModified.value = false;
             if (stats.value) applyDoseRecommendation(stats.value, null, true);
           };
-          const currentCap = computed(() => {
-            const carry = getOvernightCarryContext();
+          const capForTileData = (data=stats.value) => {
+            const carry = getOvernightCarryContext(data);
             if (carry) return carry.cap;
-            const validCount = currentSessionDoses().length;
+            const validCount = currentSessionDoses(data).length;
             const nextDoseNum = Math.min(currentMaxDoses.value, validCount + 1);
             return getDoseCap(doseDate.value, sheetName.value, activeDayType.value, nextDoseNum);
-          });
-          const currentRecRate = computed(() => {
-            const carry = getOvernightCarryContext();
+          };
+          const rateForTileData = (data=stats.value) => {
+            const carry = getOvernightCarryContext(data);
             if (carry) return carry.rate;
-            const validCount = currentSessionDoses().length;
+            const validCount = currentSessionDoses(data).length;
             const nextDoseNum = Math.min(currentMaxDoses.value, validCount + 1);
             return getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, nextDoseNum);
-          });
+          };
+          const currentCap = computed(() => capForTileData());
+          const currentRecRate = computed(() => rateForTileData());
           const getOvernightBufferHours = (dateStr = doseDate.value, profile = sheetName.value, dayType = activeDayType.value) => {
             const rate = getRecommendationRate(dateStr, profile, dayType, 1);
             const firstCap = getDoseCap(dateStr, profile, dayType, 1);
@@ -6293,12 +6260,12 @@
             }
             return net;
           };
-          const getCurrentRawNetNeeded = (data, overrideTimeStr = null, ignoreFutureDoses = false) => {
+          const getCurrentRawNetNeeded = (data, overrideTimeStr = null, ignoreFutureDoses = false, rateOverride=null, manualTimeOverride=isManualTimeSet.value) => {
             if (!personalPlanConfigured()) return null;
             if (bedDayClosed(data, overrideTimeStr || time.value)) return -markedBedOverage();
             const carry = getOvernightCarryContext(data);
             if (carry) {
-              const liveSec = !overrideTimeStr && !isManualTimeSet.value ? new Date().getSeconds() : 0;
+              const liveSec = !overrideTimeStr && !manualTimeOverride ? new Date().getSeconds() : 0;
               return getOvernightRawNet(carry, overrideTimeStr || time.value, ignoreFutureDoses, liveSec);
             }
             if (awaitingOvernightHistory(data) || !data || !data.found) return null;
@@ -6322,7 +6289,7 @@
             const dosesUpToTarget = validDoses.filter(d => d.mins <= targetM);
             const recRate = ignoreFutureDoses
               ? getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value, Math.min(8, dosesUpToTarget.length + 1))
-              : currentRecRate.value;
+              : (rateOverride ?? currentRecRate.value);
 
             const consumedUpToTarget = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate, targetM);
             const firstAwakeUpToTarget = getFirstAwakeDoseTime(dosesUpToTarget, wakeM);
@@ -6333,7 +6300,7 @@
               firstAwakeUpToTarget ? firstAwakeUpToTarget.amount : null
             );
 
-            const liveSec = (!overrideTimeStr && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const liveSec = (!overrideTimeStr && !manualTimeOverride && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
             let net;
             let anchorTimeForFuture;
 
@@ -6564,23 +6531,72 @@
             }
           };
 
-          const actualDayRate = computed(() => {
+          const buildSubmittedStats = (data,submitTime,amountVal) => {
+            const valid = (data?.allDoses || [])
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time)
+              .map(d => ({ time: d.time, amount: getParsedAmount(d.amount) }));
+            valid.push({ time: submitTime, amount: amountVal });
+            valid.sort((a, b) => a.time.localeCompare(b.time));
+
+            const updatedDoses = [];
+            for (let k = 1; k <= 8; k++) {
+              if (k <= valid.length) {
+                const t = valid[k - 1].time;
+                const a = valid[k - 1].amount.toFixed(2);
+                updatedDoses.push({ doseNumber: k, time: t, amount: a, savedTime: t, savedAmount: a, hasData: true });
+              } else {
+                updatedDoses.push({ doseNumber: k, time: '', amount: '', savedTime: '', savedAmount: '', hasData: false });
+              }
+            }
+            const newTot = valid.reduce((s, d) => s + d.amount, 0);
+            const { avgDose, avgInterval } = computeLocalAverages(updatedDoses.filter(d => d.hasData));
+            const baseWake = getBaseWakeTime(data);
+            const bufH = currentBufferHours.value;
+            const effH = baseWake ? getEffectiveHours(baseWake, submitTime, bufH) : bufH;
+
+            return {
+              ...data,
+              found: true,
+              wakeTime: wakeTime.value.trim() || data?.wakeTime || '',
+              dayType: activeDayType.value,
+              allDoses: updatedDoses,
+              dailyTotal: newTot.toFixed(2) + ' g',
+              avgDose,
+              avgInterval,
+              lastDose: {
+                doseNumber: valid.length,
+                time: valid[valid.length - 1].time,
+                amount: valid[valid.length - 1].amount.toFixed(2),
+                awakeTime: '-',
+                diff: '-',
+                rate: (effH && effH > 0) ? (newTot / effH).toFixed(2) : '-'
+              }
+            };
+          };
+          const draftTileStats = computed(() => {
+            if(isPastDate.value || !isUserModified.value || timelineScrubTime.value) return null;
+            const candidate=getParsedAmount(amount.value);
+            const submitTime=String(time.value||'').trim();
+            if(candidate<=0 || parseTimeToMinutes(submitTime)===null)return null;
+            return buildSubmittedStats(stats.value,submitTime,candidate);
+          });
+          const calculateTileRate = (data, recRate, manualTime) => {
             nowTick.value;
-            if (!stats.value || !stats.value.found || (!isPastDate.value && !hasConfirmedWake(stats.value))) return '-';
-            const valid = (stats.value.allDoses || [])
+            if (!data || !data.found || (!isPastDate.value && !hasConfirmedWake(data))) return '-';
+            const valid = (data.allDoses || [])
               .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
               .slice()
               .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
             if (valid.length === 0) return '-';
 
-            const baseWake = getBaseWakeTime(stats.value);
+            const baseWake = getBaseWakeTime(data);
             if (!baseWake) return '-';
             const wakeM = parseTimeToMinutes(baseWake);
 
             let targetTimeStr = (time.value || '').trim();
             if (isPastDate.value) {
               targetTimeStr = valid[valid.length - 1].time;
-            } else if (!isManualTimeSet.value && doseDate.value === getTodayDateStr()) {
+            } else if (!manualTime && doseDate.value === getTodayDateStr()) {
               targetTimeStr = new Date().toTimeString().substring(0, 5);
             }
             if (parseTimeToMinutes(targetTimeStr) === null) {
@@ -6598,7 +6614,7 @@
             });
             if (awakeDoses.length < 2) return '-';
 
-            const liveSec = (!isPastDate.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
+            const liveSec = (!isPastDate.value && !manualTime && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
             const awakeBeforeFirstH = wakeM !== null ? (getEffectiveHours(baseWake, awakeDoses[0].time, 0, 0) || 0) : 0;
             const morningH = Math.max(awakeBeforeFirstH, currentBufferHours.value);
             const windDownH = isPastDate.value ? 0.5 : 0;
@@ -6608,22 +6624,22 @@
             const totalForRate = getEffectiveConsumedSinceWake(
               valid,
               wakeM,
-              currentRecRate.value,
+              recRate,
               filterMaxM
             );
             if (totalForRate <= 0) return '-';
             return formatRate(totalForRate / effHours);
-          });
-
-          const rateColor = computed(() => {
-            const rawRateStr = actualDayRate.value;
+          };
+          const getTileRateColor = (rawRateStr,recRate) => {
             if (rawRateStr === '-') return '#888';
             let rVal = parseFloat(rawRateStr);
             if (isNaN(rVal)) return '#888';
             if (String(rawRateStr).includes('mg/h')) rVal = rVal / 1000;
-            const target = currentRecRate.value;
+            const target = recRate;
             return (rVal <= target + 0.01) ? greenMain.value : '#ef5350';
-          });
+          };
+          const actualDayRate=computed(()=>calculateTileRate(stats.value,currentRecRate.value,isManualTimeSet.value));
+          const rateColor=computed(()=>getTileRateColor(actualDayRate.value,currentRecRate.value));
 
           const liveAwake = computed(() => {
             nowTick.value;
@@ -6781,10 +6797,10 @@
             };
           });
 
-          const liveElapsed = computed(() => {
+          const calculateTileElapsed = data => {
             nowTick.value;
-            const carry = getOvernightCarryContext();
-            const last = (stats.value && stats.value.lastDose) || carry?.current.at(-1) || carry?.previous.at(-1) || carry?.checkpoint?.last;
+            const carry = getOvernightCarryContext(data);
+            const last = (data && data.lastDose) || carry?.current.at(-1) || carry?.previous.at(-1) || carry?.checkpoint?.last;
             if (!last || !last.time) return '-';
             const parts = last.time.split(':');
             if (parts.length < 2) return '-';
@@ -6796,23 +6812,23 @@
             const h = Math.floor(totalMinutes / 60);
             const m = totalMinutes % 60;
             return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, '0')} min`;
-          });
+          };
 
-          const elapsedCountdown = computed(() => {
-            if (bedClosedNow.value) return null;
+          const calculateTileCountdown = (data,cap,rate,manualTime) => {
+            if (!isPastDate.value && (bedDayClosed(data,time.value) || getOvernightCarryContext(data)?.closed)) return null;
             nowTick.value;
-            if (isPastDate.value || doseDate.value !== getTodayDateStr() || !stats.value || !stats.value.found) return null;
-            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
-            const carry = getOvernightCarryContext();
+            if (isPastDate.value || doseDate.value !== getTodayDateStr() || !data || !data.found) return null;
+            const validDoses = (data.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            const carry = getOvernightCarryContext(data);
             if (carry ? carry.used >= carry.max : validDoses.length >= currentMaxDoses.value) return null;
 
-            const recRate = currentRecRate.value;
+            const recRate = rate;
             if (!recRate || recRate <= 0) return null;
 
-            const rawNet = getCurrentRawNetNeeded(stats.value);
+            const rawNet = getCurrentRawNetNeeded(data,null,false,rate,manualTime);
             if (rawNet === null) return null;
 
-            const nextCap = currentCap.value;
+            const nextCap = cap;
 
             if (rawNet < -0.005) {
               const minsToZero = Math.ceil((Math.abs(rawNet) / recRate) * 60);
@@ -6830,7 +6846,9 @@
               return { text: `Max in ${formatMinutesToHM(minsToMax)}`, color: greenMain.value };
             }
             return null;
-          });
+          };
+          const liveElapsed=computed(()=>calculateTileElapsed(stats.value));
+          const elapsedCountdown=computed(()=>calculateTileCountdown(stats.value,currentCap.value,currentRecRate.value,isManualTimeSet.value));
 
           const formatClockFromNow = (addMins) => {
             const d = new Date(Date.now() + Math.max(0, addMins) * 60000);
@@ -7060,33 +7078,31 @@
               reduced,pct:Math.min(100,Math.round((elapsed+1)/stepDays*100))};
           });
 
-          const eodProjectionText = computed(() => {
+          const calculateTileProjection = (data,cap) => {
             nowTick.value;
-            if (!stats.value || !stats.value.found) return '';
-            const valid = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0);
-            if (!hasTwoAwakeDosesToday(stats.value, doseDate.value)) return '';
-            if (currentSessionDoses().length >= currentMaxDoses.value) return '';
-            const baseWake = getBaseWakeTime(stats.value);
+            if (!data || !data.found) return '';
+            const valid = (data.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0);
+            if (!hasTwoAwakeDosesToday(data, doseDate.value)) return '';
+            if (currentSessionDoses(data).length >= currentMaxDoses.value) return '';
+            const baseWake = getBaseWakeTime(data);
             if (!baseWake) return 'Est: -';
 
             const recRate = getDailyTargetRate(doseDate.value, sheetName.value, activeDayType.value);
-            const cap = currentCap.value;
             if (!recRate || recRate <= 0) return 'Est: -';
 
             const consumedTotal = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
-            const remainingSlots = Math.max(0, currentMaxDoses.value - currentSessionDoses().length);
+            const remainingSlots = Math.max(0, currentMaxDoses.value - currentSessionDoses(data).length);
             const effH = 16 + getBufferHoursForDay(sheetName.value, activeDayType.value);
             const rawNet = (effH * recRate) - consumedTotal;
             const addable = rawNet > 0 ? Math.min(rawNet, remainingSlots * cap) : 0;
             const projVal = consumedTotal + addable;
             return `Est: ${formatMass(projVal)}`;
-          });
+          };
 
-          const eodProjectionColor = computed(() => {
+          const calculateTileProjectionColor = (data,textVal) => {
             nowTick.value;
             historyCacheVersion.value;
-            if (!stats.value || !stats.value.found) return '#787878';
-            const textVal = eodProjectionText.value;
+            if (!data || !data.found) return '#787878';
             if (textVal === '' || textVal === 'Est: -') return '#787878';
             const parts = textVal.split(' ');
             if (parts.length < 2) return '#787878';
@@ -7110,7 +7126,9 @@
             if (estNum > avg7d + 0.005) return '#ef5350';
             if (estNum < avg7d - 0.005) return greenMain.value;
             return '#888';
-          });
+          };
+          const eodProjectionText=computed(()=>calculateTileProjection(stats.value,currentCap.value));
+          const eodProjectionColor=computed(()=>calculateTileProjectionColor(stats.value,eodProjectionText.value));
 
           const preview = computed(() => {
             nowTick.value;
@@ -8591,47 +8609,8 @@
             ensureLocalStatsObj();
 
             const submitTime = time.value.trim();
-            const valid = (stats.value.allDoses || [])
-              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time)
-              .map(d => ({ time: d.time, amount: getParsedAmount(d.amount) }));
-            valid.push({ time: submitTime, amount: amountVal });
-            valid.sort((a, b) => a.time.localeCompare(b.time));
-
-            const updatedDoses = [];
-            for (let k = 1; k <= 8; k++) {
-              if (k <= valid.length) {
-                const t = valid[k - 1].time;
-                const a = valid[k - 1].amount.toFixed(2);
-                updatedDoses.push({ doseNumber: k, time: t, amount: a, savedTime: t, savedAmount: a, hasData: true });
-              } else {
-                updatedDoses.push({ doseNumber: k, time: '', amount: '', savedTime: '', savedAmount: '', hasData: false });
-              }
-            }
-            const newTot = valid.reduce((s, d) => s + d.amount, 0);
-            const { avgDose, avgInterval } = computeLocalAverages(updatedDoses.filter(d => d.hasData));
-            const baseWake = getBaseWakeTime(stats.value);
-            const bufH = currentBufferHours.value;
-            const effH = baseWake ? getEffectiveHours(baseWake, submitTime, bufH) : bufH;
-
-            stats.value = {
-              ...stats.value,
-              found: true,
-              wakeTime: wakeTime.value.trim() || stats.value.wakeTime || '',
-              dayType: activeDayType.value,
-              allDoses: updatedDoses,
-              dailyTotal: newTot.toFixed(2) + ' g',
-              avgDose,
-              avgInterval,
-              lastDose: {
-                doseNumber: valid.length,
-                time: valid[valid.length - 1].time,
-                amount: valid[valid.length - 1].amount.toFixed(2),
-                awakeTime: '-',
-                diff: '-',
-                rate: (effH && effH > 0) ? (newTot / effH).toFixed(2) : '-'
-              }
-            };
-            tableDoses.value = updatedDoses.map(d => ({ ...d }));
+            stats.value = buildSubmittedStats(stats.value,submitTime,amountVal);
+            tableDoses.value = stats.value.allDoses.map(d => ({ ...d }));
             saveToLocalCache(sheetName.value, doseDate.value, stats.value);
             applyDoseRecommendation(stats.value);
             checkAndScheduleDoseNotifications();
@@ -10369,8 +10348,8 @@
             return `Avg: ${hh}:${mm}`;
           });
 
-          const onTargetSummary = computed(() => {
-            const validDays = mainRangeRateDays.value.filter(d => d.hasData && d.targetVal > 0);
+          const summarizeTargetDays = days => {
+            const validDays = days.filter(d => d.hasData && d.targetVal > 0);
             if (!validDays.length) return { text: '-', color: '#666' };
             const tol = 0.015;
             const onCount = validDays.filter(d => d.val <= d.targetVal + tol).length;
@@ -10378,7 +10357,8 @@
             const neutralMid = themeMode.value === 'light' ? '#1c1c1e' : '#fff';
             const color = pct >= 70 ? greenMain.value : (pct >= 40 ? neutralMid : '#ef5350');
             return { text: `${onCount}/${validDays.length}d - ${pct}%`, color };
-          });
+          };
+          const onTargetSummary=computed(()=>summarizeTargetDays(mainRangeRateDays.value));
 
           const onTargetDetails = computed(() => {
             const validDays = mainRangeRateDays.value.filter(d => d.hasData && d.targetVal > 0);
@@ -10402,21 +10382,11 @@
             };
           });
 
-          const overLimitAnalysis = computed(() => {
-            historyCacheVersion.value;
-            settingsVersion.value;
-            const validDays = mainRangeDays.value.filter(d => d.hasData);
-            if (!validDays.length) return { text: '-' };
-
-            let totalOver = 0;
-
-            for (const day of validDays) {
-              const cached = (day.date === doseDate.value && stats.value && stats.value.found)
-                ? stats.value
-                : safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${day.date}`, true);
-              if (!cached || !cached.found || !Array.isArray(cached.allDoses)) continue;
+          const countDayOver = (day,cached) => {
+            if(!cached?.found || !Array.isArray(cached.allDoses))return 0;
+            let totalOver=0;
               const baseWake = getBaseWakeForStats(cached);
-              if (!baseWake) continue;
+              if (!baseWake) return 0;
 
               const dt = normalizeDayType(sheetName.value, day.date, cached.dayType);
               const doses = cached.allDoses
@@ -10453,9 +10423,19 @@
                   totalOver++;
                 }
               });
+            return totalOver;
+          };
+          const overLimitAnalysis = computed(() => {
+            historyCacheVersion.value;
+            settingsVersion.value;
+            const validDays=mainRangeDays.value.filter(d=>d.hasData);
+            if(!validDays.length)return {text:'-'};
+            let totalOver=0;
+            for(const day of validDays){
+              const data=(day.date===doseDate.value && stats.value?.found)?stats.value:safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${day.date}`,true);
+              totalOver+=countDayOver(day,data);
             }
-
-            return { text: String(totalOver) };
+            return {text:String(totalOver)};
           });
 
           const chartStats = computed(() => {
@@ -12159,6 +12139,32 @@
           });
           const progressViewingNow = computed(() => !progressRefDate.value || progressRefDate.value === getTodayDateStr());
 
+          const homeTiles = computed(() => {
+            const draft=draftTileStats.value;
+            if(!draft)return {preview:false,rate:actualDayRate.value,rateColor:rateColor.value,target:currentRecRate.value,elapsed:liveElapsed.value,countdown:elapsedCountdown.value,total:stats.value?.dailyTotal||'0.00',average:stats.value?.avgDose||'0.00 g',interval:stats.value?.avgInterval||'0:00',projection:eodProjectionText.value,projectionColor:eodProjectionColor.value,onTarget:onTargetSummary.value,over:overLimitAnalysis.value.text};
+            const cap=capForTileData(draft),target=rateForTileData(draft);
+            const rate=calculateTileRate(draft,target,false);
+            const projection=calculateTileProjection(draft,cap);
+            let onTarget=onTargetSummary.value,over=overLimitAnalysis.value.text;
+            const today=getTodayDateStr();
+            const oldRateDay=mainRangeRateDays.value.find(d=>d.date===today);
+            const oldTotalDay=mainRangeDays.value.find(d=>d.date===today);
+            const snap=hasTwoAwakeDosesToday(draft,today)?getFullDaySnapshot(draft,today):null;
+            if(oldRateDay && oldTotalDay && snap && snap.total>0){
+              let parsedRate=rate==='-'?null:parseFloat(rate)/(rate.includes('mg/h')?1000:1);
+              if(!(parsedRate>0)){
+                const awake=getCurrentAwakeMinutes(draft,today);
+                const live=awake!==null&&awake>0?getSnapshotAtAwakeMinutes(draft,awake,today):null;
+                parsedRate=live?.rate>0?live.rate:snap.rate;
+              }
+              const projectedDay={...oldRateDay,hasData:parsedRate>0,val:parsedRate,dayType:activeDayType.value,targetVal:getDailyTargetRate(today,sheetName.value,activeDayType.value)};
+              onTarget=summarizeTargetDays(mainRangeRateDays.value.map(d=>d.date===today?projectedDay:d));
+              const prevCount=oldTotalDay.hasData?countDayOver(oldTotalDay,stats.value):0;
+              const draftCount=countDayOver({...oldTotalDay,dayType:activeDayType.value},draft);
+              over=String(Math.max(0,(parseInt(over,10)||0)-prevCount+draftCount));
+            }
+            return {preview:true,rate,rateColor:getTileRateColor(rate,target),target,elapsed:calculateTileElapsed(draft),countdown:calculateTileCountdown(draft,cap,target,false),total:draft.dailyTotal,average:draft.avgDose,interval:draft.avgInterval,projection,projectionColor:calculateTileProjectionColor(draft,projection),onTarget,over};
+          });
           const showModesConfig = ref(false);
           const weekdayRows = [{ dow: 1, label: 'Monday' }, { dow: 2, label: 'Tuesday' }, { dow: 3, label: 'Wednesday' }, { dow: 4, label: 'Thursday' }, { dow: 5, label: 'Friday' }, { dow: 6, label: 'Saturday' }, { dow: 0, label: 'Sunday' }];
           const revealSelectedSubstance=()=>nextTick(()=>{
@@ -12345,6 +12351,7 @@
 
           return {
             appUpdateAvailable, appReloading, appUpdateStatus, reloadAppUpdate,
+            homeTiles,
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
