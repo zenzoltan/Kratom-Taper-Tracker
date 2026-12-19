@@ -654,6 +654,50 @@
         margin-top: 6px;
         text-align: left;
       }
+      /* Home layout editing: no extra controls in the normal view. */
+      .stats-grid > [data-home-tile] {
+        touch-action: none;
+        -webkit-touch-callout: none;
+        user-select: none;
+      }
+      .stats-grid.home-reordering > [data-home-tile] {
+        position: relative;
+        cursor: grab;
+        outline: 1px dashed #888;
+        outline-offset: -2px;
+      }
+      .stats-grid.home-reordering > [data-home-tile] * {
+        pointer-events: none !important;
+      }
+      .stats-grid.home-reordering > [data-home-dragging="true"] {
+        opacity: .55;
+        cursor: grabbing;
+        outline: 2px solid #999;
+      }
+      .stats-grid.home-reordering > [data-home-drop="true"] {
+        outline: 2px solid #aeb8c5;
+        outline-offset: -2px;
+      }
+      .home-layout-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        color: #999;
+        font-size: 11px;
+      }
+      .home-layout-actions span { flex: 1; text-align: left; }
+      .home-layout-actions button {
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 12px;
+        background: #292929;
+        color: #eee;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      html.light-mode .home-layout-actions button { background: #e4e6ea; color: #222; }
       .stat-tile {
         background: #1f1f1f;
         border-radius: 10px;
@@ -2842,19 +2886,24 @@
         </div>
 
         <!-- Statistics Tile Grid (Merged) -->
-        <div class="stats-grid" :aria-label="homeTiles.preview ? 'Preview after adding dose (not saved)' : 'Statistics'">
-          <div class="stat-tile clickable" @click="openTileInfo('rate')">
+        <div class="stats-grid" :class="{ 'home-reordering': homeReordering }"
+          :aria-label="homeReordering ? 'Reorder home tiles' : (homeTiles.preview ? 'Preview after adding dose (not saved)' : 'Statistics')"
+          @pointerdown.capture="onHomePointerDown" @pointermove.capture="onHomePointerMove"
+          @pointerup.capture="onHomePointerUp" @pointercancel.capture="onHomePointerCancel"
+          @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
+          @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
+          <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')">
             <span class="stat-tile-label">Rate</span>
             <span class="stat-tile-value" :style="{ color: homeTiles.rateColor }">{{ homeTiles.rate }}</span>
             <span class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
-          <div class="stat-tile clickable" @click="openTileInfo('elapsed')">
+          <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile clickable" @click="openTileInfo('elapsed')">
             <span class="stat-tile-label">Elapsed</span>
             <span class="stat-tile-value">{{ homeTiles.elapsed }}</span>
             <span class="stat-tile-sub"><span v-if="homeTiles.countdown" :style="{ color: homeTiles.countdown.color }">{{ homeTiles.countdown.text }}</span></span>
             <span v-if="homeTiles.countdown && homeTiles.countdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: homeTiles.countdown.subColor }">{{ homeTiles.countdown.subText }}</span></span>
           </div>
-          <div class="stat-tile clickable" @click="openTileInfo('awake')">
+          <div data-home-tile="awake" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile clickable" @click="openTileInfo('awake')">
             <span class="stat-tile-label">Wake</span>
             <input
               type="text"
@@ -2874,22 +2923,22 @@
             <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
             <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
           </div>
-          <div class="stat-tile clickable" @click="openTileInfo('total')">
+          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
             <span class="stat-tile-label">Total</span>
             <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.total) }}</span>
             <span class="stat-tile-sub" :style="{ color: homeTiles.projectionColor }">{{ homeTiles.projection }}</span>
           </div>
-          <div class="stat-tile clickable" @click="openTileInfo('average')">
+          <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
             <span class="stat-tile-label">Average</span>
             <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.average) }}</span>
             <span class="stat-tile-sub">Interval: {{ cleanDisplay(homeTiles.interval) }}</span>
           </div>
-          <div class="stat-tile clickable" @click="showTileRangeModal = true">
+          <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile clickable" @click="showTileRangeModal = true">
             <span class="stat-tile-label">On target</span>
             <span class="stat-tile-value" :style="{ color: homeTiles.onTarget.color }">{{ homeTiles.onTarget.text }}</span>
             <span class="stat-tile-sub">Over: {{ homeTiles.over }}</span>
           </div>
-          <div class="dose-slider-layout">  
+          <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">  
             <div  
               id="doseInputWrap"  
               class="dose-input-wrap"  
@@ -2927,7 +2976,7 @@
             </div>  
           </div>  
           <!-- Timeline -->
-          <div class="stat-tile timeline-card timeline-bar" id="timelineBar"
+          <div data-home-tile="timeline" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar" id="timelineBar"
             @pointerdown="onTimelinePointerDown"
             @pointermove="onTimelinePointerMove"
             @pointerup="onTimelinePointerUp"
@@ -3016,6 +3065,12 @@
             <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
           </div>
           </div>
+        </div>
+
+        <div v-if="homeReordering" class="home-layout-actions">
+          <span>Drag tiles to rearrange</span>
+          <button type="button" @click="resetHomeLayout">Reset</button>
+          <button type="button" @click="finishHomeLayout">Done</button>
         </div>
 
         <!-- Compact Doses Table (Merged) -->
@@ -7675,6 +7730,182 @@
             try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
           };
 
+          // One device-wide layout, independent of profile/substance and dosing data.
+          const HOME_LAYOUT_KEY = 'taper_home_layout_v1';
+          const defaultHomeOrder = ['rate','elapsed','awake','total','average','target','dose','timeline'];
+          const isWideHomeTile = id => id === 'dose' || id === 'timeline';
+          const homeRows = order => {
+            const rows = [];
+            for (const id of order) {
+              const last = rows[rows.length - 1];
+              if (isWideHomeTile(id) || !last || isWideHomeTile(last[0]) || last.length === 3) rows.push([id]);
+              else last.push(id);
+            }
+            return rows;
+          };
+          const validHomeOrder = order => Array.isArray(order) && order.length === defaultHomeOrder.length
+            && new Set(order).size === defaultHomeOrder.length && defaultHomeOrder.every(id => order.includes(id))
+            && homeRows(order).every(row => isWideHomeTile(row[0]) || row.length === 3);
+          let savedHomeOrder;
+          try { savedHomeOrder = JSON.parse(nativeStorage.getItem(HOME_LAYOUT_KEY)); } catch (_) {}
+          const homeTileOrder = ref(validHomeOrder(savedHomeOrder) ? savedHomeOrder : [...defaultHomeOrder]);
+          const homeReordering = ref(false);
+          const homeDragId = ref(null);
+          const homeDropIds = ref([]);
+          let homeGesture = null;
+          let homeDropId = null;
+          const saveHomeOrder = order => {
+            homeTileOrder.value = order;
+            try { nativeStorage.setItem(HOME_LAYOUT_KEY, JSON.stringify(order)); } catch (_) {}
+          };
+          const reorderHomeTiles = (source, target) => {
+            if (!source || !target || source === target) return;
+            const order = [...homeTileOrder.value];
+            if (!isWideHomeTile(source)) {
+              if (isWideHomeTile(target)) return;
+              const a = order.indexOf(source), b = order.indexOf(target);
+              if (a < 0 || b < 0) return;
+              [order[a],order[b]] = [order[b],order[a]];
+              saveHomeOrder(order);
+              return;
+            }
+            const rows = homeRows(order);
+            const from = rows.findIndex(row => row.includes(source));
+            const to = rows.findIndex(row => row.includes(target));
+            if (from < 0 || to < 0 || from === to) return;
+            const moving = rows.splice(from,1)[0];
+            rows.splice(to,0,moving);
+            saveHomeOrder(rows.flat());
+          };
+          const stopHomeEvent = e => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); };
+          const clearHomeGesture = () => {
+            const g = homeGesture;
+            if (g) clearTimeout(g.timer);
+            homeGesture = null;
+            homeDragId.value = null;
+            homeDropId = null;
+            homeDropIds.value = [];
+            if (g?.active) {
+              try { if (g.grid.hasPointerCapture(g.pointerId)) g.grid.releasePointerCapture(g.pointerId); } catch (_) {}
+            }
+          };
+          const finishHomeLayout = () => {
+            clearHomeGesture();
+            homeReordering.value = false;
+          };
+          const resetHomeLayout = () => {
+            clearHomeGesture();
+            saveHomeOrder([...defaultHomeOrder]);
+          };
+          const homeTargetAt = (g, x, y) => {
+            const area = g.grid.getBoundingClientRect();
+            if (x < area.left || x > area.right || y < area.top || y > area.bottom) return null;
+            let nearest = null, distance = Infinity;
+            for (const tile of g.grid.querySelectorAll(':scope > [data-home-tile]')) {
+              const r = tile.getBoundingClientRect();
+              const dx = Math.max(r.left - x, 0, x - r.right);
+              const dy = Math.max(r.top - y, 0, y - r.bottom);
+              const d = dx*dx + dy*dy;
+              if (d < distance) { distance = d; nearest = tile.dataset.homeTile; }
+            }
+            if (nearest === g.id || (!isWideHomeTile(g.id) && isWideHomeTile(nearest))) return null;
+            return nearest;
+          };
+          const updateHomeDrop = (g,x,y) => {
+            homeDropId = homeTargetAt(g,x,y);
+            homeDropIds.value = !homeDropId ? [] : isWideHomeTile(g.id)
+              ? (homeRows(homeTileOrder.value).find(row => row.includes(homeDropId)) || [])
+              : [homeDropId];
+          };
+          const beginHomeDrag = g => {
+            if (homeGesture !== g) return;
+            // Transfer capture from slider/timeline to the grid. Their own
+            // pointer handlers must not run again during this drag.
+            try { g.grid.setPointerCapture(g.pointerId); } catch (_) { clearHomeGesture(); return; }
+            g.active = true;
+            if (!homeReordering.value) {
+              if (g.id === 'dose') {
+                isDraggingDose.value = false;
+                doseDidDrag = false;
+                if (g.hadDoseReset) scheduleDoseAutoReset();
+              } else if (g.id === 'timeline') {
+                isScrubbingTimeline = false;
+                amount.value = g.timeline.amount;
+                isScrubbingPast.value = g.timeline.past;
+                timelineScrubPercent.value = g.timeline.percent;
+                timelineScrubTime.value = g.timeline.time;
+                ghostTimelineDots.value = g.timeline.ghosts;
+                selectedTimelineDot.value = g.timeline.selected;
+              }
+            }
+            homeReordering.value = true;
+            homeDragId.value = g.id;
+          };
+          const onHomePointerDown = e => {
+            if (e.isPrimary === false || e.button !== 0 || homeGesture) {
+              if (homeReordering.value || homeGesture?.active) stopHomeEvent(e);
+              return;
+            }
+            const tile = e.target.closest('[data-home-tile]');
+            const grid = e.currentTarget;
+            if (!tile || tile.parentElement !== grid) return;
+            if (!homeReordering.value && e.target.closest('button,input,textarea,select,a,[contenteditable]')) return;
+            const g = { id:tile.dataset.homeTile, grid, pointerId:e.pointerId,
+              x:e.clientX, y:e.clientY, active:false, timer:null,
+              hadDoseReset:!!doseResetTimer,
+              timeline:{amount:amount.value,past:isScrubbingPast.value,percent:timelineScrubPercent.value,
+                time:timelineScrubTime.value,ghosts:ghostTimelineDots.value,selected:selectedTimelineDot.value} };
+            homeGesture = g;
+            if (homeReordering.value) { stopHomeEvent(e); beginHomeDrag(g); }
+            else g.timer = setTimeout(() => beginHomeDrag(g), 600);
+          };
+          const onHomePointerMove = e => {
+            const g = homeGesture;
+            if (!g || g.pointerId !== e.pointerId) {
+              if (homeReordering.value) stopHomeEvent(e);
+              return;
+            }
+            if (!g.active) {
+              // Movement first means the original slider/scrub gesture wins.
+              if (Math.hypot(e.clientX-g.x,e.clientY-g.y) > 8) clearHomeGesture();
+              return;
+            }
+            stopHomeEvent(e);
+            updateHomeDrop(g,e.clientX,e.clientY);
+          };
+          const onHomePointerUp = e => {
+            const g = homeGesture;
+            if (!g || g.pointerId !== e.pointerId) {
+              if (homeReordering.value) stopHomeEvent(e);
+              return;
+            }
+            if (g.active) {
+              stopHomeEvent(e);
+              updateHomeDrop(g,e.clientX,e.clientY);
+              if (homeDropId) reorderHomeTiles(g.id,homeDropId);
+            }
+            clearHomeGesture();
+          };
+          const onHomePointerCancel = e => {
+            const g = homeGesture;
+            if (!g || g.pointerId !== e.pointerId) {
+              if (homeReordering.value) stopHomeEvent(e);
+              return;
+            }
+            if (g.active) stopHomeEvent(e);
+            clearHomeGesture();
+          };
+          const onHomePointerLeave = e => {
+            if (homeGesture && !homeGesture.active && homeGesture.pointerId === e.pointerId) clearHomeGesture();
+          };
+          const onHomeLostCapture = e => {
+            if (e.target === e.currentTarget && homeGesture?.active && homeGesture.pointerId === e.pointerId) clearHomeGesture();
+          };
+          const onHomeTileClick = e => { if (homeReordering.value) stopHomeEvent(e); };
+          const onHomeContextMenu = e => {
+            if (homeReordering.value || (e.target.closest('[data-home-tile]') && !e.target.closest('input,textarea'))) stopHomeEvent(e);
+          };
+
           const timelineHourLabels = computed(() => ['00', '06', '12', '18', '24']);
 
           const activeTableDoses = computed(() => {
@@ -12117,6 +12348,7 @@
 
           const activeTab = computed(() => showStashView.value ? 'stash' : (showStatsModal.value ? 'statistics' : (showProgressView.value ? 'progress' : 'today')));
           const goTab = (t) => {
+            finishHomeLayout();
             showStatsModal.value = false; showProgressView.value = false; showStashView.value = false; showCalendarModal.value = false; showSettingsModal.value = false;
             showTileRangeModal.value = false; activeTileInfoModal.value = null; showModesConfig.value = false;
             if (t === 'stash') { resetStashForm(); stashPane.value='summary'; showStashView.value = true; loadHistoryInBackground(); if (!getSharedStashObj()?.amount) loadOtherProfileData(); }
@@ -12352,7 +12584,10 @@
 
           return {
             appUpdateAvailable, appReloading, appUpdateStatus, reloadAppUpdate,
-            homeTiles,
+            homeTiles, homeTileOrder, homeReordering, homeDragId, homeDropIds,
+            onHomePointerDown, onHomePointerMove, onHomePointerUp, onHomePointerCancel,
+            onHomePointerLeave, onHomeLostCapture, onHomeTileClick, onHomeContextMenu,
+            resetHomeLayout, finishHomeLayout,
             activeError, copyFeedback, copyErrorReport, dismissError,
             sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
