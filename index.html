@@ -678,7 +678,7 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 6px;
-        margin-top: 22px;
+        margin-top: 6px;
         text-align: left;
       }
       .stat-tile {
@@ -2878,7 +2878,7 @@
           <div
             id="doseInputWrap"
             class="dose-input-wrap"
-            :class="{ 'dose-fill-strong': doseFillStrong, 'dose-fill-complete': doseFillStrong && doseFillPercent >= 96 }"
+            :class="{ 'dose-fill-strong': doseFillHighContrast, 'dose-fill-complete': doseFillHighContrast && doseFillPercent >= 96 }"
             @click.stop="onDoseWrapClick"
             @pointerdown="onDosePointerDown"
             @pointermove="onDosePointerMove"
@@ -2889,8 +2889,8 @@
             <div v-if="preview.visible" class="preview-box">
               <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
                 <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
-                <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: doseFillStrong ? (preview.weekDiffColor === '#ef5350' ? '#782020' : '#17391f') : preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
-                <div>Rate: <span class="preview-item" :style="{ color: doseFillStrong && doseFillPercent >= 96 ? (preview.rateColor === '#ef5350' ? '#782020' : '#17391f') : preview.rateColor }">{{ preview.rateText }}</span></div>
+                <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: doseFillHighContrast ? (preview.weekDiffColor === '#ef5350' ? '#782020' : '#17391f') : preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
+                <div>Rate: <span class="preview-item" :style="{ color: doseFillHighContrast && doseFillPercent >= 96 ? (preview.rateColor === '#ef5350' ? '#782020' : '#17391f') : preview.rateColor }">{{ preview.rateText }}</span></div>
               </div>
             </div>
             <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended" aria-label="Reset to recommended dose">
@@ -2906,7 +2906,7 @@
               inputmode="numeric"
               enterkeyhint="done"
               :value="formatDisplayAmountStr(amount)"
-              :style="{ color: isScrubbingPast ? '#8e8e8e' : (isAmountNegative ? '#ef5350' : (doseFillStrong ? '#162519' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
+              :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
               @input="onAmountInput"
               @keydown.enter.prevent="autoSubmit"
               @blur="handleAmountBlur"
@@ -6458,7 +6458,7 @@
             nowTick.value;
             const isLight = themeMode.value === 'light';
             const greenFill = percent => 'rgba('+(isLight?'22, 163, 74':'129, 199, 132')+', '+Math.min(1,Math.max(0,percent/100))+')';
-            const redFill = isLight ? 'rgba(239, 83, 80, 0.36)' : 'rgba(239, 83, 80, 0.26)';
+            const redFill = percent => 'rgba(239, 83, 80, '+Math.min(1,Math.max(0.08,percent/100))+')';
             const cap = currentCap.value;
             if (isPastDate.value || cap <= 0) {
               return { percent: 0, color: greenFill(0), isRed:false };
@@ -6468,11 +6468,13 @@
               const typedVal = Math.abs(getParsedAmount(amount.value));
               const percent = Math.min(100, Math.max(0, (typedVal / cap) * 100));
               const rawNet = (stats.value && stats.value.found) ? getCurrentRawNetNeeded(stats.value) : null;
-              const isOver = rawNet !== null && typedVal > rawNet + 0.005;
+              const excess=Math.max(0,typedVal-Math.min(cap,rawNet===null?cap:rawNet));
+              const isOver=excess>0.005;
+              const redPercent=Math.min(100,excess/cap*100);
 
               return {
                 percent,
-                color: isOver ? redFill : greenFill(percent), isRed:isOver
+                color: isOver ? redFill(redPercent) : greenFill(percent), isRed:isOver, redPercent
               };
             }
 
@@ -6481,26 +6483,32 @@
               if (rawNet !== null) {
                 const typedVal = getParsedAmount(amount.value);
                 const projected = rawNet - (typedVal > 0 ? typedVal : 0);
-                const isNeg = projected < -0.005;
-                const percent = Math.min(100, Math.max(0, (Math.abs(projected) / cap) * 100));
+                const excess=Math.max(0,-projected,typedVal-cap);
+                const isNeg=excess>0.005;
+                const redPercent=Math.min(100,excess/cap*100);
+                const percent=isNeg?redPercent:Math.min(100,Math.max(0,Math.abs(projected)/cap*100));
                 return {
                   percent,
-                  color: isNeg ? redFill : greenFill(percent), isRed:isNeg
+                  color: isNeg ? redFill(redPercent) : greenFill(percent), isRed:isNeg, redPercent
                 };
               }
             }
 
             const amtVal = Math.abs(getParsedAmount(amount.value));
             const percent = amtVal > 0 ? Math.min(100, Math.max(0, (amtVal / cap) * 100)) : 0;
+            const excess=isAmountNegative.value?amtVal:Math.max(0,amtVal-cap);
+            const isRed=isAmountNegative.value||excess>0.005;
+            const redPercent=Math.min(100,excess/cap*100);
             return {
               percent,
-              color: isAmountNegative.value ? redFill : greenFill(percent), isRed:isAmountNegative.value
+              color: isRed ? redFill(redPercent) : greenFill(percent), isRed, redPercent
             };
           });
 
           const doseFillPercent = computed(() => doseFillState.value.percent);
           const doseFillColor = computed(() => doseFillState.value.color);
           const doseFillStrong = computed(() => !doseFillState.value.isRed && doseFillState.value.percent>=70);
+          const doseFillHighContrast = computed(() => doseFillStrong.value || (doseFillState.value.isRed && doseFillState.value.redPercent>=65 && doseFillState.value.percent>=65));
 
           const DOSE_DRAG_DEADZONE_PX = 10;
           const DOSE_SLIDER_SENSITIVITY = 0.4;
@@ -12352,7 +12360,7 @@
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
-            softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
+            softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate, formattedDoseDate,
