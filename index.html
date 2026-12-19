@@ -39,8 +39,7 @@
       body {
         /* Reserve only the fixed navigation height; the document grows with real content. */
         --main-nav-height: calc(39px + max(8px, env(safe-area-inset-bottom, 0px)));
-        --substance-nav-height: 44px;
-        --bottom-nav-height: calc(var(--main-nav-height) + var(--substance-nav-height));
+        --bottom-nav-height: var(--main-nav-height);
         min-height: 100vh;
         min-height: 100dvh;
         font-family: Arial, Helvetica, sans-serif;
@@ -506,8 +505,8 @@
       .timeline-card {
         background: transparent;
         border-radius: 0;
-        padding: 18px 0 0 0;
-        margin-top: 14px;
+        padding: 0;
+        margin-top: 10px;
         text-align: left;
       }
       .timeline-header {
@@ -515,13 +514,17 @@
         justify-content: space-between;
         gap: 8px;
         align-items: center;
-        margin-bottom: 2px;
+        margin-bottom: 4px;
         padding-right: 6px;
-        height: 14px;
+        min-height: 36px;
         line-height: 14px;
-        transform: translateY(-16px);
       }
       .timeline-selected-readout {
+        flex:0 1 auto;
+        min-width:0;
+        max-width:55%;
+        overflow:hidden;
+        text-overflow:ellipsis;
         margin-left:auto;
         text-align:right;
         white-space:nowrap;
@@ -2694,17 +2697,16 @@
       .stash-summary .stash-purchase-row { padding:7px 0; }
       .stash-primary-action { width:100%; margin-top:10px; min-height:30px; }
       .stash-editor .stash-form { border-top:0; padding-top:5px; }
-      .substance-nav { position:fixed; left:50%; transform:translateX(-50%); bottom:var(--main-nav-height); width:100%; max-width:460px; height:var(--substance-nav-height); z-index:1100; display:flex; background:#181818; border-top:1px solid #282828; }
+      .substance-nav { display:flex; flex:1 1 0; min-width:0; height:36px; border:0; background:transparent; }
       .substance-nav-list { position:relative; flex:1; min-width:0; display:flex; align-items:stretch; justify-content:flex-start; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; }
       .substance-nav-list::-webkit-scrollbar { display:none; }
-      .substance-tab { flex:0 0 56px; min-width:0; border:0; background:none; color:#8e8e8e; font:inherit; display:flex; align-items:center; justify-content:center; padding:4px 0; cursor:pointer; }
+      .substance-tab { flex:0 0 42px; min-width:0; border:0; background:none; color:#8e8e8e; font:inherit; display:flex; align-items:center; justify-content:center; padding:4px 0; cursor:pointer; }
       .substance-tab.active { color:#ffffff; }
       .substance-tab svg { flex:none; stroke-width:1.8; }
       .substance-tab.active svg { stroke-width:2.6; }
       .substance-initial { width:21px; height:21px; border:1.8px solid currentColor; border-radius:6px; display:grid; place-items:center; font-size:11px; font-weight:500; line-height:1; }
       .substance-tab.active .substance-initial { border-width:2.6px; font-weight:800; }
       .substance-tab:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
-      html.light-mode .substance-nav { background:#e8e9ed; border-top-color:#d6d8de; }
       html.light-mode .substance-tab { color:#6e6e73; }
       html.light-mode .substance-tab.active { color:#141416; }
       .substance-dialog-overlay { z-index:1200; padding-bottom:max(16px, env(safe-area-inset-bottom, 0px)); }
@@ -2883,6 +2885,18 @@
         <!-- Timeline -->
         <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
+          <nav class="substance-nav" aria-label="Substances" @click.stop>
+            <div class="substance-nav-list">
+              <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
+                <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
+                <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
+                <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
+              </button>
+              <button type="button" class="substance-tab substance-nav-add" @click="openSubstances" aria-label="Add substance" title="Add substance">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+          </nav>
           <span
             v-if="activeSelectedDot"
             class="timeline-selected-readout"
@@ -3129,18 +3143,6 @@
           </div>
         </div>
       </div>
-      <nav class="substance-nav" aria-label="Substances">
-        <div class="substance-nav-list">
-          <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
-            <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
-            <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
-            <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
-          </button>
-          <button type="button" class="substance-tab substance-nav-add" @click="openSubstances" aria-label="Add substance" title="Add substance">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
-        </div>
-      </nav>
       <nav class="bottom-nav" aria-label="Main navigation">
         <button type="button" class="bottom-nav-btn" :class="{ active: activeTab === 'today' }" @click="goTab('today')" aria-label="Home">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="nav-home" d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>
