@@ -38,6 +38,8 @@
       }
       body {
         /* Reserve only the fixed navigation height; the document grows with real content. */
+        --top-icon-gap: 10px;
+        --top-icon-pair-width: calc(64px + var(--top-icon-gap));
         --main-nav-height: calc(39px + max(8px, env(safe-area-inset-bottom, 0px)));
         --bottom-nav-height: var(--main-nav-height);
         min-height: 100vh;
@@ -180,7 +182,7 @@
       .top-left-group {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: var(--top-icon-gap);
         flex-shrink: 0;
         justify-self: start;
       }
@@ -2697,12 +2699,12 @@
       .stash-summary .stash-purchase-row { padding:7px 0; }
       .stash-primary-action { width:100%; margin-top:10px; min-height:30px; }
       .stash-editor .stash-form { border-top:0; padding-top:5px; }
-      .top-row.single-mode-substances { grid-template-columns:auto minmax(0,1fr) 68px; }
+      .top-row.single-mode-substances { grid-template-columns:auto minmax(0,1fr) var(--top-icon-pair-width); }
       .single-mode-substances .fg-date { width:100%; min-width:0; }
       .single-mode-substances .date-nav-btn { width:24px; }
-      .single-mode-substances .fg-daytype { width:68px; }
-      .top-substance-nav { display:flex; width:68px; height:32px; }
-      .top-substance-nav .substance-nav-list { gap:4px; }
+      .single-mode-substances .fg-daytype { width:var(--top-icon-pair-width); }
+      .top-substance-nav { display:flex; width:var(--top-icon-pair-width); height:32px; }
+      .top-substance-nav .substance-nav-list { gap:var(--top-icon-gap); }
       .top-substance-nav .substance-tab { flex:0 0 32px; width:32px; height:32px; border-radius:50%; background:#2c2d30; color:#8e8e8e; padding:0; }
       .top-substance-nav .substance-tab.active { color:#ffffff; }
       .top-substance-nav .substance-tab svg, .top-substance-nav .substance-tab.active svg { width:15px; height:15px; stroke-width:2.1; }
