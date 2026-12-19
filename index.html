@@ -2697,6 +2697,20 @@
       .stash-summary .stash-purchase-row { padding:7px 0; }
       .stash-primary-action { width:100%; margin-top:10px; min-height:30px; }
       .stash-editor .stash-form { border-top:0; padding-top:5px; }
+      .top-row.single-mode-substances { grid-template-columns:auto minmax(0,1fr) 68px; }
+      .single-mode-substances .fg-date { width:100%; min-width:0; }
+      .single-mode-substances .date-nav-btn { width:24px; }
+      .single-mode-substances .fg-daytype { width:68px; }
+      .top-substance-nav { display:flex; width:68px; height:32px; }
+      .top-substance-nav .substance-nav-list { gap:4px; }
+      .top-substance-nav .substance-tab { flex:0 0 32px; width:32px; height:32px; border-radius:50%; background:#2c2d30; color:#8e8e8e; padding:0; }
+      .top-substance-nav .substance-tab.active { color:#ffffff; }
+      .top-substance-nav .substance-tab svg, .top-substance-nav .substance-tab.active svg { width:15px; height:15px; stroke-width:2.1; }
+      .top-substance-nav .substance-initial, .top-substance-nav .substance-tab.active .substance-initial { width:15px; height:15px; border-width:1.4px; border-radius:4px; font-size:9px; font-weight:600; }
+      html.light-mode .top-substance-nav .substance-tab { background:#dadce2; color:#6e6e73; }
+      html.light-mode .top-substance-nav .substance-tab.active { color:#141416; }
+      .mode-name-input { width:100%; text-align:left; }
+      .day-type-btn { max-width:76px; overflow:hidden; text-overflow:ellipsis; }
       .substance-nav { display:flex; flex:1 1 0; min-width:0; height:36px; border:0; background:transparent; }
       .substance-nav-list { position:relative; flex:1; min-width:0; display:flex; align-items:stretch; justify-content:flex-start; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; }
       .substance-nav-list::-webkit-scrollbar { display:none; }
@@ -2789,7 +2803,7 @@
 
       <!-- Unified Top Bar + Main Dose Input + Preview Card -->
       <div class="dose-container">
-        <div class="top-row">
+        <div class="top-row" :class="{ 'single-mode-substances': showTopSubstances }">
         <div class="top-left-group">
           <div class="form-group fg-profile">
             <button type="button" id="sheetName" class="profile-toggle-btn" @click="toggleProfile" :aria-label="'Switch profile (' + sheetName + ')'" :title="sheetName">
@@ -2819,14 +2833,19 @@
           </div>
         </div>
         <div class="fg-daytype">
-          <div v-if="sheetName === 'Kori'" class="day-type-container">
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Munkanap' }" @click="setDayType('Munkanap')">Work</button>
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Szabadnap' }" @click="setDayType('Szabadnap')">Break</button>
+          <div v-if="lifestyleModesEnabled" class="day-type-container">
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === primaryMode(sheetName) }" :title="modeLabelA" @click="setDayType(primaryMode(sheetName))">{{ modeLabelA }}</button>
+            <button type="button" class="day-type-btn" :class="{ active: activeDayType === secondaryMode(sheetName) }" :title="modeLabelB" @click="setDayType(secondaryMode(sheetName))">{{ modeLabelB }}</button>
           </div>
-          <div v-else class="day-type-container">
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Exercise' }" @click="setDayType('Exercise')">Active</button>
-            <button type="button" class="day-type-btn" :class="{ active: activeDayType === 'Rest' }" @click="setDayType('Rest')">Rest</button>
-          </div>
+          <nav v-if="showTopSubstances" class="top-substance-nav" aria-label="Substances" @click.stop>
+            <div class="substance-nav-list">
+              <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
+                <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
+                <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
+                <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
+              </button>
+            </div>
+          </nav>
         </div>
         </div>
 
@@ -2885,7 +2904,7 @@
         <!-- Timeline -->
         <div class="timeline-card" @click="selectedTimelineDot = null">
         <div class="timeline-header">
-          <nav class="substance-nav" aria-label="Substances" @click.stop>
+          <nav v-if="!showTopSubstances" class="substance-nav" aria-label="Substances" @click.stop>
             <div class="substance-nav-list">
               <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
                 <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
@@ -3114,6 +3133,10 @@
             <button type="button" class="modal-close" @click="backFromModes">‹</button>
             <span class="modal-title">Modes config · {{ sheetName }}</span>
             <button type="button" class="modal-close" @click="showModesConfig = false">×</button>
+          </div>
+          <div class="modal-inputs-row">
+            <div class="modal-input-block"><label for="lifestyleNameA">Mode 1</label><input id="lifestyleNameA" class="modal-num-input mode-name-input" type="text" maxlength="12" :value="modeLabelA" @change="setLifestyleModeName('A',$event.target.value)" @keydown.enter.prevent="$event.target.blur()"></div>
+            <div class="modal-input-block"><label for="lifestyleNameB">Mode 2</label><input id="lifestyleNameB" class="modal-num-input mode-name-input" type="text" maxlength="12" :value="modeLabelB" @change="setLifestyleModeName('B',$event.target.value)" @keydown.enter.prevent="$event.target.blur()"></div>
           </div>
           <div v-for="d in weekdayRows" :key="d.dow" class="settings-toggle-row">
             <label style="margin: 0;">{{ d.label }}</label>
@@ -3477,7 +3500,7 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box settings-modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings · {{ sheetName }} - {{ activeDayTypeLabel }}</span>
+            <span class="modal-title">Settings · {{ sheetName }}<template v-if="lifestyleModesEnabled"> - {{ activeDayTypeLabel }}</template></span>
             <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
@@ -3656,8 +3679,16 @@
           </div>
 
           <div class="settings-toggle-row">
+            <label id="lifestyleModesLabel" style="margin: 0;">Lifestyle modes</label>
+            <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="lifestyleModesLabel" :aria-checked="lifestyleModesEnabled" :class="{ active: lifestyleModesEnabled }" @click="toggleLifestyleModes">{{ lifestyleModesEnabled ? 'ON' : 'OFF' }}</button>
+          </div>
+          <div v-if="lifestyleModesEnabled" class="settings-toggle-row">
             <label style="margin: 0;">Modes config</label>
             <button type="button" class="settings-toggle-btn" @click="openModesConfig">Edit ›</button>
+          </div>
+          <div v-if="showTopSubstances" class="settings-toggle-row">
+            <label style="margin: 0;">Substances</label>
+            <button type="button" class="settings-toggle-btn" @click="openSubstances">+ Add</button>
           </div>
           <div class="settings-toggle-row">
             <label style="margin: 0;">Appearance</label>
@@ -4406,6 +4437,24 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
+      // Lifestyle preferences are shared by all substances of one person.
+      // Keep stable internal mode IDs so renaming cannot change saved targets.
+      const primaryMode = profile => profile==='Zoli' ? 'Exercise' : 'Munkanap';
+      const secondaryMode = profile => profile==='Zoli' ? 'Rest' : 'Szabadnap';
+      const lifestylePrefs=reactive({});
+      const lifestyleKey=profile=>'taper_lifestyle_modes_v1_'+profile;
+      for(const profile of ['Zoli','Kori']){
+        const saved=nativeJson(lifestyleKey(profile));
+        lifestylePrefs[profile]={enabled:saved?.enabled!==false,labelA:saved?.labelA || (profile==='Zoli'?'Active':'Work'),labelB:saved?.labelB || (profile==='Zoli'?'Rest':'Break'),singleModes:saved?.singleModes||{}};
+      }
+      const lifestyleModeEnabled=profile=>lifestylePrefs[profile]?.enabled!==false;
+      const singleMode=(profile,id=activeSubstance.id)=>{
+        const mode=lifestylePrefs[profile]?.singleModes?.[id];
+        return mode===secondaryMode(profile)?mode:primaryMode(profile);
+      };
+      const saveLifestylePrefs=(profile,next)=>{
+        try{nativeStorage.setItem(lifestyleKey(profile),JSON.stringify(next));lifestylePrefs[profile]=next;return true;}catch(_){return false;}
+      };
       const weekdayModes = reactive({});
       ['Kori', 'Zoli'].forEach(p => { const v = safeStorageGet('taper_weekday_modes_v1_' + p, true); if (Array.isArray(v) && v.length === 7) weekdayModes[p] = v; });
       function getWeekdayArr(profile) {
@@ -4431,6 +4480,7 @@
       }
 
       function normalizeDayType(profileName, dateStr, rawDayType) {
+        if(!lifestyleModeEnabled(profileName) && dateStr>=getTodayDateStr())return singleMode(profileName);
         if (profileName === 'Zoli') {
           return resolveZoliDayType(dateStr, rawDayType);
         }
@@ -4824,6 +4874,15 @@
           const time = ref(new Date().toTimeString().substring(0, 5));
           const amount = ref('');
           const activeDayType = ref(normalizeDayType(sheetName.value, doseDate.value, null));
+          const lifestyleModesEnabled=computed(()=>lifestyleModeEnabled(sheetName.value));
+          const showTopSubstances=computed(()=>!lifestyleModesEnabled.value && substanceList.value.length>1);
+          const modeLabelA=computed(()=>lifestylePrefs[sheetName.value].labelA);
+          const modeLabelB=computed(()=>lifestylePrefs[sheetName.value].labelB);
+          const setLifestyleModeName=(which,value)=>{
+            const profile=sheetName.value, name=String(value||'').trim().slice(0,12);
+            const fallback=which==='A'?(profile==='Zoli'?'Active':'Work'):(profile==='Zoli'?'Rest':'Break');
+            saveLifestylePrefs(profile,{...lifestylePrefs[profile],[which==='A'?'labelA':'labelB']:name||fallback});
+          };
 
           const stats = ref(null);
           const tableDoses = ref([]);
@@ -5665,12 +5724,7 @@
             return doseDate.value < getTodayDateStr();
           });
 
-          const activeDayTypeLabel = computed(() => {
-            if (activeDayType.value === 'Szabadnap') return 'Break';
-            if (activeDayType.value === 'Munkanap') return 'Work';
-            if (activeDayType.value === 'Exercise') return 'Active';
-            return activeDayType.value;
-          });
+          const activeDayTypeLabel = computed(()=>activeDayType.value===secondaryMode(sheetName.value)?modeLabelB.value:modeLabelA.value);
 
           const loadCloudSettings = () => {
             const hasPendingSettings = localWriteQueue.value.some(j => j.params && j.params.action === 'saveSettings');
@@ -8060,7 +8114,7 @@
               if (awaitingOvernightHistory(data) && !hasConfirmedWake(data)) wakeTime.value = '';
             }
             activeDayType.value = normalizeDayType(sheetName.value, doseDate.value, data.dayType);
-            if (sheetName.value === 'Zoli' && data.dayType) {
+            if (sheetName.value === 'Zoli' && data.dayType && (lifestyleModesEnabled.value || doseDate.value<getTodayDateStr())) {
               safeStorageSet(`taper_zoli_daytype_v1_${doseDate.value}`, activeDayType.value);
             }
 
@@ -8248,9 +8302,7 @@
             const reqProfile = sheetName.value;
             const reqDate = doseDate.value;
 
-            if (reqProfile === 'Zoli') {
-              activeDayType.value = resolveZoliDayType(reqDate, null);
-            }
+            activeDayType.value = normalizeDayType(reqProfile,reqDate,null);
             if (isPastDate.value) {
               amount.value = '0.00';
             }
@@ -8349,6 +8401,7 @@
           };
 
           const maybeInferDayTypeFromWake = (prof, dStr, wakeStr) => {
+            if(!lifestyleModeEnabled(prof))return;
             if (dStr !== getTodayDateStr()) return;
             if (safeStorageGet(`taper_manual_dt_v1_${prof}_${dStr}`) === '1') return;
             const wakeM = parseTimeToMinutes(wakeStr);
@@ -8383,6 +8436,7 @@
           };
 
           const setDayType = (type) => {
+            if(!lifestyleModesEnabled.value)return;
             let nextType = type;
             if (type === activeDayType.value) {
               if (sheetName.value === 'Zoli') {
@@ -9306,7 +9360,7 @@
             }
             const today=getTodayDateStr();
             const profile=sheetName.value;
-            const modes=profile==='Zoli' ? ['Exercise','Rest'] : ['Munkanap','Szabadnap'];
+            const modes=lifestyleModeEnabled(profile)?[primaryMode(profile),secondaryMode(profile)]:[singleMode(profile)];
             const proposals=modes.map(mode=>{
               const count=getMaxDoses(profile,mode,today);
               const hours=16+getBufferHoursForDay(profile,mode);
@@ -9377,7 +9431,7 @@
             }
             checkAndScheduleDoseNotifications();
             const p=proposals.find(x=>x.mode===activeDayType.value)||proposals[0];
-            stashGoalFeedback.value='Applied: '+formatMass(p.cap)+' max · '+formatRate(p.rate,3)+' (both modes).'+
+            stashGoalFeedback.value='Applied: '+formatMass(p.cap)+' max · '+formatRate(p.rate,3)+(modes.length===2?' (both modes).':' (current mode).')+
               (stashCountBothProfiles.value?' Shared stock; other profile unchanged.':'')+
               (bedExceedsCap?' Sleep target unchanged and exceeds max.':'');
             return true;
@@ -12091,10 +12145,49 @@
 
           const showModesConfig = ref(false);
           const weekdayRows = [{ dow: 1, label: 'Monday' }, { dow: 2, label: 'Tuesday' }, { dow: 3, label: 'Wednesday' }, { dow: 4, label: 'Thursday' }, { dow: 5, label: 'Friday' }, { dow: 6, label: 'Saturday' }, { dow: 0, label: 'Sunday' }];
-          const modeLabelA = computed(() => sheetName.value === 'Zoli' ? 'Active' : 'Work');
-          const modeLabelB = computed(() => sheetName.value === 'Zoli' ? 'Rest' : 'Break');
+          const revealSelectedSubstance=()=>nextTick(()=>{
+            const list=document.querySelector('.substance-nav-list');
+            const selected=list?.querySelector('.substance-tab.active');
+            if(selected && list.scrollWidth>list.clientWidth){
+              const right=selected.offsetLeft+selected.offsetWidth;
+              if(right>list.scrollLeft+list.clientWidth)list.scrollLeft=right-list.clientWidth;
+              else if(selected.offsetLeft<list.scrollLeft)list.scrollLeft=selected.offsetLeft;
+            }
+          });
+          const toggleLifestyleModes=()=>{
+            const profile=sheetName.value, pref=lifestylePrefs[profile], today=getTodayDateStr();
+            const next={...pref,enabled:!pref.enabled};
+            if(!next.enabled){
+              // Freeze each existing substance in its current mode; do not
+              // reset a taper anchor or overwrite either mode's settings.
+              next.singleModes={};
+              for(const sub of readSubstances()){
+                const key=k=>storageKeyForSubstance(sub.id,k);
+                const row=nativeJson(key('taper_fast_cache_v24_'+profile+'_'+today));
+                const override=profile==='Zoli'?nativeStorage.getItem(key('taper_zoli_daytype_v1_'+today)):null;
+                const raw=String(row?.dayType||override||'').toLowerCase();
+                const arr=nativeJson(key('taper_weekday_modes_v1_'+profile));
+                const defaultB=Array.isArray(arr)&&arr.length===7?arr[new Date().getDay()]==='B':profile==='Zoli'&&new Date().getDay()===0;
+                let mode=['rest','pihenő','szabadnap','off'].includes(raw)?secondaryMode(profile):['exercise','edzés','munkanap','work'].includes(raw)?primaryMode(profile):defaultB?secondaryMode(profile):primaryMode(profile);
+                if(sub.id===activeSubstance.id && doseDate.value===today)mode=activeDayType.value;
+                next.singleModes[sub.id]=mode;
+              }
+            }
+            if(!saveLifestylePrefs(profile,next))return false;
+            activeStatsDayType.value='all';
+            activeDayType.value=normalizeDayType(profile,doseDate.value,stats.value?.dayType);
+            settingsVersion.value++;
+            historyCacheVersion.value++;
+            if(stats.value && !isUserModified.value)applyDoseRecommendation(stats.value);
+            checkAndScheduleDoseNotifications();
+            if(showSettingsModal.value)openSettingsModal();
+            revealSelectedSubstance();
+            return true;
+          };
+          Vue.watch(showTopSubstances,revealSelectedSubstance);
           const isRestDayUi = (dow) => isRestDay(sheetName.value, dow);
           const setWeekdayMode = (dow, m) => {
+            if(!lifestyleModesEnabled.value)return;
             const arr = getWeekdayArr(sheetName.value).slice();
             arr[dow] = m;
             weekdayModes[sheetName.value] = arr;
@@ -12143,15 +12236,7 @@
               sessionStorage.removeItem('taper-substance-return-tab');
               if (['statistics','progress','stash'].includes(returnTab)) goTab(returnTab);
             } catch (_) {}
-            nextTick(()=>{
-              const list=document.querySelector('.substance-nav-list');
-              const selected=list?.querySelector('.substance-tab.active');
-              if (selected && list.scrollWidth>list.clientWidth) {
-                const right=selected.offsetLeft+selected.offsetWidth;
-                if(right>list.scrollLeft+list.clientWidth)list.scrollLeft=right-list.clientWidth;
-                else if(selected.offsetLeft<list.scrollLeft)list.scrollLeft=selected.offsetLeft;
-              }
-            });
+            revealSelectedSubstance();
 
             checkAppUpdate(true);
             setInterval(()=>checkAppUpdate(false),30000);
@@ -12268,6 +12353,7 @@
             apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
             currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, isBedOver, toggleBedDose, bedClosedNow,
             showProgressView, activeTab, goTab, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
+            lifestyleModesEnabled, showTopSubstances, primaryMode, secondaryMode, toggleLifestyleModes, setLifestyleModeName,
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
