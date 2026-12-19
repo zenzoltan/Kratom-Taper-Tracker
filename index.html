@@ -7766,7 +7766,7 @@
 
           // One device-wide layout, independent of profile/substance and dosing data.
           const HOME_LAYOUT_KEY = 'taper_home_layout_v1';
-          const defaultHomeOrder = ['rate','elapsed','awake','total','average','target','dose','timeline','log'];
+          const defaultHomeOrder = ['dose','timeline','rate','elapsed','awake','total','average','target','log'];
           const isWideHomeTile = id => id === 'dose' || id === 'timeline' || id === 'log';
           const homeRows = order => {
             const rows = [];
