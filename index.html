@@ -145,16 +145,16 @@
         border-radius: 50%;
       }
       .profile-toggle-btn:active .profile-avatar {
-        background: #3b3d42;
+        background: transparent;
         transform: scale(0.94);
       }
       .profile-avatar {
         width: 32px;
         height: 32px;
-        border-radius: 50%;
-        background: #2c2d30;
+        border-radius: 0;
+        background: transparent;
         color: #e8e8e8;
-        font-size: 13px;
+        font-size: 17px;
         font-weight: 600;
         display: flex;
         align-items: center;
@@ -226,10 +226,10 @@
         color: #555;
       }
       .settings-btn {
-        background: #2c2d30;
+        background: transparent;
         color: #e8e8e8;
         border: none;
-        border-radius: 50%;
+        border-radius: 0;
         width: 32px;
         height: 32px;
         flex-shrink: 0;
@@ -241,9 +241,10 @@
         transition: color 0.15s, background 0.12s, transform 0.12s;
       }
       .settings-btn:active {
-        background: #3b3d42;
+        background: transparent;
         transform: scale(0.94);
       }
+      .settings-btn svg { width:20px; height:20px; }
       label {
         display: block;
         margin-bottom: clamp(2px, 0.45dvh, 4px);
@@ -486,13 +487,8 @@
         transition: box-shadow 0.2s;
       }
       .preview-box {
-        position:absolute;
-        z-index:3;
-        top:6px;
-        left:10px;
-        right:10px;
-        margin:0;
-        padding:0;
+        margin:0 0 6px;
+        padding:0 10px;
         background:transparent;
         border:0;
         font-size:clamp(10px,2.7vw,12px);
@@ -501,9 +497,6 @@
         text-align:left;
         pointer-events:none;
       }
-      .dose-fill-strong .preview-grid > div:nth-child(-n+2),
-      .dose-fill-strong .preview-grid > div:first-child .preview-item,
-      .dose-fill-complete .preview-grid > div { color:#162519; }
       .preview-grid {
         display:flex;
         justify-content:space-between;
@@ -2084,12 +2077,12 @@
       }
       html.light-mode .profile-avatar,
       html.light-mode .settings-btn {
-        background: #dadce2;
+        background: transparent;
         color: #1c1c1e;
       }
       html.light-mode .profile-toggle-btn:active .profile-avatar,
       html.light-mode .settings-btn:active {
-        background: #ccced6;
+        background: transparent;
       }
       html.light-mode .date-picker-container {
         background: transparent;
@@ -2720,11 +2713,11 @@
       .single-mode-substances .fg-daytype { width:var(--top-icon-pair-width); }
       .top-substance-nav { display:flex; width:var(--top-icon-pair-width); height:32px; }
       .top-substance-nav .substance-nav-list { gap:var(--top-icon-gap); }
-      .top-substance-nav .substance-tab { flex:0 0 32px; width:32px; height:32px; border-radius:50%; background:#2c2d30; color:#8e8e8e; padding:0; }
+      .top-substance-nav .substance-tab { flex:0 0 32px; width:32px; height:32px; border-radius:0; background:transparent; color:#8e8e8e; padding:0; }
       .top-substance-nav .substance-tab.active { color:#ffffff; }
-      .top-substance-nav .substance-tab svg, .top-substance-nav .substance-tab.active svg { width:15px; height:15px; stroke-width:2.1; }
+      .top-substance-nav .substance-tab svg, .top-substance-nav .substance-tab.active svg { width:20px; height:20px; stroke-width:2.1; }
       .top-substance-nav .substance-initial, .top-substance-nav .substance-tab.active .substance-initial { width:15px; height:15px; border-width:1.4px; border-radius:4px; font-size:9px; font-weight:600; }
-      html.light-mode .top-substance-nav .substance-tab { background:#dadce2; color:#6e6e73; }
+      html.light-mode .top-substance-nav .substance-tab { background:transparent; color:#6e6e73; }
       html.light-mode .top-substance-nav .substance-tab.active { color:#141416; }
       .mode-name-input { width:100%; text-align:left; }
       .day-type-btn { max-width:76px; overflow:hidden; text-overflow:ellipsis; }
@@ -2874,6 +2867,14 @@
           </div>
         </div>
 
+        <div v-if="preview.visible" class="preview-box">
+          <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
+            <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
+            <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
+            <div>Rate: <span class="preview-item" :style="{ color: preview.rateColor }">{{ preview.rateText }}</span></div>
+          </div>
+        </div>
+
         <div class="dose-slider-layout">
           <div
             id="doseInputWrap"
@@ -2886,13 +2887,6 @@
             @pointercancel="onDosePointerUp"
           >
             <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
-            <div v-if="preview.visible" class="preview-box">
-              <div class="preview-grid" :style="preview.pastOnly ? { justifyContent: 'center' } : {}">
-                <div v-if="!preview.pastOnly">Total: <span class="preview-item">{{ preview.total }}</span></div>
-                <div v-if="!preview.pastOnly">7d: <span class="preview-item" :style="{ color: doseFillHighContrast ? (preview.weekDiffColor === '#ef5350' ? '#782020' : '#17391f') : preview.weekDiffColor }">{{ preview.weekDiffText }}</span></div>
-                <div>Rate: <span class="preview-item" :style="{ color: doseFillHighContrast && doseFillPercent >= 96 ? (preview.rateColor === '#ef5350' ? '#782020' : '#17391f') : preview.rateColor }">{{ preview.rateText }}</span></div>
-              </div>
-            </div>
             <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended" aria-label="Reset to recommended dose">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
