@@ -415,12 +415,12 @@
         top: 50%;
         transform: translateY(-50%);
         z-index: 2;
-        background: #222;
-        border: 1px solid #2a2a2a;
-        color: #888;
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
+        background: transparent;
+        border: 0;
+        color: #a0a0a0;
+        width: clamp(44px, 14%, 60px);
+        height: 100%;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -428,23 +428,21 @@
         flex-shrink: 0;
         transition: background-color 0.2s, color 0.2s;
       }
-      .dose-btn-left {
-        left: 5px;
-      }
-      .dose-btn-right {
-        right: 5px;
-      }
+      .dose-btn-left { left: 0; }
+      .dose-btn-right { right: 0; }
       .dose-btn-left:active,
-      .dose-btn-right:active {
-        background: #333;
-        color: #fff;
-      }
+      .dose-btn-right:active { background: transparent; color: #fff; }
+      .dose-btn-left:focus-visible,
+      .dose-btn-right:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+      .dose-btn-right:disabled { opacity:.5; cursor:default; }
+      .dose-fill-strong .dose-btn-left,
+      .dose-fill-complete .dose-btn-right { color:#162519; }
       .dose-input-wrap {
         position: relative;
         width: 100%;
-        height: clamp(40px, 5.4dvh, 44px);
-        background: #0f0f0f;
-        border-radius: 999px;
+        height: var(--timeline-height);
+        background: #1f1f1f;
+        border-radius: 10px;
         overflow: hidden;
         touch-action: none;
         user-select: none;
@@ -475,7 +473,7 @@
         background: transparent;
         color: #ffffff;
         border: none;
-        border-radius: 999px;
+        border-radius: 10px;
         outline: none;
         margin: 0;
         display: flex;
@@ -2113,19 +2111,15 @@
       }
       html.light-mode .dose-input-wrap {
         background: #ffffff;
-        border: 1px solid #e2e3e8;
+        border: 0;
+        box-shadow: 0 1px 2px rgba(0,0,0,.04);
       }
       html.light-mode .dose-btn-left,
-      html.light-mode .dose-btn-right {
-        background: #f0f1f4;
-        border-color: #e0e2e7;
-        color: #555;
-      }
+      html.light-mode .dose-btn-right { color: #555; }
       html.light-mode .dose-btn-left:active,
-      html.light-mode .dose-btn-right:active {
-        background: #e2e4ea;
-        color: #111;
-      }
+      html.light-mode .dose-btn-right:active { color:#111; }
+      html.light-mode .dose-fill-strong .dose-btn-left,
+      html.light-mode .dose-fill-complete .dose-btn-right { color:#102113; }
       html.light-mode .dose-input::placeholder {
         color: #b0b3ba;
       }
@@ -2881,6 +2875,7 @@
           <div
             id="doseInputWrap"
             class="dose-input-wrap"
+            :class="{ 'dose-fill-strong': doseFillStrong, 'dose-fill-complete': doseFillStrong && doseFillPercent >= 96 }"
             @click.stop="onDoseWrapClick"
             @pointerdown="onDosePointerDown"
             @pointermove="onDosePointerMove"
@@ -2888,8 +2883,8 @@
             @pointercancel="onDosePointerUp"
           >
             <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
-            <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended" aria-label="Reset to recommended dose">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
               </svg>
             </button>
@@ -2901,13 +2896,13 @@
               inputmode="numeric"
               enterkeyhint="done"
               :value="formatDisplayAmountStr(amount)"
-              :style="{ color: isScrubbingPast ? '#8e8e8e' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff')) }"
+              :style="{ color: isScrubbingPast ? '#8e8e8e' : (isAmountNegative ? '#ef5350' : (doseFillStrong ? '#162519' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
               @input="onAmountInput"
               @keydown.enter.prevent="autoSubmit"
               @blur="handleAmountBlur"
             >
-            <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="isPastDate || getParsedAmount(amount) <= 0" title="Submit">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="isPastDate || getParsedAmount(amount) <= 0" title="Submit" aria-label="Submit dose">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </button>
@@ -6452,11 +6447,11 @@
           const doseFillState = computed(() => {
             nowTick.value;
             const isLight = themeMode.value === 'light';
-            const greenFill = isLight ? 'rgba(22, 163, 74, 0.34)' : 'rgba(129, 199, 132, 0.22)';
+            const greenFill = percent => 'rgba('+(isLight?'22, 163, 74':'129, 199, 132')+', '+Math.min(1,Math.max(0,percent/100))+')';
             const redFill = isLight ? 'rgba(239, 83, 80, 0.36)' : 'rgba(239, 83, 80, 0.26)';
             const cap = currentCap.value;
             if (isPastDate.value || cap <= 0) {
-              return { percent: 0, color: greenFill };
+              return { percent: 0, color: greenFill(0), isRed:false };
             }
 
             if (isDraggingDose.value) {
@@ -6467,7 +6462,7 @@
 
               return {
                 percent,
-                color: isOver ? redFill : greenFill
+                color: isOver ? redFill : greenFill(percent), isRed:isOver
               };
             }
 
@@ -6480,7 +6475,7 @@
                 const percent = Math.min(100, Math.max(0, (Math.abs(projected) / cap) * 100));
                 return {
                   percent,
-                  color: isNeg ? redFill : greenFill
+                  color: isNeg ? redFill : greenFill(percent), isRed:isNeg
                 };
               }
             }
@@ -6489,12 +6484,13 @@
             const percent = amtVal > 0 ? Math.min(100, Math.max(0, (amtVal / cap) * 100)) : 0;
             return {
               percent,
-              color: isAmountNegative.value ? redFill : greenFill
+              color: isAmountNegative.value ? redFill : greenFill(percent), isRed:isAmountNegative.value
             };
           });
 
           const doseFillPercent = computed(() => doseFillState.value.percent);
           const doseFillColor = computed(() => doseFillState.value.color);
+          const doseFillStrong = computed(() => !doseFillState.value.isRed && doseFillState.value.percent>=70);
 
           const DOSE_DRAG_DEADZONE_PX = 10;
           const DOSE_SLIDER_SENSITIVITY = 0.4;
@@ -12346,7 +12342,7 @@
             timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
-            softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
+            softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate, formattedDoseDate,
