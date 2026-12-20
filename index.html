@@ -2990,13 +2990,9 @@
           @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
           @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
           <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')">
-            <span class="stat-tile-label">{{ useActiveTracking ? (homeDoseActivePreview?'Active preview':'Active level') : 'Rate' }}</span>
-            <span class="stat-tile-value" :style="{ color: useActiveTracking ? estBlue : homeTiles.rateColor }">{{ useActiveTracking ? activeLevelText(homeTimelineActiveAmount) : homeTiles.rate }}</span>
-            <template v-if="useActiveTracking">
-              <span class="stat-tile-sub" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">Avg: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
-              <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Max: {{ activeLevelText(activeMaxTarget) }}</span>
-            </template>
-            <span v-else class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+            <span class="stat-tile-label">{{ homeTiles.preview ? 'Rate preview' : 'Rate' }}</span>
+            <span class="stat-tile-value" :style="{color:homeTiles.rateColor}">{{ homeTiles.rate }}</span>
+            <span class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
           <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile clickable" @click="openTileInfo('elapsed')">
             <span class="stat-tile-label">Elapsed</span>
@@ -3261,7 +3257,7 @@
                   @keydown="handleTableAmountKeydown($event, item)"
                   @blur="onTableAmountBlur(item)"
                 >
-                <span class="dose-pill-rate" :style="{ color: useActiveTracking ? estBlue : getTableRowMeta(item, rIdx).rateColor }">{{ useActiveTracking ? activeRowText(item) : getTableRowMeta(item, rIdx).rateText }}</span>
+                <span class="dose-pill-rate" :style="{ color: getTableRowMeta(item, rIdx).rateColor }">{{ getTableRowMeta(item, rIdx).rateText }}</span>
               </div>
             </div>
             <div class="card-footer-actions">
@@ -4155,12 +4151,15 @@
       <div v-if="activeTileInfoModal" class="modal-overlay" @click.self="activeTileInfoModal = null">
         <div class="modal-box" style="max-width: 330px;">
           <div class="modal-header">
-            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: 'Average · Breakdown', rate: useActiveTracking ? 'Active level · Estimate' : 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
+            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: 'Average · Breakdown', rate: 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
             <button type="button" class="modal-close" @click="activeTileInfoModal = null">×</button>
           </div>
 
           <template v-if="useActiveTracking && activeTileInfoModal === 'rate'">
             <div class="tile-info-list">
+              <div class="tile-info-row"><span class="tile-info-lbl">Daytime rate</span><span class="tile-info-val">{{ homeTiles.rate }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rate target</span><span class="tile-info-val">{{ formatRate(homeTiles.target) }}</span></div>
+              <div class="stash-meta">First daytime entry and marked sleep entries are excluded from the rate. Time is counted from wake to the selected time, ending at the sleep entry. Totals include all entries.</div>
               <div class="tile-info-row"><span class="tile-info-lbl">Active now / end of day</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(timelineActiveAmount) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Day average / goal</span><span class="tile-info-val" :style="{color:activeAvgExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.average) }} / {{ activeLevelText(activeLevelTarget) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Day peak / goal</span><span class="tile-info-val" :style="{color:activeMaxExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.peak) }} / {{ activeLevelText(activeMaxTarget) }}</span></div>
@@ -7412,6 +7411,24 @@
             if(candidate<=0 || parseTimeToMinutes(submitTime)===null)return null;
             return buildSubmittedStats(stats.value,submitTime,candidate);
           });
+          // Reporting only. Keep full intake in totals, inventory and plan tracking.
+          const daytimeRate = (rows,wake,end,date) => {
+            if(wake==null || end==null || end<=wake) return null;
+            const mark=bedMarks.value[sheetName.value+'_'+date];
+            const entries=rows.filter(d=>d.hasData).map(d=>({
+              minute:parseTimeToMinutes(d.time), grams:getParsedAmount(d.amount),
+              sleep:d.isBed===true || !!(mark && normalizeTimeStr(d.time)===mark.time && Math.abs(getParsedAmount(d.amount)-mark.amount)<0.001)
+            })).filter(d=>d.minute!==null && d.minute>=wake && d.minute<=end && d.grams>0)
+              .sort((a,b)=>a.minute-b.minute);
+            let first=true, total=0;
+            for(const d of entries){
+              if(d.sleep){end=d.minute;break;}
+              if(first){first=false;continue;}
+              total+=d.grams;
+            }
+            return total>0 && end>wake ? 60*total/(end-wake) : null;
+          };
+
           const calculateTileRate = (data, recRate, manualTime) => {
             nowTick.value;
             if (!data || !data.found || (!isPastDate.value && !hasConfirmedWake(data))) return '-';
@@ -7436,6 +7453,10 @@
             }
 
             const targetM = parseTimeToMinutes(targetTimeStr);
+            if(useActiveTracking){
+              const seconds=!isPastDate.value && !manualTime ? new Date().getSeconds() : 0;
+              return formatRate(daytimeRate(valid,wakeM,targetM===null?null:targetM+seconds/60,doseDate.value));
+            }
             const filterMaxM = (!isPastDate.value && doseDate.value === getTodayDateStr() && targetM !== null) ? targetM : null;
             const awakeDoses = valid.filter(d => {
               const dm = parseTimeToMinutes(d.time);
@@ -10256,6 +10277,17 @@
 
             let rateText = '';
             let rateColor = '#666';
+            if(useActiveTracking){
+              const wake=parseTimeToMinutes(wakeTime.value||stats.value?.wakeTime||'');
+              if(item.hasData && (isPastDate.value||hasConfirmedWake()) && !isBedDose(item) && !item.isBed){
+                const value=daytimeRate(tableDoses.value,wake,curM,doseDate.value);
+                if(value!==null){
+                  rateText=formatRate(value);
+                  rateColor=getTileRateColor(rateText,currentRecRate.value);
+                }
+              }
+              return {isOver,gapText,rateText,rateColor};
+            }
             if (curM !== null && stats.value && stats.value.found) {
               const baseWake = getBaseWakeTime(stats.value);
               const wakeM = parseTimeToMinutes(baseWake);
@@ -11132,6 +11164,7 @@
             });
 
             const total = getEffectiveConsumedSinceWake(valid, wakeM, recRate, maxTargetM);
+            if(useActiveTracking) return {total,rate:daytimeRate(valid,wakeM,maxTargetM,effDate)};
 
             let rate = null;
             if (awakeUpToTarget.length >= 2) {
@@ -11161,6 +11194,7 @@
               ? dayStats.wakeTime
               : subset[0].time;
             const wakeM = parseTimeToMinutes(baseTime);
+            if(useActiveTracking) return {total,rate:daytimeRate(subset,wakeM,parseTimeToMinutes(subset.at(-1).time),dateStr||getTodayDateStr())};
             const awakeDoses = wakeM !== null
               ? subset.filter(d => parseTimeToMinutes(d.time) >= wakeM)
               : subset;
@@ -13731,7 +13765,8 @@
               const lastMin=last?parseTimeToMinutes(last.time):prev.length?Math.max(...prev.map(x=>x._mins)):null;
               const target=currentRecRate.value,wake=parseTimeToMinutes(wakeTime.value||data?.wakeTime||'');
               const awake=valid.filter(d=>wake!==null&&parseTimeToMinutes(d.time)>=wake);
-              const rate=wake!==null&&min>wake&&awake.length>=2?formatRate(getEffectiveConsumedSinceWake(valid,wake,target,min)*60/(min-wake)):'-';
+              const rate=useActiveTracking ? formatRate(daytimeRate(valid,isPastDate.value||hasConfirmedWake(data)?wake:null,min,doseDate.value)) :
+                wake!==null&&min>wake&&awake.length>=2?formatRate(getEffectiveConsumedSinceWake(valid,wake,target,min)*60/(min-wake)):'-';
               const over=useActiveTracking?0:countDayOver({date:doseDate.value},{...data,found:true,allDoses:valid});
               return {preview:false,rate,rateColor:getTileRateColor(rate,target),target,
                 elapsed:lastMin===null?'—':(min-lastMin<60?(min-lastMin)+' min':Math.floor((min-lastMin)/60)+' h '+String((min-lastMin)%60).padStart(2,'0')+' min'),countdown:{text:'At '+homeTimelineTime.value,color:'#888'},
