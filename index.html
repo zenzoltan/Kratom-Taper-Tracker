@@ -2772,6 +2772,27 @@
       html.light-mode .bottom-nav-btn { color: #6e6e73; }
       html.light-mode .bottom-nav-btn.active { color: #141416; }
       body { padding-bottom: var(--bottom-nav-height); }
+      /* iOS WebKit can leave fixed bars at the old keyboard viewport offset.
+         Keep the navigation in the full-height app layout instead, with one
+         bottom inset for the home indicator (rather than two reservations). */
+      @supports (-webkit-touch-callout: none) {
+        body {
+          --nav-bottom-inset: max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+          --main-nav-height: calc(39px + var(--nav-bottom-inset));
+          padding-bottom: 0;
+        }
+        #app > .bottom-nav {
+          position: relative;
+          left: auto;
+          bottom: auto;
+          transform: none;
+          align-self: center;
+          flex: 0 0 var(--main-nav-height);
+          width: calc(100% + 28px);
+          margin-top: calc(-1 * clamp(6px, 1.3dvh, 12px));
+          padding-bottom: var(--nav-bottom-inset);
+        }
+      }
       .modal-overlay { padding-bottom: calc(var(--bottom-nav-height) + 13px); }
       .modal-box { max-height: calc(92dvh - var(--bottom-nav-height) - 13px); }
       .stash-page.stash-summary { overflow:hidden; overscroll-behavior:none; }
@@ -13011,7 +13032,35 @@
             return true;
           };
 
+          const restoreIOSRootViewport = () => {
+            if(!isIOSLogEditing)return false;
+            const active=document.activeElement;
+            if(active?.matches?.('input,textarea,select,[contenteditable="true"]'))return false;
+            const vv=window.visualViewport;
+            if(vv && (vv.scale>1.01 || window.innerHeight-vv.height>100))return false;
+            if((window.scrollY||0)!==0 || (window.scrollX||0)!==0 || (vv?.offsetTop||0)>1){
+              // Only correct the document offset; the independently scrollable
+              // dose list keeps its own scrollTop and the keyboard can still open.
+              window.scrollTo(0,0);
+              return true;
+            }
+            return false;
+          };
+          const bindIOSViewportRecovery = () => {
+            if(!isIOSLogEditing)return;
+            let timer=null;
+            const recover=()=>{
+              if(timer!==null)clearTimeout(timer);
+              timer=setTimeout(()=>{timer=null;restoreIOSRootViewport();},250);
+            };
+            window.visualViewport?.addEventListener('resize',recover);
+            window.visualViewport?.addEventListener('scroll',recover);
+            document.addEventListener('focusout',recover);
+            window.addEventListener('pageshow',recover);
+            restoreIOSRootViewport();
+          };
           onMounted(() => {
+            bindIOSViewportRecovery();
             isProcessingQueue = false;
             if (localWriteQueue.value.length > 0) {
               processWriteQueue();
@@ -13160,7 +13209,7 @@
             isWakeEditing, startWakeEdit, finishWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
-            onDoseLogFocusIn, onDoseLogFocusOut, isIOSLogEditing, onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
+            onDoseLogFocusIn, onDoseLogFocusOut, isIOSLogEditing, restoreIOSRootViewport, onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime, getTableRowMeta,
             openSettingsModal, autoSaveSettings, openStatsModal
           };
