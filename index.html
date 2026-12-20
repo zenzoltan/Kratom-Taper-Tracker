@@ -3064,12 +3064,12 @@
               @pointercancel="onDosePointerUp"  
             >  
               <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>  
-              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" :title="useActiveTracking?'Return to average comparison':'Recommended'" :aria-label="useActiveTracking?'Return to average comparison':'Reset to recommended dose'">  
+              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" :title="useActiveTracking?'Clear manual amount':'Recommended'" :aria-label="useActiveTracking?'Clear manual amount':'Reset to recommended dose'">  
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">  
                   <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>  
                 </svg>  
               </button>  
-              <span v-if="useActiveTracking && !isUserModified" class="active-gap-label">AVG GAP · EQ.</span>
+              <span v-if="useActiveTracking" class="active-gap-label">MANUAL AMOUNT</span>
               <input  
                 type="text"  
                 id="amount"  
@@ -3077,10 +3077,10 @@
                 :placeholder="isMg ? '0' : '0.00'"  
                 inputmode="numeric"  
                 enterkeyhint="done"  
-                :value="useActiveTracking && !isUserModified ? activeGapDisplay : formatDisplayAmountStr(amount)"
-                :class="{ 'active-gap-input': useActiveTracking && !isUserModified }"
-                :aria-label="useActiveTracking && !isUserModified ? 'Estimated average difference from goal; tap to enter a logged amount' : 'Manual amount'"
-                :style="{ color: useActiveTracking && !isUserModified ? (activeGap !== null && activeGap < -0.005 ? '#ef5350' : estBlue) : isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
+                :value="useActiveTracking && !isUserModified ? (isMg ? '0' : '0.00') : formatDisplayAmountStr(amount)"
+                :class="{ 'active-gap-input': useActiveTracking }"
+                :aria-label="useActiveTracking ? 'Manual logged amount in '+unitLabel : 'Amount'"
+                :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
                 @focus="beginActiveManualEntry"  
                 @input="onAmountInput"  
                 @keydown.enter.prevent="autoSubmit"  
@@ -4144,7 +4144,7 @@
               <div class="tile-info-row"><span class="tile-info-lbl">Previous 7d avg.</span><span class="tile-info-val">{{ activeLevelText(activePrevious7) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
             </div>
-            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. AVG GAP is the average goal minus the current time-weighted model average; it is not an amount to consume. Enter a manual amount for a forward preview. Daily grams are tracked separately. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
+            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. The manual amount slider shows the amount you enter. Its colors compare the draft with your model goals, not safety limits. The difference from the average goal is calculated separately. Daily grams are tracked separately. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
           </template>
           <template v-else-if="activeTileInfoModal === 'elapsed'">
             <div class="tile-info-list" style="margin-bottom: 0;">
@@ -7217,12 +7217,13 @@
             const redFill = percent => 'rgba(239, 83, 80, '+Math.min(1,Math.max(0.08,percent/100))+')';
             const cap = currentCap.value;
             if(useActiveTracking){
-              const manual=isUserModified.value&&!homeTimelineTime.value;
-              const goal=activeLevelTarget.value, avg=homeActiveSummary.value?.average;
-              const ratio=manual?(cap>0?Math.max(0,getParsedAmount(amount.value))/cap:0):(goal>0&&Number.isFinite(avg)?avg/goal:0);
-              const percent=Math.max(0,Math.min(100,ratio*100));
-              const over=homeActiveAvgExceeded.value||homeActiveMaxExceeded.value||(manual&&(activePlanDisplay.value?.avgOver||activePlanDisplay.value?.maxOver||getParsedAmount(amount.value)>cap));
-              const color=over?redFill(Math.max(20,percent)):'rgba(94,168,240,'+Math.max(0,Math.min(.6,percent/100*.6))+')';
+              const manual=isUserModified.value&&!homeTimelineTime.value&&!isPastDate.value;
+              const typed=manual?Math.max(0,getParsedAmount(amount.value)):0;
+              if(!typed)return {percent:0,color:greenFill(0),isRed:false,redPercent:0};
+              const percent=cap>0?Math.min(100,typed/cap*100):100;
+              const over=homeActiveAvgExceeded.value||homeActiveMaxExceeded.value||activePlanDisplay.value?.avgOver||activePlanDisplay.value?.maxOver||(cap>0&&typed>cap);
+              const hasModel=!!homeActiveSummary.value&&(activeLevelTarget.value!==null||activeMaxTarget.value!==null);
+              const color=over?redFill(Math.max(20,percent)):hasModel?greenFill(percent):'rgba(94,168,240,'+Math.min(.6,percent/100*.6)+')';
               return {percent,color,isRed:!!over,redPercent:over?percent:0};
             }
             if (isPastDate.value || cap <= 0) {
