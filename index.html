@@ -3171,8 +3171,8 @@
           </div>
             <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
             <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
-              <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Estimated maximum goal"/>
-              <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Active reference target, not a safety limit"/>
+              <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily peak' : 'Estimated maximum goal'"/>
+              <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily average' : 'Active reference target, not a safety limit'"/>
               <path
                 :d="timelineHalfLifePath.fill"
                 :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
@@ -7778,6 +7778,13 @@
             return activeLevelText(calcActiveLevelAtMinute(model.combined,m,model.hl));
           };
           const activeTodaySummary=computed(()=>activeDaySummary(doseDate.value));
+          // Past days use the same full-day model summary as the tiles, even during scrubbing.
+          const timelineReferences=computed(()=>{
+            if(!useActiveTracking)return {avg:null,peak:null};
+            if(!isPastDate.value)return {avg:activeLevelTarget.value,peak:activeMaxTarget.value};
+            const day=activeTodaySummary.value;
+            return {avg:day?.average??null,peak:day?.peak??null};
+          });
           const activeAvgExceeded=computed(()=>activeLevelTarget.value!==null&&activeTodaySummary.value!==null&&activeTodaySummary.value.average>activeLevelTarget.value);
           const activeMaxExceeded=computed(()=>activeMaxTarget.value!==null&&((activeTodaySummary.value?.peak??0)>activeMaxTarget.value||(timelineActiveAmount.value??0)>activeMaxTarget.value));
           const activePrevious7=computed(()=>{
@@ -7858,7 +7865,7 @@
                 if (peakLvl > maxLvl) maxLvl = peakLvl;
               }
             }
-            if(useActiveTracking)maxLvl=Math.max(maxLvl,activeLevelTarget.value??0,activeMaxTarget.value??0);
+            if(useActiveTracking)maxLvl=Math.max(maxLvl,timelineReferences.value.avg??0,timelineReferences.value.peak??0);
             if (maxLvl <= 0.01 || samples.length < 2) return null;
             const pts = samples.map(s => {
               const y = 16 - (s.lvl / maxLvl) * 14.5;
@@ -7868,8 +7875,8 @@
             return {
               fill: `M ${xStart},16 L ${pts.join(' L ')} L 100,16 Z`,
               stroke: `M ${pts.join(' L ')}`,
-              targetY:useActiveTracking&&activeLevelTarget.value!==null?16-activeLevelTarget.value/maxLvl*14.5:null,
-              maxTargetY:useActiveTracking&&activeMaxTarget.value!==null?16-activeMaxTarget.value/maxLvl*14.5:null
+              targetY:timelineReferences.value.avg!==null?16-timelineReferences.value.avg/maxLvl*14.5:null,
+              maxTargetY:timelineReferences.value.peak!==null?16-timelineReferences.value.peak/maxLvl*14.5:null
             };
           });
 
@@ -8561,7 +8568,7 @@
               }
             }
 
-            if(useActiveTracking)hlMaxLvl=Math.max(hlMaxLvl,activeLevelTarget.value??0,activeMaxTarget.value??0);
+            if(useActiveTracking)hlMaxLvl=Math.max(hlMaxLvl,timelineReferences.value.avg??0,timelineReferences.value.peak??0);
             const rawDots = [];
             validDoses.forEach((d, index) => {
               const dM = parseTimeToMinutes(d.time);
