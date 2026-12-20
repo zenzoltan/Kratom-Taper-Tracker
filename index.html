@@ -5340,7 +5340,7 @@
             resetPuffEntry();return true;
           };
           const editPuffEntry = row => {puffEditing.value=row.id;puffTime.value=row.time;puffCount.value=String(row.count);puffError.value='';};
-          const deletePuffEntry = row => {if(!confirm('Delete this entry?'))return false;if(!savePuffRows(puffLog.value.filter(r=>r.id!==row.id)))return false;resetPuffEntry();return true;};
+          const deletePuffEntry = row => {if(!savePuffRows(puffLog.value.filter(r=>r.id!==row.id)))return false;resetPuffEntry();return true;};
           const puffDraftTime=ref(''),puffDraftCount=ref('');
           const resetPuffDraft=()=>{puffDraftTime.value='';puffDraftCount.value='';};
           const undoPuffRows=()=>{
