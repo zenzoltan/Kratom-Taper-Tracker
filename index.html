@@ -3281,7 +3281,7 @@
             <button type="button" v-for="dot in puffTimelineDots" :key="dot.id" class="timeline-dot puff-dot" :class="{selected:puffTimelineSelection?.id===dot.id}" :style="{left:dot.x+'%',top:dot.y+'%'}" :aria-label="dot.time+' '+dot.count+' puffs'" @click.stop="puffTimelineSelection=dot"></button>
             <div class="timeline-hours"><span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span></div></div>
           <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile"><span class="stat-tile-label">Rate</span><span class="stat-tile-value">{{ puffCounters.rate }}</span><span class="stat-tile-sub">{{ puffLiveBudget ? 'Budget: '+puffLiveBudget.hourly.toFixed(2)+' p/h' : 'Logged / awake hour' }}</span></div>
-          <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile"><span class="stat-tile-label">Elapsed</span><span class="stat-tile-value">{{ puffCounters.elapsed }}</span><span class="stat-tile-sub">{{ puffLiveBudget && !puffLiveBudget.available && puffBudgetNextText ? 'Next budget: '+puffBudgetNextText : 'Since last entry' }}</span></div>
+          <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile"><span class="stat-tile-label">Elapsed</span><span class="stat-tile-value">{{ puffCounters.elapsed }}</span><span class="stat-tile-sub">{{ puffLiveBudget ? (puffLiveBudget.remaining < puffSessionMax ? puffLiveBudget.remaining+' Puff left today' : puffLiveBudget.available >= puffSessionMax ? 'Full budget' : puffBudgetNextText ? puffSessionMax+' Puff budget: '+puffBudgetNextText : 'Full budget unavailable') : 'Since last entry' }}</span></div>
           <div data-home-tile="awake" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile">
             <span class="stat-tile-label">Wake</span>
             <input
@@ -10322,8 +10322,8 @@
             };
             const availableAt=minute=>Math.max(0,Math.min(puffSessionMax.value,remaining,accruedAt(minute)-logged));
             const available=doseDate.value!==today?0:availableAt(nowMinute);
-            const nextThreshold=logged+available+1;
-            const nextMinute=wake!==null&&remaining>available&&available<puffSessionMax.value&&rest>0&&nextThreshold<=daily
+            const nextThreshold=logged+puffSessionMax.value;
+            const nextMinute=wake!==null&&remaining>=puffSessionMax.value&&available<puffSessionMax.value&&rest>0&&nextThreshold<=daily
               ? wake+Math.max(0,Math.ceil((nextThreshold-opening)*960/rest-1e-8)):null;
             return {days,daily,logged,remaining,available,availableAt,nextMinute:nextMinute!==null&&nextMinute>nowMinute&&nextMinute<1440?nextMinute:null,hourly:daily/16,grams:daily*factor};
           });
