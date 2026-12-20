@@ -2990,7 +2990,7 @@
           @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
           @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
           <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')">
-            <span class="stat-tile-label">{{ useActiveTracking ? 'Active level' : 'Rate' }}</span>
+            <span class="stat-tile-label">{{ useActiveTracking ? (homeDoseActivePreview?'Active preview':'Active level') : 'Rate' }}</span>
             <span class="stat-tile-value" :style="{ color: useActiveTracking ? estBlue : homeTiles.rateColor }">{{ useActiveTracking ? activeLevelText(homeTimelineActiveAmount) : homeTiles.rate }}</span>
             <template v-if="useActiveTracking">
               <span class="stat-tile-sub" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">Avg: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
@@ -3030,7 +3030,7 @@
               <span class="stat-tile-value">{{ homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total) }}</span>
               <span v-if="homeTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(homeTimelineActiveAmount)">≈{{ formatMass(homeTimelineActiveAmount) }}</span>
             </div>
-            <span class="stat-tile-sub" :style="{ color: useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
+            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
             <span class="stat-tile-label">Average</span>
@@ -3311,7 +3311,7 @@
             <span class="stat-tile-sub">Awake: {{ homeAwake }}</span>
           </div>
 
-          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffHomeActiveAmount !== null}"><span class="stat-tile-value">{{ puffHomeTiles.total + puffHomeGhostCount }} Puff</span><span v-if="puffHomeActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + puffHomeActiveText">{{ puffHomeActiveText }}</span></div><span class="stat-tile-sub">{{ puffHomeGhostCount>0 ? 'Preview: +'+puffHomeGhostCount+' Puff' : puffHomeTiles.sessions+' sessions' }}</span></div>
+          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffHomeActiveAmount !== null}"><span class="stat-tile-value">{{ puffDraftActivePreview ? puffPreviewTotal : puffHomeTiles.total + puffHomeGhostCount }} Puff</span><span v-if="puffHomeActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + puffHomeActiveText">{{ puffHomeActiveText }}</span></div><span class="stat-tile-sub">{{ puffHomeGhostCount>0 ? 'Preview: +'+puffHomeGhostCount+' Puff' : puffDraftActivePreview ? 'Est. +'+puffDraftActivePreview.minutes+'m · preview' : puffHomeTiles.sessions+' sessions' }}</span></div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">Average</span><span class="stat-tile-value">{{ puffHomeTiles.average }}</span><span class="stat-tile-sub">Interval: {{ puffHomeTiles.interval }}</span></div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffLiveBudget || puffTarget ? (homeTimelineTime ? puffHomeTiles.total : puffLiveBudget ? puffLiveBudget.logged : puffTotal)+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ homeTimelineTime ? (puffTarget || puffLiveBudget ? (puffHomeTiles.total>puffTarget?'Over: '+(puffHomeTiles.total-puffTarget):Math.max(0,puffTarget-puffHomeTiles.total)+' Puff left'):'No daily target') : puffLiveBudget ? (puffLiveBudget.logged>puffTarget ? 'Over: '+(puffLiveBudget.logged-puffTarget) : puffLiveBudget.remaining+' Puff left today') : puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
           <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
@@ -3895,7 +3895,7 @@
             </div>
           </div>
           <div v-if="useActiveTracking" class="stash-meta" style="margin:0 0 8px">
-            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off.
+            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. Dose counter uses the separate budget pace and dose cap.
             <span v-if="activeMaxTarget!==null && activeLevelTarget!==null && activeMaxTarget<activeLevelTarget" style="color:#ffb74d"> Max is below avg.</span>
           </div>
           <div class="modal-inputs-row">
@@ -4130,7 +4130,7 @@
               <div class="tile-info-row"><span class="tile-info-lbl">Previous 7d avg.</span><span class="tile-info-val">{{ activeLevelText(activePrevious7) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
             </div>
-            <div class="stash-meta">Set average and maximum goals in Settings. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
+            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. The dose counter uses budget pace and dose cap. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
           </template>
           <template v-else-if="activeTileInfoModal === 'elapsed'">
             <div class="tile-info-list" style="margin-bottom: 0;">
@@ -5281,7 +5281,7 @@
           const onPuffDoseDown=e=>{
             if(homeReordering.value||e.isPrimary===false||(e.button!==undefined&&e.button!==0)||e.target.closest('button')||doseDate.value>getTodayDateStr())return;
             clearPuffResetTimer();
-            if(puffBudgetPreview.value)puffTimelineSelection.value=null;
+            puffTimelineSelection.value=null;
             puffDoseGesture={id:e.pointerId,x:e.clientX,val:Math.max(0,Number(puffEntryValue.value)||0),dragged:false};
             try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}
           };
@@ -7263,6 +7263,7 @@
 
           const onDosePointerDown = (e) => {
             if (isPastDate.value) return;
+            selectedTimelineDot.value=null;
             clearDoseResetTimer();
             isDraggingDose.value = true;
             doseDragStartX = e.clientX;
@@ -13583,15 +13584,42 @@
             const n=puffBudgetPreview.value?.available;
             return Number.isSafeInteger(n)&&n>0?n:0;
           });
+          // A manual slider/input draft shows the existing model at its
+          // absorption reference time, not an instantaneous measured level.
+          // No recommendation, actual dose, or history is changed.
+          const homeDoseActivePreview=computed(()=>{
+            if(isPuff.value||homeTimelineTime.value||doseDate.value!==getTodayDateStr()||!draftTileStats.value)return null;
+            const start=parseTimeToMinutes(String(time.value||'').trim()),hl=currentHalfLife.value;
+            if(start===null||!(hl>0))return null;
+            const model=timelineActiveModel.value;
+            const rows=[...(model?.hasCarryover?model.prevShifted:[]),...draftTileStats.value.allDoses.filter(d=>d.hasData)];
+            const minutes=ABSORPTION_MIN;
+            let peak=0;
+            for(let m=start;m<=start+minutes;m++)peak=Math.max(peak,calcActiveLevelAtMinute(rows,m,hl));
+            const level=calcActiveLevelAtMinute(rows,start+minutes,hl);
+            return {level,peak,minutes,overMax:activeMaxTarget.value!==null&&peak>activeMaxTarget.value};
+          });
+          const puffDraftActivePreview=computed(()=>{
+            if(!isPuff.value||homeTimelineTime.value||doseDate.value!==getTodayDateStr()||(!puffManualEntry.value&&puffCount.value===''))return null;
+            const count=Number(puffEntryValue.value),start=parseTimeToMinutes(puffTime.value);
+            if(!Number.isSafeInteger(count)||count<=0||start===null)return null;
+            const minutes=puffThcReferenceEnabled.value?10:15,at=start+minutes;
+            const component=(n,elapsed)=>puffThcReferenceEnabled.value?puffThcReferencePeak(n)*puffThcReferenceEnvelope(elapsed):n*puffEffectEnvelope(elapsed);
+            const old=puffRows.value.find(r=>r.id===puffEditing.value);
+            const previous=old?component(old.count,at-parseTimeToMinutes(old.time)):0;
+            return {minutes,level:Math.max(0,puffTimelineLevelAt(at)-previous+component(count,minutes))};
+          });
           const homeTimelineActiveAmount=computed(()=>{
             const min=homeTimelineMinute.value,model=timelineActiveModel.value;
-            return min===null?timelineActiveAmount.value:!model||isPuff.value?null:calcActiveLevelAtMinute(model.combined,min,model.hl);
+            return min===null?(homeDoseActivePreview.value?.level??timelineActiveAmount.value):!model||isPuff.value?null:calcActiveLevelAtMinute(model.combined,min,model.hl);
           });
-          const puffHomeActiveAmount=computed(()=>homeTimelineMinute.value===null?puffTimelineActiveAmount.value:puffTimelineLevelAt(homeTimelineMinute.value));
+          const puffHomeActiveAmount=computed(()=>homeTimelineMinute.value===null?(puffDraftActivePreview.value?.level??puffTimelineActiveAmount.value):puffTimelineLevelAt(homeTimelineMinute.value));
           const puffHomeActiveText=computed(()=>puffHomeActiveAmount.value===null?'':formatPuffTimelineLevel(puffHomeActiveAmount.value));
-          const homeTimelineTitle=computed(()=>homeTimelineTime.value
-            ? 'Estimated level at '+homeTimelineTime.value+' (not measured)'
-            : isPuff.value?puffTimelineActiveTitle.value:timelineActiveTitle.value);
+          const homeTimelineTitle=computed(()=>{
+            const draft=isPuff.value?puffDraftActivePreview.value:homeDoseActivePreview.value;
+            if(draft)return 'Draft estimate +'+draft.minutes+' min · not measured or a safety indicator';
+            return homeTimelineTime.value?'Estimated level at '+homeTimelineTime.value+' (not measured)':isPuff.value?puffTimelineActiveTitle.value:timelineActiveTitle.value;
+          });
           const homeAwake=computed(()=>{
             const min=homeTimelineMinute.value;
             if(min===null)return liveAwake.value;
@@ -13604,7 +13632,7 @@
             : useActiveTracking?activeSeriesForDate(doseDate.value,homeTimelineMinute.value):null);
           const homeActiveAvgExceeded=computed(()=>homeTimelineMinute.value===null?activeAvgExceeded.value
             : activeLevelTarget.value!==null&&homeActiveSummary.value!==null&&homeActiveSummary.value.average>activeLevelTarget.value);
-          const homeActiveMaxExceeded=computed(()=>homeTimelineMinute.value===null?activeMaxExceeded.value
+          const homeActiveMaxExceeded=computed(()=>homeTimelineMinute.value===null?(activeMaxExceeded.value||!!homeDoseActivePreview.value?.overMax)
             : activeMaxTarget.value!==null&&Math.max(homeActiveSummary.value?.peak??0,homeTimelineActiveAmount.value??0)>activeMaxTarget.value);
           const homeActiveOnTarget=computed(()=>{
             if(homeTimelineMinute.value===null)return activeOnTarget.value;
@@ -13891,7 +13919,7 @@
 
           return {
             appUpdateAvailable, appReloading, appUpdateStatus, reloadAppUpdate,
-            homeTiles, homeTimelineTime, homeTimelineMinute, homeGhostTotal, puffHomeGhostCount, homeTimelineActiveAmount, homeTimelineTitle, homeAwake, homeActiveSummary, homeActiveAvgExceeded, homeActiveMaxExceeded, homeActiveOnTarget, puffHomeTiles, puffHomeActiveAmount, puffHomeActiveText, homeTileOrder, homeReordering, homeDragId, homeDropIds,
+            homeTiles, homeTimelineTime, homeTimelineMinute, homeGhostTotal, puffHomeGhostCount, homeDoseActivePreview, puffDraftActivePreview, homeTimelineActiveAmount, homeTimelineTitle, homeAwake, homeActiveSummary, homeActiveAvgExceeded, homeActiveMaxExceeded, homeActiveOnTarget, puffHomeTiles, puffHomeActiveAmount, puffHomeActiveText, homeTileOrder, homeReordering, homeDragId, homeDropIds,
             onHomePointerDown, onHomePointerMove, onHomePointerUp, onHomePointerCancel,
             onHomePointerLeave, onHomeLostCapture, onHomeTileClick, onHomeContextMenu,
             resetHomeLayout, finishHomeLayout,
