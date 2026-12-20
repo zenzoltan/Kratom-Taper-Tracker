@@ -7823,7 +7823,7 @@
             if (isPastDate.value && !homeTimelineTime.value) {
               return { percent: 0, color: 'transparent', isRed: false, redPercent: 0, highContrast: false };
             }
-            const plannedRef = defaultPlannedSliderAmount.value;
+            const plannedRef = defaultPlannedSliderAmount.value || unifiedBaseSnapshot.value.nextPlanned?.amount || 0;
             const capRef = currentCap.value > 0 ? currentCap.value : (plannedRef > 0 ? plannedRef : 3);
             const val = getParsedAmount(sliderReadout.value);
             return UnifiedEngine.calcSliderStyle(val, plannedRef, capRef, themeMode.value === 'light');
@@ -7844,7 +7844,7 @@
             const effectiveDx = rawDx > 0
               ? Math.max(0, rawDx - DOSE_DRAG_DEADZONE_PX)
               : Math.min(0, rawDx + DOSE_DRAG_DEADZONE_PX);
-            const plannedRef = defaultPlannedSliderAmount.value;
+            const plannedRef = defaultPlannedSliderAmount.value || unifiedBaseSnapshot.value.nextPlanned?.amount || 0;
             const scaleRef = Math.max(plannedRef || 0, currentCap.value || 0, 2);
             const maxDragVal = Math.max(scaleRef * 2.5, 6);
             const deltaRatio = (effectiveDx / rect.width) * DOSE_SLIDER_SENSITIVITY;
@@ -14531,11 +14531,14 @@
           });
 
           const defaultPlannedSliderAmount = computed(() => {
-            const nextP = unifiedBaseSnapshot.value.nextPlanned;
-            if (nextP && nextP.amount > 0) return nextP.amount;
-            const planItems = unifiedBaseSnapshot.value.todayPlan.items;
-            if (planItems.length > 0) return planItems[planItems.length - 1].amount;
-            return currentCap.value > 0 ? currentCap.value : 0;
+            // Only prefill an elapsed, unlogged plan slot after the latest entry.
+            // A future slot or the configured maximum must never re-arm Submit.
+            const snap = unifiedBaseSnapshot.value;
+            const lastMin = snap.lastActual?.date === snap.dateStr ? snap.lastActual.min : -1;
+            const due = snap.planStatuses.filter(p =>
+              p.state === 'missed' && p.min > lastMin && p.min <= snap.cursorMin
+            ).at(-1);
+            return due?.amount ?? 0;
           });
 
           const sliderValue = computed(() => {
