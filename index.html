@@ -3318,7 +3318,7 @@
               </div>
               <div class="dose-row-pill" v-if="doseDate <= stashToday">
                 <span class="dose-rail"><span class="dose-rail-dot empty"></span></span>
-                <input type="text" class="dose-pill-input" id="puff_new_time" maxlength="5" inputmode="numeric" enterkeyhint="done" placeholder="00:00" :value="puffDraftTime" aria-label="New entry time" @input="onPuffDraftTimeInput" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffDraftTime">
+                <input type="text" class="dose-pill-input" id="puff_new_time" maxlength="5" inputmode="numeric" enterkeyhint="done" :placeholder="puffDraftTimeHint" :value="puffDraftTime" aria-label="New entry time" @input="onPuffDraftTimeInput" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffDraftTime">
                 <span class="dose-pill-gap"></span>
                 <input type="text" class="dose-pill-input" id="puff_new_amount" inputmode="numeric" enterkeyhint="done" placeholder="0" :value="puffDraftCount" aria-label="New puff count" @input="onPuffDraftCountInput" @beforeinput="onPuffCountBeforeInput" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffDraft">
                 <span class="dose-pill-rate"></span>
@@ -5432,7 +5432,13 @@
             const raw=String(puffDraftCount.value).trim();
             if(!raw)return false;
             if(!validPuffCount(raw)){puffError.value='Enter a whole puff count.';return false;}
-            const t=normalizeTimeStr(puffDraftTime.value) || (doseDate.value===getTodayDateStr()?new Date().toTimeString().slice(0,5):'');
+            const explicit=normalizeTimeStr(puffDraftTime.value);
+            const current=doseDate.value===getTodayDateStr()?new Date().toTimeString().slice(0,5):'';
+            // Do not turn a future budget preview into a consumed session
+            // merely because the count field loses focus. An explicit time
+            // can still be entered for an actual log, including over budget.
+            if(!explicit&&puffLiveBudget.value&&(!puffDraftSuggestedTime.value||puffDraftSuggestedTime.value>current))return false;
+            const t=explicit||current;
             if(!validPuffTime(t)||doseDate.value>getTodayDateStr()){puffError.value='Enter a valid time.';return false;}
             const row={id:'p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),profile:sheetName.value,date:doseDate.value,time:t,count:Number(raw)};
             if(!savePuffRows([...puffLog.value,row]))return false;
@@ -10362,10 +10368,18 @@
             };
             const availableAt=minute=>Math.max(0,Math.min(puffSessionMax.value,remaining,accruedAt(minute)-logged));
             const available=doseDate.value!==today?0:availableAt(nowMinute);
-            const nextThreshold=logged+puffSessionMax.value;
-            const nextMinute=wake!==null&&remaining>=puffSessionMax.value&&available<puffSessionMax.value&&rest>0&&nextThreshold<=daily
-              ? wake+Math.max(0,Math.ceil((nextThreshold-opening)*960/rest-1e-8)):null;
-            return {days,daily,logged,remaining,available,availableAt,nextMinute:nextMinute!==null&&nextMinute>nowMinute&&nextMinute<1440?nextMinute:null,hourly:daily/16,grams:daily*factor};
+            const minuteForCount=(count,from=nowMinute)=>{
+              if(wake===null||!Number.isSafeInteger(count)||count<=0||count>remaining||count>puffSessionMax.value)return null;
+              const target=logged+count;
+              if(target>daily)return null;
+              if(availableAt(from)>=count)return from<1440?from:null;
+              if(target>opening&&rest<=0)return null;
+              const threshold=target<=opening?wake:wake+Math.ceil((target-opening)*960/rest-1e-8);
+              const minute=Math.max(from,threshold);
+              return minute<1440&&availableAt(minute)>=count?minute:null;
+            };
+            const nextMinute=minuteForCount(puffSessionMax.value);
+            return {days,daily,logged,remaining,available,availableAt,minuteForCount,nextMinute:nextMinute!==null&&nextMinute>nowMinute?nextMinute:null,hourly:daily/16,grams:daily*factor};
           });
           const puffLiveBudget=computed(()=>doseDate.value===stashToday.value?puffStockBudget.value:null);
           const puffBudgetPreview=computed(()=>{
@@ -10374,6 +10388,22 @@
             const minute=parseTimeToMinutes(selection.time);
             return minute===null?null:{time:selection.time,available:b.availableAt(minute)};
           });
+          // The blank log row previews the time at which the requested
+          // count fits the existing inventory budget. It is not a recorded
+          // session and does not change stock while the user is typing.
+          const puffDraftSuggestedTime=computed(()=>{
+            const b=puffLiveBudget.value, raw=String(puffDraftCount.value).trim();
+            if(!b||!validPuffCount(raw))return '';
+            const count=Number(raw);
+            if(count>puffSessionMax.value||count>b.remaining)return '';
+            const now=new Date(nowTick.value);
+            const nowMinute=now.getHours()*60+now.getMinutes();
+            const minute=b.minuteForCount(count,nowMinute);
+            if(minute===null)return '';
+            return String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
+          });
+          const puffDraftTimeHint=computed(()=>puffDraftSuggestedTime.value ||
+            (puffLiveBudget.value&&validPuffCount(String(puffDraftCount.value).trim())?'—':'00:00'));
           const puffBudgetNextText=computed(()=>{
             const minute=puffLiveBudget.value?.nextMinute;
             if(minute==null)return '';
@@ -13463,7 +13493,7 @@
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
-            isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
+            isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffDraftSuggestedTime, puffDraftTimeHint, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             getOvernightCarryContext, getCurrentRawNetNeeded, applyDoseRecommendation, rollLiveCalendarDate, captureWakeOpen, tryAutoSetWakeOnFirstOpen, loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
