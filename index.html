@@ -4166,7 +4166,7 @@
       <div v-if="activeTileInfoModal" class="modal-overlay" @click.self="activeTileInfoModal = null">
         <div class="modal-box" style="max-width: 330px;">
           <div class="modal-header">
-            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: 'Average · Breakdown', rate: useActiveTracking ? 'Active level · Estimate' : 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
+            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: useActiveTracking ? 'Active avg. · EQ' : 'Average · Breakdown', rate: useActiveTracking ? 'Active level · Estimate' : 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
             <button type="button" class="modal-close" @click="activeTileInfoModal = null">×</button>
           </div>
 
@@ -4240,6 +4240,17 @@
           </template>
 
           <template v-else-if="activeTileInfoModal === 'average'">
+            <div v-if="useActiveTracking && eqComparison" class="tile-info-list" style="margin-bottom:12px">
+              <div class="tile-info-row"><span class="tile-info-lbl">{{ doseDate }}</span>
+                <span class="tile-info-val">{{ eqComparison.clock }}</span></div>
+              <input type="range" min="0" :max="eqComparison.end" step="1" :value="eqComparison.minute"
+                :disabled="!eqComparison.end" aria-label="Compare EQ averages at time" :aria-valuetext="eqComparison.clock"
+                @input="eqCompareMinute=Number($event.target.value)" style="width:100%;margin:0;accent-color:#5ea8f0">
+              <div class="tile-info-row"><span class="tile-info-lbl">Since midnight</span><span class="tile-info-val">{{ activeLevelText(eqComparison.day) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(eqComparison.rolling) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">24h − day</span><span class="tile-info-val">{{ eqComparison.diff===null?'—':formatMassSigned(eqComparison.diff) }}</span></div>
+              <div v-if="eqComparison.missing" class="stash-meta">Missing log · {{ eqComparison.missing }}</div>
+            </div>
             <div class="tile-info-list" style="margin-bottom: 0;">
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Min dose</span>
@@ -6096,7 +6107,9 @@
           const tileRange = ref(7);
           const showTileRangeModal = ref(false);
           const activeTileInfoModal = ref(null);
+          const eqCompareMinute=ref(null);
           const openTileInfo = (type) => {
+            if(type==='average')eqCompareMinute.value=null;
             activeTileInfoModal.value = type;
           };
 
@@ -7786,6 +7799,39 @@
             const model=timelineActiveModel.value;
             return activeLevelText(calcActiveLevelAtMinute(model.combined,m,model.hl));
           };
+          // Integrate the same sampled curve as Active avg. Clip the first
+          // trapezoid at the chosen minute, including partial five-minute steps.
+          const eqTailArea=(series,from)=>{
+            let area=0;
+            const pts=series?.samples||[];
+            for(let i=1;i<pts.length;i++){
+              const a=pts[i-1],b=pts[i];
+              if(b.m<=from)continue;
+              const x=Math.max(from,a.m);
+              const left=a.level+(b.level-a.level)*(x-a.m)/(b.m-a.m);
+              area+=(left+b.level)*(b.m-x)/2;
+            }
+            return area;
+          };
+          const eqComparison=computed(()=>{
+            historyCacheVersion.value;settingsVersion.value;
+            const end=timelineActiveMinute.value,date=doseDate.value;
+            if(!useActiveTracking||end===null)return null;
+            const minute=Math.max(0,Math.min(end,eqCompareMinute.value??end));
+            const clock=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
+            const prev=getPrevDateStr(date);
+            const valid=d=>d?.found&&Array.isArray(d.allDoses);
+            const today=activeDayData(date);
+            let yesterday=minute<1440?activeDayData(prev):null;
+            if(!valid(yesterday)&&prevDayStats.value?.dateStr===prev)yesterday=prevDayStats.value;
+            const missing=minute>0&&!valid(today)?date:minute<1440&&!valid(yesterday)?prev:null;
+            const current=minute>0&&valid(today)?activeSeriesForDate(date,minute,today):null;
+            const day=minute>0&&valid(today)?current?.average??0:null;
+            const previous=!missing&&minute<1440?activeSeriesForDate(prev,1440,yesterday):null;
+            const rolling=missing?null:minute===1440?day:(eqTailArea(previous,minute)+(day??0)*minute)/1440;
+            const diff=day===null||rolling===null?null:Math.round((rolling-day)*(isMg.value?1000:100))/(isMg.value?1000:100);
+            return {minute,end,clock,day,rolling,diff,missing};
+          });
           const activeTodaySummary=computed(()=>activeDaySummary(doseDate.value));
           // Past days use the same full-day model summary as the tiles, even during scrubbing.
           const timelineReferences=computed(()=>{
@@ -14212,7 +14258,7 @@
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
             onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd, resetStatsPeriod,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, sleepTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, eqCompareMinute, eqComparison, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, sleepTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             progressCompareMetric, setProgressCompareMetric, expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d, progressHistoryChart, progressChartSelection, onProgressChartDown, onProgressChartMove, onProgressChartEnd,
