@@ -8547,10 +8547,22 @@
           });
 
           const timelineZeroDebtPosition = computed(() => {
-            if(useActiveTracking)return null;
             if (bedClosedNow.value || activeDailyRemaining()<=0.005) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
+            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+            if (useActiveTracking) {
+              if (doseDate.value !== getTodayDateStr()) return null;
+              const now = new Date();
+              const nowM = now.getHours() * 60 + now.getMinutes();
+              const priorNow = validDoses.filter(d => { const dm = parseTimeToMinutes(d.time); return dm !== null && dm <= nowM; });
+              const curSug = capByDailyTotal(activeSuggestionFor(nowM, priorNow), validDoses);
+              if (curSug === null || curSug > 0.005) return null;
+              const zeroMin = findActiveTargetMinute(validDoses, nowM + 1, 1439, 0.05);
+              if (zeroMin === null) return null;
+              const pct = Math.min(100, Math.max(0, (zeroMin / 1440) * 100));
+              return { left: `${pct.toFixed(1)}%` };
+            }
             const rawNet = getCurrentRawNetNeeded(stats.value);
             if (rawNet === null || rawNet >= -0.005) return null;
 
@@ -8561,7 +8573,6 @@
             const recRate = currentRecRate.value;
             if (!recRate || recRate <= 0) return null;
 
-            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const firstAwake = getFirstAwakeDoseTime(validDoses, wakeM);
             const anchorM = wakeM;
             const consumedTotal = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate);
@@ -8606,19 +8617,36 @@
           });
 
           const timelineNextMaxPosition = computed(() => {
-            if(useActiveTracking)return null;
             if (bedClosedNow.value || activeDailyRemaining()<currentCap.value-0.005) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
-            if (validDoses.length >= 8) return null;
+            if (validDoses.length >= Math.max(8, currentMaxDoses.value)) return null;
+
+            const nextCap = currentCap.value;
+            if (!nextCap || nextCap <= 0) return null;
+
+            if (useActiveTracking) {
+              if (doseDate.value !== getTodayDateStr()) return null;
+              const now = new Date();
+              const nowM = now.getHours() * 60 + now.getMinutes();
+              const priorNow = validDoses.filter(d => { const dm = parseTimeToMinutes(d.time); return dm !== null && dm <= nowM; });
+              const curSug = capByDailyTotal(activeSuggestionFor(nowM, priorNow), validDoses);
+              if (curSug === null || curSug >= nextCap - 0.005) return null;
+              const targetMin = findActiveTargetMinute(validDoses, nowM + 1, 1439, nextCap);
+              if (targetMin === null || targetMin < 0 || targetMin >= 1440) return null;
+              const hh = String(Math.floor(targetMin / 60)).padStart(2, '0');
+              const mm = String(targetMin % 60).padStart(2, '0');
+              const pct = Math.min(100, Math.max(0, (targetMin / 1440) * 100));
+              return {
+                left: `${pct.toFixed(1)}%`,
+                time: `${hh}:${mm}`
+              };
+            }
 
             const baseWake = getBaseWakeTime(stats.value);
             const wakeM = parseTimeToMinutes(baseWake);
             if (wakeM === null) return null;
-
-            const nextCap = currentCap.value;
-            if (!nextCap || nextCap <= 0) return null;
 
             const rawNet = getCurrentRawNetNeeded(stats.value);
             if (rawNet === null || rawNet >= nextCap - 0.005) return null;
@@ -8644,13 +8672,38 @@
           });
 
           const doseTargetTimeline = computed(() => {
-            if(useActiveTracking)return null;
             if (bedClosedNow.value || activeDailyRemaining()<getParsedAmount(amount.value)-0.005) return null;
             if (isPastDate.value || !isUserModified.value || timelineScrubTime.value !== null) return null;
             if (!stats.value || !stats.value.found) return null;
 
             const amtVal = getParsedAmount(amount.value);
             if (amtVal <= 0) return null;
+
+            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
+
+            if (useActiveTracking) {
+              if (doseDate.value !== getTodayDateStr()) return null;
+              const now = new Date();
+              const nowM = now.getHours() * 60 + now.getMinutes();
+              const priorNow = validDoses.filter(d => { const dm = parseTimeToMinutes(d.time); return dm !== null && dm <= nowM; });
+              const curSug = capByDailyTotal(activeSuggestionFor(nowM, priorNow), validDoses);
+              if (curSug === null) return null;
+              const isOver = amtVal > curSug + 0.005;
+              const targetMin = isOver
+                ? findActiveTargetMinute(validDoses, nowM + 1, 1439, amtVal, Math.max(currentCap.value || 0, amtVal))
+                : nowM;
+              if (targetMin === null) return null;
+              const hh = String(Math.floor(targetMin / 60)).padStart(2, '0');
+              const mm = String(targetMin % 60).padStart(2, '0');
+              const timeStr = `${hh}:${mm}`;
+              return {
+                percent: Math.min(100, Math.max(0, (targetMin / 1440) * 100)),
+                time: timeStr,
+                isOver,
+                zeroAtTime: timeStr,
+                zeroInText: isOver ? `+${formatMinutesToHM(Math.max(1, targetMin - nowM))}` : ''
+              };
+            }
 
             const baseWake = getBaseWakeTime(stats.value);
             const wakeM = parseTimeToMinutes(baseWake);
@@ -8659,7 +8712,6 @@
             const recRate = currentRecRate.value;
             if (!recRate || recRate <= 0) return null;
 
-            const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const firstAwake = getFirstAwakeDoseTime(validDoses, wakeM);
             const anchorM = wakeM;
             const consumedTotal = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate);
@@ -8816,14 +8868,38 @@
 
             if(useActiveTracking){
               isScrubbingPast.value=isPastDate.value||scrubMin<=nowM;
-              // Pin the first observed full slider during this gesture only.
-              // Never schedule a row or feed the marker back into the EQ model.
-              const previewAmount=getParsedAmount(sliderReadout.value);
-              if(homeFutureScrub.value&&previewAmount>0){
-                const full=!isUserModified.value&&doseFillPercent.value>=99.999;
-                const keep=full&&lastGhost?.pinned&&lastGhost.minute>nowM&&lastGhost.minute<=scrubMin&&lastGhost.amtNum===previewAmount;
-                if(full||isUserModified.value){
-                  ghostTimelineDots.value=[keep?lastGhost:{time:scrubStr,minute:scrubMin,pinned:full,amtNum:previewAmount,percent:scrubMin/14.4,size:12}];
+              if(!isPastDate.value && doseDate.value===getTodayDateStr() && scrubMin>nowM && stats.value && stats.value.found){
+                const validDoses=(stats.value.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&d.time);
+                const cap=currentCap.value;
+                const remainingSlots=Math.max(0, currentMaxDoses.value - validDoses.length);
+                if(isUserModified.value){
+                  const previewAmount=getParsedAmount(amount.value);
+                  if(previewAmount>0){
+                    ghostTimelineDots.value=[{time:scrubStr,minute:scrubMin,pinned:false,amtNum:previewAmount,percent:scrubMin/14.4,size:12}];
+                  }
+                } else if(cap>0 && remainingSlots>0){
+                  const ghosts=[];
+                  const simDoses=validDoses.slice();
+                  let cursorMin=nowM;
+                  while(ghosts.length<remainingSlots && cursorMin<=scrubMin){
+                    if(activeDailyRemaining({allDoses:simDoses})<cap-0.005)break;
+                    const hitMin=findActiveTargetMinute(simDoses, cursorMin, scrubMin, cap);
+                    if(hitMin===null || hitMin>scrubMin)break;
+                    const gH=String(Math.floor(hitMin/60)).padStart(2,'0');
+                    const gM=String(hitMin%60).padStart(2,'0');
+                    const ghostTime=`${gH}:${gM}`;
+                    ghosts.push({
+                      time:ghostTime,
+                      minute:hitMin,
+                      pinned:true,
+                      amtNum:cap,
+                      percent:Math.min(100,Math.max(0,(hitMin/1440)*100)),
+                      size:12
+                    });
+                    simDoses.push({time:ghostTime,amount:String(cap),hasData:true});
+                    cursorMin=hitMin+1;
+                  }
+                  ghostTimelineDots.value=ghosts;
                 }
               }
             } else if (stats.value && stats.value.found) {
@@ -8936,8 +9012,7 @@
 
           const onTimelinePointerUp = (e) => {
             if (!isScrubbingTimeline) return;
-            const inspected=useActiveTracking&&!isUserModified.value?ghostTimelineDots.value.find(d=>d.pinned):null;
-            if(inspected)inspectedTimelineGhost.value={...inspected};
+            inspectedTimelineGhost.value = null;
             isScrubbingTimeline = false;
             isScrubbingPast.value = false;
             selectedTimelineDot.value = null;
@@ -13940,16 +14015,17 @@
             return Math.round((g-avg)*scale)/scale;
           });
           // Forward-model suggestion for a dose at `start`, given the doses logged before it.
-          function activeSuggestionFor(start, prior) {
+          function activeSuggestionFor(start, prior, capOverride = null) {
+            const cap = capOverride !== null ? capOverride : currentCap.value;
             const a = bucketAnchor.value;
-            if (!a) return activeSuggestionLegacy(start, prior);
+            if (!a) return activeSuggestionLegacy(start, prior, cap);
             const doses = [...bucketHist.value.filter(d => d.date !== doseDate.value), ...prior.map(d => ({ date: doseDate.value, time: d.time, amount: getParsedAmount(d.amount) }))];
-            return TaperCore.suggestDose(doses, TaperCore.dayIdx(doseDate.value) * 1440 + start, { b0: a.b0, r: bucketR.value, tau: a.tau, anchorIdx: TaperCore.dayIdx(a.date) }, currentCap.value);
+            return TaperCore.suggestDose(doses, TaperCore.dayIdx(doseDate.value) * 1440 + start, { b0: a.b0, r: bucketR.value, tau: a.tau, anchorIdx: TaperCore.dayIdx(a.date) }, cap);
           }
-          function activeSuggestionLegacy(start, prior) {
+          function activeSuggestionLegacy(start, prior, capOverride = null) {
             const hl = currentHalfLife.value;
             if (!(hl > 0) || start === null) return null;
-            const cap = currentCap.value, rows = [...getPrevDayShiftedDoses(doseDate.value), ...prior];
+            const cap = capOverride !== null ? capOverride : currentCap.value, rows = [...getPrevDayShiftedDoses(doseDate.value), ...prior];
             let best = cap > 0 ? cap : Infinity;
             const maxT = activeMaxTarget.value, avgT = activeLevelTarget.value;
             if (maxT !== null) best = Math.min(best, maxT - calcActiveLevelAtMinute(rows, start + ABSORPTION_MIN, hl));
@@ -13963,6 +14039,31 @@
             }
             return Number.isFinite(best) ? Math.max(0, Math.floor(best * 100) / 100) : null;
           }
+          function findActiveTargetMinute(baseDoses, fromMin, toMin, targetAmt, capOverride = null) {
+            if (fromMin > toMin || !(targetAmt > 0)) return null;
+            const evalAt = (m) => {
+              const prior = baseDoses.filter(d => {
+                const dm = parseTimeToMinutes(d.time);
+                return d.hasData && getParsedAmount(d.amount) > 0 && dm !== null && dm <= m;
+              });
+              const v = capByDailyTotal(activeSuggestionFor(m, prior, capOverride), baseDoses);
+              return v !== null && v >= targetAmt - 0.005;
+            };
+            if (evalAt(fromMin)) return fromMin;
+            let hit = null;
+            for (let m = fromMin + 5; m <= toMin; m += 5) {
+              if (evalAt(m)) { hit = m; break; }
+            }
+            if (hit === null) {
+              if (evalAt(toMin)) hit = toMin;
+              else return null;
+            }
+            const lo = Math.max(fromMin, hit - 4);
+            for (let m = lo; m <= hit; m++) {
+              if (evalAt(m)) return m;
+            }
+            return hit;
+          }
           const activeSuggestion=computed(()=>{
             nowTick.value;
             if(!useActiveTracking||isPuff.value||isPastDate.value||doseDate.value!==getTodayDateStr())return null;
@@ -13970,9 +14071,18 @@
             if(scrub!==null&&!homeFutureScrub.value)return null;
             const start=scrub!==null?scrub:parseTimeToMinutes(String(time.value||'').trim());
             if(start===null)return null;
-            const prior=(stats.value?.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&parseTimeToMinutes(d.time)!==null&&parseTimeToMinutes(d.time)<=start);
+            const baseRows=stats.value?.allDoses||[];
+            const ghosts=(scrub!==null&&homeFutureScrub.value&&!isUserModified.value)
+              ? ghostTimelineDots.value.filter(g=>g.pinned&&g.minute<=start).map(g=>({time:g.time,amount:String(g.amtNum),hasData:true}))
+              : [];
+            const allRows=ghosts.length?[...baseRows,...ghosts]:baseRows;
+            if(ghosts.length){
+              const usedCount=allRows.filter(d=>d.hasData&&getParsedAmount(d.amount)>0).length;
+              if(usedCount>=currentMaxDoses.value)return 0;
+            }
+            const prior=allRows.filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&parseTimeToMinutes(d.time)!==null&&parseTimeToMinutes(d.time)<=start);
             // Reserve all logged entries on this calendar date, including later ones.
-            return capByDailyTotal(activeSuggestionFor(start,prior),stats.value?.allDoses||[]);
+            return capByDailyTotal(activeSuggestionFor(start,prior),allRows);
           });
           const sliderValue=computed(()=>useActiveTracking&&!isUserModified.value
             ? (activeSuggestionShown.value?activeSuggestion.value.toFixed(2):'0.00') : amount.value);
