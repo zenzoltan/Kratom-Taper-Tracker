@@ -4525,7 +4525,10 @@
       const storageKeyForSubstance = (id,key) => id==='kratom' ? key : 'taper-substance:'+id+':'+key;
       const nativeJson = key => { try { return JSON.parse(nativeStorage.getItem(key) || 'null'); } catch (_) { return null; } };
       const sharedWakeKey = (profile,date) => 'taper-shared-wake-v1:'+profile+':'+date;
-      const readSharedWake = (profile,date) => nativeJson(sharedWakeKey(profile,date));
+      const readProfileWake = (profile,date) => nativeJson(sharedWakeKey(profile,date));
+      // Both profiles use one wake per calendar date. Prefer Zoli when upgrading
+      // older independent wake records; keep an explicitly cleared wake blank.
+      const readSharedWake = (profile,date) => readProfileWake('Zoli',date) || (profile==='Kori' ? readProfileWake('Kori',date) : null);
       const mergeSharedWake = (profile,date,data) => {
         const shared=readSharedWake(profile,date);
         return shared && data?.found ? {...data,wakeTime:shared.time} : data;
@@ -8899,49 +8902,86 @@
           const publishSharedWake = (profile,date,value,sendToKratom=true) => {
             const time=normalizeTimeStr(value || '');
             const mins=parseTimeToMinutes(time);
-            const previous=readSharedWake(profile,date);
-            const changed=!previous || previous.time!==time;
+            const profiles=['Zoli','Kori'];
+            const changed=profiles.filter(p=>{
+              const previous=readProfileWake(p,date);
+              return !previous || previous.time!==time;
+            });
             try {
-              nativeStorage.setItem(sharedWakeKey(profile,date),JSON.stringify({time,updatedAt:Date.now()}));
-              for (const substance of readSubstances()){
-                const key=k=>storageKeyForSubstance(substance.id,k);
-                const cacheKey=key(`taper_fast_cache_v24_${profile}_${date}`);
-                const cached=nativeJson(cacheKey);
-                if(cached?.found)nativeStorage.setItem(cacheKey,JSON.stringify({...cached,wakeTime:time}));
-                if(mins===null){
-                  nativeStorage.removeItem(key(confirmedWakeKey(profile,date)));
-                  nativeStorage.removeItem(key(wakeOpenKey(profile,date)));
-                }else{
-                  nativeStorage.setItem(key(confirmedWakeKey(profile,date)),JSON.stringify({minutes:mins}));
-                  nativeStorage.setItem(key(wakeOpenKey(profile,date)),JSON.stringify({time,handled:true}));
+              const record=JSON.stringify({time,updatedAt:Date.now()});
+              for(const p of profiles){
+                nativeStorage.setItem(sharedWakeKey(p,date),record);
+                for(const substance of readSubstances()){
+                  const key=k=>storageKeyForSubstance(substance.id,k);
+                  const cacheKey=key(`taper_fast_cache_v24_${p}_${date}`);
+                  const cached=nativeJson(cacheKey);
+                  if(cached?.found)nativeStorage.setItem(cacheKey,JSON.stringify({...cached,wakeTime:time}));
+                  if(mins===null){
+                    nativeStorage.removeItem(key(confirmedWakeKey(p,date)));
+                    nativeStorage.removeItem(key(wakeOpenKey(p,date)));
+                  }else{
+                    nativeStorage.setItem(key(confirmedWakeKey(p,date)),JSON.stringify({minutes:mins}));
+                    nativeStorage.setItem(key(wakeOpenKey(p,date)),JSON.stringify({time,handled:true}));
+                  }
                 }
+                if(mins===null)wakeOpenMemory.delete(wakeOpenKey(p,date));
+                else wakeOpenMemory.set(wakeOpenKey(p,date),{time,handled:true});
               }
               scopeKeys=null;
-              if(mins===null)wakeOpenMemory.delete(wakeOpenKey(profile,date));
-              else wakeOpenMemory.set(wakeOpenKey(profile,date),{time,handled:true});
               historyCacheVersion.value++;
+              if(otherTodayStats.value?.found && date===getTodayDateStr())otherTodayStats.value={...otherTodayStats.value,wakeTime:time};
             }catch(err){
               reportAppError('ERR_STORAGE_WRITE','Failed to share wake time',{profile,date},err);return false;
             }
-            if(sendToKratom && changed)enqueueWrite({action:'saveWakeTime',sheetName:profile,dateStr:date,wakeTime:time},true);
+            // Even when the source wake was read from Kratom's own cloud row,
+            // the other profile still needs the wake-only write.
+            for(const p of changed)if(p!==profile||sendToKratom)enqueueWrite({action:'saveWakeTime',sheetName:p,dateStr:date,wakeTime:time},true);
             return true;
           };
-          const adoptCachedWake = (profile,date) => {
-            if(readSharedWake(profile,date))return false;
-            // If an existing logger already has a confirmed wake, use it rather
-            // than treating a later substance switch as a second wake-up.
-            for(const substance of [activeSubstance,...readSubstances().filter(x=>x.id!==activeSubstance.id)]){
+          const findCachedWake = (profile,date) => {
+            // Kratom is the cloud-backed historical record; use it first.
+            for(const substance of readSubstances()){
               const key=k=>storageKeyForSubstance(substance.id,k);
               const cached=nativeJson(key(`taper_fast_cache_v24_${profile}_${date}`));
               const time=cached?.wakeTime || '';
               const mins=parseTimeToMinutes(time);
               const confirmed=nativeJson(key(confirmedWakeKey(profile,date)));
-              if(mins!==null && (mins>=180 || confirmed?.minutes===mins)){
-                publishSharedWake(profile,date,time,substance.id!=='kratom');
-                return true;
+              if(mins!==null && (mins>=180 || confirmed?.minutes===mins || (date<getTodayDateStr()&&mins>0))){
+                return {time,send:substance.id!=='kratom'};
               }
             }
+            return null;
+          };
+          const adoptCachedWake = (profile,date) => {
+            const z=readProfileWake('Zoli',date), k=readProfileWake('Kori',date);
+            if(z&&k&&z.time===k.time)return false;
+            if(z){publishSharedWake('Zoli',date,z.time,false);return true;}
+            const cachedZ=findCachedWake('Zoli',date);
+            if(cachedZ){publishSharedWake('Zoli',date,cachedZ.time,cachedZ.send);return true;}
+            // On older dates with no Zoli record, do not overwrite unknown
+            // cloud history with Kori's formerly independent wake.
+            if(date<getTodayDateStr())return false;
+            if(k){publishSharedWake('Kori',date,k.time,false);return true;}
+            const cachedK=findCachedWake('Kori',date);
+            if(cachedK){publishSharedWake('Kori',date,cachedK.time,cachedK.send);return true;}
             return false;
+          };
+          const zoliWakeRequests=new Set();
+          const fetchHistoricalZoliWake = date => {
+            if(date>=getTodayDateStr() || navigator.onLine===false || readProfileWake('Zoli',date) || zoliWakeRequests.has(date))return;
+            zoliWakeRequests.add(date);
+            const finish=()=>zoliWakeRequests.delete(date);
+            callApi({action:'getStats',sheetName:'Zoli',dateStr:date},data=>{
+              finish();
+              if(readProfileWake('Zoli',date))return; // manual or newer wake wins
+              const t=data?.wakeTime || '', m=parseTimeToMinutes(t);
+              if(!data?.found||m===null||m===0)return;
+              publishSharedWake('Zoli',date,t,false);
+              if(doseDate.value===date && !isWakeEditing.value && document.activeElement?.id!=='wakeTime'){
+                wakeTime.value=t;
+                if(stats.value?.found){stats.value.wakeTime=t;saveToLocalCache(sheetName.value,date,stats.value);}
+              }
+            },finish,1,true,true);
           };
           const captureWakeOpen = () => {
             const now=new Date();
@@ -8966,8 +9006,9 @@
             const todayStr = getTodayDateStr();
             if (sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
             if (document.activeElement && document.activeElement.id === 'wakeTime') return;
+            adoptCachedWake(reqProfile,reqDate);
             let shared=readSharedWake(reqProfile,reqDate);
-            if(!shared && reqDate===todayStr && hasConfirmedWake(stats.value,reqProfile,reqDate) &&
+            if((!shared || (reqProfile==='Zoli'&&!readProfileWake('Zoli',reqDate))) && (reqDate===todayStr || reqProfile==='Zoli') && hasConfirmedWake(stats.value,reqProfile,reqDate) &&
                 parseTimeToMinutes(wakeTime.value || stats.value?.wakeTime || '')!==null){
               publishSharedWake(reqProfile,reqDate,wakeTime.value || stats.value.wakeTime,isCustomSubstance);
               shared=readSharedWake(reqProfile,reqDate);
@@ -9035,6 +9076,8 @@
           const loadStats = () => {
             const reqProfile = sheetName.value;
             const reqDate = doseDate.value;
+            adoptCachedWake(reqProfile,reqDate);
+            if(reqProfile==='Kori')fetchHistoricalZoliWake(reqDate);
 
             activeDayType.value = normalizeDayType(reqProfile,reqDate,null);
             if (isPastDate.value) {
@@ -9043,6 +9086,8 @@
             const cacheKey = `taper_fast_cache_v24_${reqProfile}_${reqDate}`;
             let hasCache = false;
             const cached = safeStorageGet(cacheKey, true);
+            const sharedWake=readSharedWake(reqProfile,reqDate);
+            if(sharedWake && document.activeElement?.id!=='wakeTime')wakeTime.value=sharedWake.time;
             if (cached && cached.found) {
               hydrateStats(cached);
               hasCache = true;
@@ -9083,6 +9128,10 @@
                 restoreOvernightCounter();
                 fetchOvernightHistory(reqProfile,reqDate);
                 return;
+              }
+              if(reqProfile==='Zoli' && !readProfileWake('Zoli',reqDate)){
+                const m=parseTimeToMinutes(data.wakeTime||'');
+                if(m!==null && (m>=180 || (reqDate<getTodayDateStr()&&m>0)))publishSharedWake('Zoli',reqDate,data.wakeTime,false);
               }
               saveToLocalCache(reqProfile, reqDate, data);
               hydrateStats(data);
