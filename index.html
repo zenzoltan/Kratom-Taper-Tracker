@@ -777,6 +777,9 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      .stat-total-values { display:flex; align-items:baseline; gap:4px; justify-content:space-between; min-width:0; }
+      .stat-total-values.has-active-level .stat-tile-value { font-size:clamp(11px,3.2vw,15.5px); }
+      .stat-total-active { flex-shrink:0; white-space:nowrap; font-size:clamp(9px,2.65vw,12px); font-weight:600; }
       .stat-tile-sub {
         font-size: clamp(8.2px, 2.3vw, 9.4px);
         color: #787878;
@@ -2973,7 +2976,10 @@
           </div>
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
             <span class="stat-tile-label">Total</span>
-            <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.total) }}</span>
+            <div class="stat-total-values" :class="{'has-active-level':timelineActiveAmount !== null}">
+              <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.total) }}</span>
+              <span v-if="timelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="timelineActiveTitle" :aria-label="timelineActiveTitle + ': ' + formatMass(timelineActiveAmount)">≈{{ formatMass(timelineActiveAmount) }}</span>
+            </div>
             <span class="stat-tile-sub" :style="{ color: homeTiles.projectionColor }">{{ homeTiles.projection }}</span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
@@ -7144,7 +7150,7 @@
           };
 
           const targetBedtimeText = computed(() => currentBedDose.value === null ? 'Sleep dose: —' : 'Sleep dose: ' + formatMass(currentBedDose.value));
-          const timelineHalfLifePath = computed(() => {
+          const timelineActiveModel = computed(() => {
             nowTick.value;
             historyCacheVersion.value;
             const hl = currentHalfLife.value;
@@ -7161,8 +7167,32 @@
 
             const combined = hasCarryover ? [...prevShifted, ...todayValid] : todayValid;
             const startMin = hasCarryover ? 0 : Math.min(...todayValid.map(d => parseTimeToMinutes(d.time)));
+            return {hl,combined,startMin,hasCarryover,prevShifted};
+          });
+          const timelineActiveMinute = computed(()=>{
+            nowTick.value;
+            const today=getTodayDateStr();
+            if(doseDate.value>today)return null;
+            if(doseDate.value<today)return 1440;
+            const now=new Date();
+            return now.getHours()*60+now.getMinutes();
+          });
+          const timelineActiveAmount = computed(()=>{
+            const model=timelineActiveModel.value, minute=timelineActiveMinute.value;
+            if(!model || minute===null || isPuff.value)return null;
+            return calcActiveLevelAtMinute(model.combined,minute,model.hl);
+          });
+          const timelineActiveTitle=computed(()=>doseDate.value<getTodayDateStr()
+            ? 'Estimated active dose-equivalent at end of day (not a measured level)'
+            : 'Estimated active dose-equivalent now (not a measured level)');
+          const timelineHalfLifePath = computed(() => {
+            const model=timelineActiveModel.value;
+            if(!model)return null;
+            const {hl,combined,startMin,hasCarryover,prevShifted}=model;
             const minuteSet = new Set();
             minuteSet.add(startMin);
+            const currentMinute=timelineActiveMinute.value;
+            if(currentMinute!==null && currentMinute>=startMin)minuteSet.add(currentMinute);
             for (let m = 0; m <= 1440; m += 15) {
               if (m >= startMin) minuteSet.add(m);
             }
@@ -13006,7 +13036,7 @@
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, timelineActiveAmount, timelineActiveTitle, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
