@@ -8026,11 +8026,13 @@
             }
             if(useActiveTracking)maxLvl=Math.max(maxLvl,timelineReferences.value.avg??0,timelineReferences.value.peak??0);
             if (maxLvl <= 0.01 || samples.length < 2) return null;
-            const toPt = s => `${s.x.toFixed(1)},${(16 - (s.lvl / maxLvl) * 14.5).toFixed(1)}`;
+            const yForLevel = level => 16 - (level / maxLvl) * 14.5;
+            const toPt = s => `${s.x.toFixed(4)},${yForLevel(s.lvl).toFixed(4)}`;
             const pts = samples.map(toPt);
             const xStart = ((startMin / 1440) * 100).toFixed(1);
             const hasBase = combined.length > 0 || hasCarryover;
             return {
+              yForLevel,
               fill: hasBase ? `M ${xStart},16 L ${pts.join(' L ')} L 100,16 Z` : '',
               stroke: hasBase ? `M ${pts.join(' L ')}` : '',
               projStroke: projSamples ? `M ${projSamples.map(toPt).join(' L ')}` : null,
@@ -8697,39 +8699,12 @@
             const wakeM = parseTimeToMinutes(baseWake);
             let firstAwakeTime = null;
 
-            historyCacheVersion.value;
-            const hl = currentHalfLife.value;
-            const prevShifted = getPrevDayShiftedDoses(doseDate.value);
-            const hasCarryover = prevShifted.length > 0 && hl > 0 && (
-              calcActiveLevelAtMinute(prevShifted, 0, hl) > 0.01 ||
-              calcActiveLevelAtMinute(prevShifted, ABSORPTION_MIN, hl) > 0.01
-            );
-            const combinedForHl = hasCarryover ? [...prevShifted, ...validDoses] : validDoses;
-            let hlMaxLvl = 0;
-            if (hl && hl > 0 && validDoses.length) {
-              const mSet = new Set();
-              for (let m = 0; m <= 1440; m += 15) mSet.add(m);
-              combinedForHl.forEach(d => {
-                const dm = (typeof d._mins === 'number') ? d._mins : parseTimeToMinutes(d.time);
-                if (dm !== null && dm <= 1440) {
-                  if (dm >= 0) mSet.add(dm);
-                  const pk = dm + ABSORPTION_MIN;
-                  if (pk >= 0 && pk <= 1440) mSet.add(pk);
-                }
-              });
-              for (const m of mSet) {
-                const lvl = calcActiveLevelAtMinute(combinedForHl, m, hl);
-                if (lvl > hlMaxLvl) hlMaxLvl = lvl;
-              }
-              if (hasCarryover) {
-                for (const d of prevShifted) {
-                  const peakLvl = calcActiveLevelAtMinute(prevShifted, d._mins + ABSORPTION_MIN, hl);
-                  if (peakLvl > hlMaxLvl) hlMaxLvl = peakLvl;
-                }
-              }
-            }
-
-            if(useActiveTracking)hlMaxLvl=Math.max(hlMaxLvl,timelineReferences.value.avg??0,timelineReferences.value.peak??0);
+            // The curve owns the scale, including its draft/projection peak.
+            // Use the identical observed model and scale for the logged dots.
+            const model = timelineActiveModel.value;
+            const graph = timelineHalfLifePath.value;
+            const hl = model?.hl ?? currentHalfLife.value;
+            const combinedForHl = model?.combined ?? validDoses;
             const rawDots = [];
             validDoses.forEach((d, index) => {
               const dM = parseTimeToMinutes(d.time);
@@ -8764,9 +8739,9 @@
               const overAmount = bedOver ? getBedOverage(d) : isOver ? (useActiveTracking?modelOver:amtNum - Math.max(0, maxAllowed)) : 0;
 
               let topPercent = 50;
-              if (hl && hl > 0 && hlMaxLvl > 0.01) {
+              if (hl && hl > 0 && graph) {
                 const lvlAtDot = calcActiveLevelAtMinute(combinedForHl, dM, hl);
-                const ySvg = 16 - (lvlAtDot / hlMaxLvl) * 14.5;
+                const ySvg = graph.yForLevel(lvlAtDot);
                 topPercent = Math.min(92, Math.max(8, (ySvg / 16) * 100));
               }
 
