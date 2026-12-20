@@ -3027,10 +3027,10 @@
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
             <span class="stat-tile-label">Total</span>
             <div class="stat-total-values" :class="{'has-active-level':homeTimelineActiveAmount !== null}">
-              <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.total) }}</span>
+              <span class="stat-tile-value">{{ homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total) }}</span>
               <span v-if="homeTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(homeTimelineActiveAmount)">≈{{ formatMass(homeTimelineActiveAmount) }}</span>
             </div>
-            <span class="stat-tile-sub" :style="{ color: useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
+            <span class="stat-tile-sub" :style="{ color: useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
             <span class="stat-tile-label">Average</span>
@@ -3311,7 +3311,7 @@
             <span class="stat-tile-sub">Awake: {{ homeAwake }}</span>
           </div>
 
-          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffHomeActiveAmount !== null}"><span class="stat-tile-value">{{ puffHomeTiles.total }} Puff</span><span v-if="puffHomeActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + puffHomeActiveText">{{ puffHomeActiveText }}</span></div><span class="stat-tile-sub">{{ puffHomeTiles.sessions }} sessions</span></div>
+          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffHomeActiveAmount !== null}"><span class="stat-tile-value">{{ puffHomeTiles.total + puffHomeGhostCount }} Puff</span><span v-if="puffHomeActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + puffHomeActiveText">{{ puffHomeActiveText }}</span></div><span class="stat-tile-sub">{{ puffHomeGhostCount>0 ? 'Preview: +'+puffHomeGhostCount+' Puff' : puffHomeTiles.sessions+' sessions' }}</span></div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">Average</span><span class="stat-tile-value">{{ puffHomeTiles.average }}</span><span class="stat-tile-sub">Interval: {{ puffHomeTiles.interval }}</span></div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffLiveBudget || puffTarget ? (homeTimelineTime ? puffHomeTiles.total : puffLiveBudget ? puffLiveBudget.logged : puffTotal)+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ homeTimelineTime ? (puffTarget || puffLiveBudget ? (puffHomeTiles.total>puffTarget?'Over: '+(puffHomeTiles.total-puffTarget):Math.max(0,puffTarget-puffHomeTiles.total)+' Puff left'):'No daily target') : puffLiveBudget ? (puffLiveBudget.logged>puffTarget ? 'Over: '+(puffLiveBudget.logged-puffTarget) : puffLiveBudget.remaining+' Puff left today') : puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
           <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
@@ -8541,6 +8541,7 @@
             const mm = String(scrubMin % 60).padStart(2, '0');
             const scrubStr = `${hh}:${mm}`;
             timelineScrubTime.value = scrubStr;
+            ghostTimelineDots.value = [];
 
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
@@ -13560,6 +13561,28 @@
             ? puffTimelineSelection.value?.time||null
             : timelineScrubTime.value||selectedTimelineDot.value?.time||null);
           const homeTimelineMinute=computed(()=>homeTimelineTime.value===null?null:parseTimeToMinutes(homeTimelineTime.value));
+          const homeFutureScrub=computed(()=>{
+            nowTick.value;
+            if(doseDate.value!==getTodayDateStr()||homeTimelineMinute.value===null)return false;
+            const now=new Date();
+            return homeTimelineMinute.value>now.getHours()*60+now.getMinutes();
+          });
+          const homeGhostTotal=computed(()=>{
+            if(isPuff.value||!timelineScrubTime.value||!homeFutureScrub.value)return 0;
+            const min=homeTimelineMinute.value;
+            return ghostTimelineDots.value.reduce((sum,d)=>{
+              const m=parseTimeToMinutes(d.time),amount=Number(d.amtNum);
+              return m!==null&&m<=min&&Number.isFinite(amount)&&amount>0?sum+amount:sum;
+            },0);
+          });
+          const puffHomeGhostCount=computed(()=>{
+            // Puff mode has a visible stock-budget preview, rather than a
+            // series of ghost dots. Include that displayed count only in a
+            // future scrub, never as an actual logged session.
+            if(!isPuff.value||!homeFutureScrub.value||!puffTimelineSelection.value?.scrub)return 0;
+            const n=puffBudgetPreview.value?.available;
+            return Number.isSafeInteger(n)&&n>0?n:0;
+          });
           const homeTimelineActiveAmount=computed(()=>{
             const min=homeTimelineMinute.value,model=timelineActiveModel.value;
             return min===null?timelineActiveAmount.value:!model||isPuff.value?null:calcActiveLevelAtMinute(model.combined,min,model.hl);
@@ -13621,7 +13644,7 @@
               const over=useActiveTracking?0:countDayOver({date:doseDate.value},{...data,found:true,allDoses:valid});
               return {preview:false,rate,rateColor:getTileRateColor(rate,target),target,
                 elapsed:lastMin===null?'—':(min-lastMin<60?(min-lastMin)+' min':Math.floor((min-lastMin)/60)+' h '+String((min-lastMin)%60).padStart(2,'0')+' min'),countdown:{text:'At '+homeTimelineTime.value,color:'#888'},
-                total:formatMass(total),average:formatMass(average),interval:interval===null?'—':String(Math.floor(interval/60))+':'+String(interval%60).padStart(2,'0'),
+                total:formatMass(total+homeGhostTotal.value),average:formatMass(average),interval:interval===null?'—':String(Math.floor(interval/60))+':'+String(interval%60).padStart(2,'0'),
                 projection:'At '+homeTimelineTime.value,projectionColor:'#888',
                 onTarget:{text:valid.length?(Math.max(0,valid.length-over))+'/'+valid.length:'—',color:'#888'},over:String(over)};
             }
@@ -13868,7 +13891,7 @@
 
           return {
             appUpdateAvailable, appReloading, appUpdateStatus, reloadAppUpdate,
-            homeTiles, homeTimelineTime, homeTimelineMinute, homeTimelineActiveAmount, homeTimelineTitle, homeAwake, homeActiveSummary, homeActiveAvgExceeded, homeActiveMaxExceeded, homeActiveOnTarget, puffHomeTiles, puffHomeActiveAmount, puffHomeActiveText, homeTileOrder, homeReordering, homeDragId, homeDropIds,
+            homeTiles, homeTimelineTime, homeTimelineMinute, homeGhostTotal, puffHomeGhostCount, homeTimelineActiveAmount, homeTimelineTitle, homeAwake, homeActiveSummary, homeActiveAvgExceeded, homeActiveMaxExceeded, homeActiveOnTarget, puffHomeTiles, puffHomeActiveAmount, puffHomeActiveText, homeTileOrder, homeReordering, homeDragId, homeDropIds,
             onHomePointerDown, onHomePointerMove, onHomePointerUp, onHomePointerCancel,
             onHomePointerLeave, onHomeLostCapture, onHomeTileClick, onHomeContextMenu,
             resetHomeLayout, finishHomeLayout,
