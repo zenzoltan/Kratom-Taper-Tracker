@@ -377,23 +377,23 @@
       }
       .day-type-container {
         display: flex;
-        align-items: stretch;
+        align-items: center;
         height: 32px;
-        background: #141414;
+        background: transparent;
         border: none;
-        border-radius: 999px;
-        padding: 2px;
-        gap: 1px;
+        border-radius: 0;
+        padding: 0;
+        gap: 8px;
       }
       .day-type-btn {
-        flex: 1 1 auto;
+        flex: 0 0 auto;
         min-width: 0;
-        padding: 0 7px;
+        padding: 4px 2px;
         background: transparent;
         color: #6e6e6e;
         border: none;
-        border-radius: 999px;
-        font-size: clamp(10px, 2.65vw, 11.5px);
+        border-radius: 0;
+        font-size: clamp(10.5px, 2.8vw, 12px);
         font-weight: 600;
         cursor: pointer;
         transition: all 0.2s;
@@ -404,7 +404,7 @@
         justify-content: center;
       }
       .day-type-btn.active {
-        background: #2c2d30;
+        background: transparent;
         color: #ffffff;
         box-shadow: none;
       }
@@ -2198,15 +2198,15 @@
         color: #111;
       }
       html.light-mode .day-type-container {
-        background: #dadce2;
+        background: transparent;
       }
       html.light-mode .day-type-btn {
-        color: #6e6e73;
+        color: #8e8e93;
       }
       html.light-mode .day-type-btn.active {
-        background: #ffffff;
+        background: transparent;
         color: #111111;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+        box-shadow: none;
       }
       html.light-mode .dose-input-wrap {
         background: #ffffff;
@@ -3135,7 +3135,7 @@
             @mouseleave="onTimelinePointerUp"
             @click="selectedTimelineDot = null">
           <div class="timeline-header">
-            <nav v-if="!showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
+            <nav v-if="substancesVisible && !showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
               <div class="substance-nav-list">
                 <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
                   <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
@@ -3325,7 +3325,7 @@
               <input id="puffMainCount" type="text" inputmode="numeric" class="dose-input puff-dose-input" :value="puffEntryValue" @input="onPuffMainInput" @focus="clearPuffResetTimer" @blur="schedulePuffAutoReset" :style="{color:puffBudgetFill.highContrast?'#162519':(themeMode==='light'?'#141416':'#ffffff')}" placeholder="0" :aria-label="puffLiveBudget ? 'Available stock budget, editable puff count' : 'Puff count'" required>
               <button type="submit" class="dose-btn-right" @pointerdown.stop :disabled="doseDate > stashToday || !!puffBudgetPreview || !(Number(puffEntryValue)>0)" aria-label="Save puff entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></button>
             </form></div>
-          <div data-home-tile="timeline" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar puff-timeline" @pointerdown="onPuffTimelineDown" @pointermove="onPuffTimelineMove" @pointerup="onPuffTimelineEnd" @pointercancel="onPuffTimelineEnd" @lostpointercapture="onPuffTimelineEnd">            <div class="timeline-header"><nav v-if="!showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
+          <div data-home-tile="timeline" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar puff-timeline" @pointerdown="onPuffTimelineDown" @pointermove="onPuffTimelineMove" @pointerup="onPuffTimelineEnd" @pointercancel="onPuffTimelineEnd" @lostpointercapture="onPuffTimelineEnd">            <div class="timeline-header"><nav v-if="substancesVisible && !showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
               <div class="substance-nav-list">
                 <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
                   <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
@@ -4037,6 +4037,10 @@
           <div v-if="lifestyleModesEnabled" class="settings-toggle-row">
             <label style="margin: 0;">Modes config</label>
             <button type="button" class="settings-toggle-btn" @click="openModesConfig">Edit ›</button>
+          </div>
+          <div class="settings-toggle-row">
+            <label id="substancesToggleLabel" style="margin: 0;">Substances</label>
+            <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="substancesToggleLabel" :aria-checked="substancesVisible" :class="{ active: substancesVisible }" @click="toggleSubstancesVisible">{{ substancesVisible ? 'ON' : 'OFF' }}</button>
           </div>
           <div class="settings-toggle-row">
             <label style="margin: 0;">Appearance</label>
@@ -5287,7 +5291,17 @@
           const amount = ref('');
           const activeDayType = ref(normalizeDayType(sheetName.value, doseDate.value, null));
           const lifestyleModesEnabled=computed(()=>lifestyleModeEnabled(sheetName.value));
-          const showTopSubstances=computed(()=>!lifestyleModesEnabled.value);
+          const loadSubstancesVisible = (prof) => {
+            const raw = safeStorageGet(`taper_substances_visible_v1_${prof}`);
+            return raw === '0' || raw === 'false' ? false : true;
+          };
+          const substancesVisible = ref(loadSubstancesVisible(sheetName.value));
+          const toggleSubstancesVisible = () => {
+            substancesVisible.value = !substancesVisible.value;
+            safeStorageSet(`taper_substances_visible_v1_${sheetName.value}`, substancesVisible.value ? '1' : '0');
+          };
+          Vue.watch(sheetName, (prof) => { substancesVisible.value = loadSubstancesVisible(prof); });
+          const showTopSubstances=computed(()=>substancesVisible.value && !lifestyleModesEnabled.value);
           const modeLabelA=computed(()=>lifestylePrefs[sheetName.value].labelA);
           const modeLabelB=computed(()=>lifestylePrefs[sheetName.value].labelB);
           const setLifestyleModeName=(which,value)=>{
@@ -14633,7 +14647,7 @@
             apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
             loadCloudSettings, currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, isBedOver, toggleBedDose, bedClosedNow,
             showProgressView, activeTab, goTab, rolling24h, calendarDayTotal, rolling24Shown, consAvgText, bucketCfg, setBucketCfg, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
-            lifestyleModesEnabled, showTopSubstances, primaryMode, secondaryMode, toggleLifestyleModes, setLifestyleModeName,
+            lifestyleModesEnabled, showTopSubstances, substancesVisible, toggleSubstancesVisible, primaryMode, secondaryMode, toggleLifestyleModes, setLifestyleModeName,
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
