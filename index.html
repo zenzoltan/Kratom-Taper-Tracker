@@ -3206,6 +3206,8 @@
             >
               <span class="timeline-next-max-label">{{ timelineNextMaxPosition.time }}</span>
             </div>
+            <div v-for="marker in ghostTimelineDots.filter(d => d.pinned)" :key="'pinned-line-'+marker.time"
+              class="timeline-zero-line" :style="{left:marker.percent+'%'}" aria-hidden="true"></div>
             <div v-if="timelineScrubPercent !== null" class="timeline-wake-line" :style="{ left: timelineScrubPercent + '%' }"></div>
             <div v-else-if="doseTargetTimeline" class="timeline-wake-line" :style="{ left: doseTargetTimeline.percent + '%' }"></div>
             <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
@@ -3224,7 +3226,9 @@
               :class="{ future: dot.isFuture, over: dot.isOver && !dot.isBed, bed: dot.isBed, 'bed-over': dot.isBedOver, selected: activeSelectedDot && activeSelectedDot.index === idx }"
               :style="{ left: dot.percent + '%', top: dot.topPercent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
               @click.stop="selectTimelineDot(dot)"
-            ></div>
+            >
+              <span v-if="dot.isFuture && timelineScrubTime && dot.percent <= timelineScrubPercent" class="timeline-ghost-label">{{ dot.time }}</span>
+            </div>
           <div class="timeline-hours">
             <span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span>
           </div>
