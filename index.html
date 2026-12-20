@@ -3037,10 +3037,10 @@
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
             <template v-if="useActiveTracking">
-              <span class="stat-tile-label">{{ homeDoseActivePreview?'Avg preview':'Active avg.' }}</span>
-              <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':estBlue}">{{ activeLevelText(homeActiveSummary?.average) }}</span>
+              <span class="stat-tile-label">{{ homeDoseActivePreview?'24h preview':'Active avg. 24h' }}</span>
+              <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':estBlue}">{{ activeLevelText(rollingHome) }}</span>
               <span class="stat-tile-sub" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">Avg goal: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
-              <span class="stat-tile-sub" style="margin-top:0" :style="{color:activePlanDisplay?.avgOver?'#ef5350':undefined}">{{ activePlanDisplay ? 'Plan avg: '+activeLevelText(activePlanDisplay.projectedAvg) : 'Dose avg: '+cleanDisplayMass(homeTiles.average) }}</span>
+              <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">{{ rollingHome===null?'Missing history':activeGap===null?'No avg goal':'Gap: '+formatMassSigned(activeGap) }}</span>
             </template>
             <template v-else>
               <span class="stat-tile-label">Average</span>
@@ -4173,7 +4173,7 @@
           <template v-if="useActiveTracking && activeTileInfoModal === 'rate'">
             <div class="tile-info-list">
               <div class="tile-info-row"><span class="tile-info-lbl">Active now / end of day</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(timelineActiveAmount) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Day average / goal</span><span class="tile-info-val" :style="{color:activeAvgExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.average) }} / {{ activeLevelText(activeLevelTarget) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h / goal</span><span class="tile-info-val" :style="{color:activeAvgExceeded?'#ef5350':undefined}">{{ activeLevelText(rollingLive) }} / {{ activeLevelText(activeLevelTarget) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Day peak / goal</span><span class="tile-info-val" :style="{color:activeMaxExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.peak) }} / {{ activeLevelText(activeMaxTarget) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Previous 7d avg.</span><span class="tile-info-val">{{ activeLevelText(activePrevious7) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
@@ -4249,6 +4249,7 @@
               <div class="tile-info-row"><span class="tile-info-lbl">Since midnight</span><span class="tile-info-val">{{ activeLevelText(eqComparison.day) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(eqComparison.rolling) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">24h − day</span><span class="tile-info-val">{{ eqComparison.diff===null?'—':formatMassSigned(eqComparison.diff) }}</span></div>
+              <div class="stash-meta">Gap = goal − rolling 24h EQ. Slider uses the calendar-day model.</div>
               <div v-if="eqComparison.missing" class="stash-meta">Missing log · {{ eqComparison.missing }}</div>
             </div>
             <div class="tile-info-list" style="margin-bottom: 0;">
@@ -7813,15 +7814,13 @@
             }
             return area;
           };
-          const eqComparison=computed(()=>{
+          const compareEQAt=(date,minute,end,preview=null)=>{
             historyCacheVersion.value;settingsVersion.value;
-            const end=timelineActiveMinute.value,date=doseDate.value;
-            if(!useActiveTracking||end===null)return null;
-            const minute=Math.max(0,Math.min(end,eqCompareMinute.value??end));
+            if(!useActiveTracking||end===null||minute===null)return null;
             const clock=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
             const prev=getPrevDateStr(date);
             const valid=d=>d?.found&&Array.isArray(d.allDoses);
-            const today=activeDayData(date);
+            const today=preview||activeDayData(date);
             let yesterday=minute<1440?activeDayData(prev):null;
             if(!valid(yesterday)&&prevDayStats.value?.dateStr===prev)yesterday=prevDayStats.value;
             const missing=minute>0&&!valid(today)?date:minute<1440&&!valid(yesterday)?prev:null;
@@ -7831,6 +7830,25 @@
             const rolling=missing?null:minute===1440?day:(eqTailArea(previous,minute)+(day??0)*minute)/1440;
             const diff=day===null||rolling===null?null:Math.round((rolling-day)*(isMg.value?1000:100))/(isMg.value?1000:100);
             return {minute,end,clock,day,rolling,diff,missing};
+          };
+          const eqComparison=computed(()=>{
+            const end=timelineActiveMinute.value;
+            return compareEQAt(doseDate.value,Math.max(0,Math.min(end,eqCompareMinute.value??end)),end);
+          });
+          const rollingForDate=date=>{
+            if(!useActiveTracking||date>getTodayDateStr())return null;
+            if(date!==getTodayDateStr())return activeDaySummary(date)?.average??null;
+            nowTick.value;
+            const now=new Date(),end=now.getHours()*60+now.getMinutes();
+            return compareEQAt(date,end,end)?.rolling??null;
+          };
+          const rollingLive=computed(()=>rollingForDate(doseDate.value));
+          const rollingHome=computed(()=>{
+            if(!useActiveTracking)return null;
+            const cursor=homeTimelineMinute.value,draft=homeDoseActivePreview.value;
+            if(cursor===null&&!draft)return rollingLive.value;
+            const end=cursor??Math.min(1440,draft.start+draft.minutes);
+            return compareEQAt(doseDate.value,end,end,draft?draftTileStats.value:null)?.rolling??null;
           });
           const activeTodaySummary=computed(()=>activeDaySummary(doseDate.value));
           // Past days use the same full-day model summary as the tiles, even during scrubbing.
@@ -7840,7 +7858,7 @@
             const day=activeTodaySummary.value;
             return {avg:day?.average??null,peak:day?.peak??null};
           });
-          const activeAvgExceeded=computed(()=>activeLevelTarget.value!==null&&activeTodaySummary.value!==null&&activeTodaySummary.value.average>activeLevelTarget.value);
+          const activeAvgExceeded=computed(()=>activeLevelTarget.value!==null&&rollingLive.value!==null&&rollingLive.value>activeLevelTarget.value);
           const activeMaxExceeded=computed(()=>activeMaxTarget.value!==null&&((activeTodaySummary.value?.peak??0)>activeMaxTarget.value||(timelineActiveAmount.value??0)>activeMaxTarget.value));
           const activePrevious7=computed(()=>{
             const ds=Array.from({length:7},(_,i)=>activeDaySummary(getDateStrOffset(i+1,doseDate.value))).filter(Boolean);
@@ -7863,7 +7881,8 @@
             let minutes=0,below=0,avgDays=0,avgOver=0,maxDays=0,maxOver=0;
             for(let i=0;i<days;i++){
               const date=getDateStrOffset(i,refDate),d=activeDaySummary(date),avg=activeTargetForDate(date),max=activeTargetForDate(date,null,'max');
-              if(d&&avg!==null){avgDays++;if(d.average>avg)avgOver++;}
+              const observed=date===getTodayDateStr()?rollingForDate(date):d?.average;
+              if(Number.isFinite(observed)&&avg!==null){avgDays++;if(observed>avg)avgOver++;}
               if(d&&max!==null){maxDays++;if(d.peak>max)maxOver++;}
               const b=activeTimeBelow(d,max??avg);
               if(b!==null){minutes+=d.minutes;below+=b;}
@@ -11674,7 +11693,7 @@
               return {...d,val:total,hasData:total>0&&(filter==='all'||normalizeDayType(sheetName.value,d.date,a.dayType)===filter)};
             });
             if(metric!=='rate')return rows;
-            return rows.map(d=>{const a=activeDaySummary(d.date),match=a&&(filter==='all'||a.dt===filter);return {...d,val:match?a.average:null,hasData:!!match,targetVal:activeTargetForDate(d.date,d.dayType)};});
+            return rows.map(d=>{const a=activeDaySummary(d.date),value=rollingForDate(d.date),match=a&&value!==null&&(filter==='all'||a.dt===filter);return {...d,val:match?value:null,hasData:!!match,targetVal:activeTargetForDate(d.date,d.dayType)};});
           };
           const buildPeriodDays = (periodOffset) => buildVisualDaysWindow(
             activeStatsRange.value,
@@ -12144,7 +12163,7 @@
             if (validCoords.length >= 2) {
               const histValByDate = new Map();
               for (const p of normalizedHistoryPoints.value) {
-                const v = isAwake ? p.awakeMin : (isRate ? (useActiveTracking?activeDaySummary(p.date)?.average:p.rate) : p.total);
+                const v = isAwake ? p.awakeMin : (isRate ? (useActiveTracking?rollingForDate(p.date):p.rate) : p.total);
                 if (v !== null && !isNaN(v) && v > 0) {
                   histValByDate.set(p.date, v);
                 }
@@ -13482,7 +13501,7 @@
             const days = dates.map(date => {
               if(useActiveTracking){
                 const summary=activeDaySummary(date);
-                return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:summary?.average??null,peak:summary?.peak??null};
+                return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:rollingForDate(date),peak:summary?.peak??null};
               }
               const rec = records.get(date);
               const cached = date <= today
@@ -13838,8 +13857,10 @@
             return draft?activeSeriesForDate(doseDate.value,Math.min(1440,draft.start+draft.minutes),draftTileStats.value):activeTodaySummary.value;
           });
           const activeGap=computed(()=>{
-            const g=activeLevelTarget.value,summary=homeActiveSummary.value;
-            return useActiveTracking&&g!==null&&Number.isFinite(summary?.average)?g-summary.average:null;
+            const g=activeLevelTarget.value,avg=rollingHome.value;
+            if(!useActiveTracking||g===null||avg===null)return null;
+            const scale=isMg.value?1000:100;
+            return Math.round((g-avg)*scale)/scale;
           });
           // Forward-model suggestion for a dose at `start`, given the doses logged before it.
           function activeSuggestionFor(start, prior) {
@@ -13929,7 +13950,7 @@
             const summary=homeActiveSummary.value,draft=homeDoseActivePreview.value;
             return draft?Math.max(summary?.peak??0,draft.peak):summary?.peak??null;
           });
-          const homeActiveAvgExceeded=computed(()=>activeLevelTarget.value!==null&&homeActiveSummary.value!==null&&homeActiveSummary.value.average>activeLevelTarget.value);
+          const homeActiveAvgExceeded=computed(()=>activeLevelTarget.value!==null&&rollingHome.value!==null&&rollingHome.value>activeLevelTarget.value);
           const homeActiveMaxExceeded=computed(()=>activeMaxTarget.value!==null&&Math.max(homeActivePeak.value??0,homeTimelineActiveAmount.value??0)>activeMaxTarget.value);
           const homeActiveOnTarget=computed(()=>{
             if(homeTimelineMinute.value===null&&!homeDoseActivePreview.value)return activeOnTarget.value;
@@ -14258,7 +14279,7 @@
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
             onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd, resetStatsPeriod,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, eqCompareMinute, eqComparison, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, sleepTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, eqCompareMinute, eqComparison, rollingLive, rollingHome, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, sleepTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             progressCompareMetric, setProgressCompareMetric, expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d, progressHistoryChart, progressChartSelection, onProgressChartDown, onProgressChartMove, onProgressChartEnd,
