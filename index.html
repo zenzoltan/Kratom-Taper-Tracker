@@ -943,6 +943,18 @@
         text-align: center;
         transition: color 0.15s, background-color 0.15s;
       }
+      .stats-grid:not(.home-reordering) [data-home-tile="log"] .dose-pill-input {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+        touch-action: auto;
+        pointer-events: auto;
+        cursor: text;
+        -webkit-text-size-adjust: 100%;
+      }
+      @supports (-webkit-touch-callout: none) {
+        .stats-grid [data-home-tile="log"] .dose-pill-input { font-size: 16px; }
+      }
       .dose-pill-input.amt {
         width: 4.1ch;
         padding: 0;
@@ -3121,7 +3133,7 @@
           </div>
 
           <!-- Compact Doses Table (Merged) -->
-          <div class="card" data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')">
+          <div class="card" data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut">
           <div v-if="loading && !stats" class="loading">Loading...</div>
           <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
           <template v-else>
@@ -3260,7 +3272,7 @@
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><span class="stat-tile-value">{{ puffTotal }} Puff</span><span class="stat-tile-sub">{{ puffRows.length }} sessions</span></div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">Average</span><span class="stat-tile-value">{{ puffCounters.average }}</span><span class="stat-tile-sub">Interval: {{ puffCounters.interval }}</span></div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffTarget ? puffTotal+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
-          <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
+          <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
             <div class="dose-rows-list">
               <div v-for="(row, rIdx) in puffRows" :key="row.id" class="dose-row-pill">
                 <span class="dose-rail"><span class="dose-rail-dot"></span></span>
@@ -5901,6 +5913,24 @@
           const undoStacks = reactive(initialUndoStacks);
           const redoStacks = reactive(initialRedoStacks);
           let tableBlurTimer = null;
+          const isIOSLogEditing = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') ||
+            (/Mac/i.test(navigator.platform || '') && Number(navigator.maxTouchPoints)>1);
+          let focusedDoseLogScope=null;
+          const logScope=()=>sheetName.value+'|'+doseDate.value+'|'+unitMode.value;
+          const isLogInput=el=>!!(el && typeof el.id==='string' && /^(t_(time|amount)_|puff_(time|amount|new_))/.test(el.id));
+          const onDoseLogFocusIn=e=>{
+            if(!isLogInput(e.target))return;
+            focusedDoseLogScope=logScope();
+            if(homeGesture&&!homeGesture.active)clearHomeGesture();
+            if(isIOSLogEditing && e.target.value) {
+              try{e.target.select();}catch(_){}
+            }
+          };
+          const onDoseLogFocusOut=e=>{
+            if(!isLogInput(e.target))return;
+            if(!isLogInput(e.relatedTarget))focusedDoseLogScope=null;
+          };
+          const isDoseLogEditing=()=>focusedDoseLogScope===logScope() || isLogInput(document.activeElement);
 
           const persistUndoStacks = () => {
             try {
@@ -8274,6 +8304,10 @@
             if (g.scrollArea) g.scrollTimer = setInterval(() => scrollHomeDrag(g), 24);
           };
           const onHomePointerDown = e => {
+            if (!homeReordering.value && e.target?.closest?.('input,textarea,select,[contenteditable]')) {
+              if(homeGesture && !homeGesture.active) clearHomeGesture();
+              return;
+            }
             if (e.isPrimary === false || e.button !== 0 || homeGesture) {
               if (homeReordering.value || homeGesture?.active) stopHomeEvent(e);
               return;
@@ -8804,6 +8838,7 @@
           };
 
           const hydrateStats = (data) => {
+            if (isDoseLogEditing() || tableBlurTimer!==null) return;
             data=mergeSharedWake(sheetName.value,doseDate.value,data);
             stats.value = data;
             selectedTimelineDot.value = null;
@@ -9035,7 +9070,7 @@
             callApi({ action: 'getStats', sheetName: reqProfile, dateStr: reqDate }, (data) => {
               loading.value = false;
               if (sheetName.value !== reqProfile || doseDate.value !== reqDate) return;
-              if (hasPendingNonWakeWritesFor(reqProfile, reqDate)) return;
+              if (hasPendingNonWakeWritesFor(reqProfile, reqDate) || isDoseLogEditing() || tableBlurTimer!==null) return;
               if (!data || !data.found) {
                 try { appStorage.removeItem(cacheKey); } catch (_) {}
                 stats.value = { found: false };
@@ -9059,6 +9094,9 @@
           };
 
           const onDateChange = () => {
+            focusedDoseLogScope=null;
+            if(isLogInput(document.activeElement))document.activeElement.blur();
+            if(tableBlurTimer!==null){clearTimeout(tableBlurTimer);tableBlurTimer=null;}
             clearDoseResetTimer();
             isUserModified.value = false;
             isManualTimeSet.value = false;
@@ -9071,6 +9109,9 @@
           };
 
           const onProfileChange = () => {
+            focusedDoseLogScope=null;
+            if(isLogInput(document.activeElement))document.activeElement.blur();
+            if(tableBlurTimer!==null){clearTimeout(tableBlurTimer);tableBlurTimer=null;}
             clearDoseResetTimer();
             safeStorageSet('taper_active_profile', sheetName.value);
             activeDayType.value = normalizeDayType(sheetName.value, doseDate.value, null);
@@ -9440,7 +9481,7 @@
             const digits = buildSmartTimeDigits(e.target.value);
             item.time = digits.length >= 3 ? `${digits.substring(0, 2)}:${digits.substring(2, 4)}` : digits;
             e.target.value = item.time;
-            if (digits.length >= 4) {
+            if (!isIOSLogEditing && digits.length >= 4) {
               const aEl = document.getElementById('t_amount_' + item.doseNumber);
               if (aEl) {
                 aEl.focus();
@@ -9450,6 +9491,7 @@
           };
 
           const handleTableTimeBeforeInput = (e, item) => {
+            if (isIOSLogEditing || e.cancelable===false) return;
             if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
               e.preventDefault();
               stepDeleteTableTime(item, e.target);
@@ -9469,7 +9511,7 @@
               e.target.blur();
               return;
             }
-            if (e.key === 'Backspace' || e.key === 'Delete') {
+            if (!isIOSLogEditing && (e.key === 'Backspace' || e.key === 'Delete')) {
               e.preventDefault();
               stepDeleteTableTime(item, e.target);
             }
@@ -9478,8 +9520,10 @@
           const onTableTimeBlur = (item) => {
             item.time = normalizeTimeStr(item.time);
             if (tableBlurTimer) clearTimeout(tableBlurTimer);
+            const editScope=logScope();
             tableBlurTimer = setTimeout(() => {
               tableBlurTimer = null;
+              if (editScope!==logScope()) return;
               const activeId = document.activeElement ? document.activeElement.id : '';
               if (activeId === 't_amount_' + item.doseNumber) return;
               if (item.time && item.time.trim() && getParsedAmount(item.amount) <= 0) {
@@ -9502,7 +9546,7 @@
             e.target.value = formatted;
 
             const currentNum = Number(item.doseNumber);
-            if (/^\d+\.\d{2}$/.test(formatted) && item.time && item.time.trim() !== '' && currentNum < 8) {
+            if (!isIOSLogEditing && /^\d+\.\d{2}$/.test(formatted) && item.time && item.time.trim() !== '' && currentNum < 8) {
               const nextId = 't_time_' + (currentNum + 1);
               const focusNext = () => {
                 const el = document.getElementById(nextId);
@@ -9520,7 +9564,7 @@
           };
 
           const handleTableAmountBeforeInput = (e, item) => {
-            if (isMg.value) return;
+            if (isIOSLogEditing || isMg.value || e.cancelable===false) return;
             if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
               e.preventDefault();
               stepDeleteTableAmount(item);
@@ -9529,8 +9573,10 @@
 
           const onTableAmountBlur = (item) => {
             if (tableBlurTimer) clearTimeout(tableBlurTimer);
+            const editScope=logScope();
             tableBlurTimer = setTimeout(() => {
               tableBlurTimer = null;
+              if (editScope!==logScope()) return;
               const activeId = document.activeElement ? document.activeElement.id : '';
               if (activeId === 't_time_' + item.doseNumber) return;
               if (getParsedAmount(item.amount) > 0 && (!item.time || !item.time.trim())) {
@@ -9704,7 +9750,7 @@
               e.target.blur();
               return;
             }
-            if (e.key === 'Backspace' || e.key === 'Delete') {
+            if (!isIOSLogEditing && !isMg.value && (e.key === 'Backspace' || e.key === 'Delete')) {
               e.preventDefault();
               stepDeleteTableAmount(item);
             }
@@ -12957,7 +13003,7 @@
                 activeEl.id.startsWith('t_time_') ||
                 activeEl.id.startsWith('t_amount_')
               );
-              if (isEditing) return;
+              if (isEditing || isDoseLogEditing() || tableBlurTimer!==null) return;
               loadCloudSettings();
               loadStats();
               loadHistoryInBackground();
@@ -13065,7 +13111,7 @@
             isWakeEditing, startWakeEdit, finishWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
-            onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
+            onDoseLogFocusIn, onDoseLogFocusOut, isIOSLogEditing, onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime, getTableRowMeta,
             openSettingsModal, autoSaveSettings, openStatsModal
           };
