@@ -3098,16 +3098,16 @@
   
                 enterkeyhint="done"
   
-                :value="useActiveTracking && !isUserModified ? (activeSuggestionShown ? formatDisplayAmountStr(activeSuggestion.toFixed(2)) : (isMg ? '0' : '0.00')) : formatDisplayAmountStr(amount)"
+                :value="useActiveTracking && !isUserModified ? (activeSuggestionShown ? formatDisplayAmountStr(activeSuggestion.toFixed(2)) : (isMg ? '0' : '0.00')) : (activeOverShown ? formatDisplayAmountStr((-activeOverExcess).toFixed(2)) : formatDisplayAmountStr(amount))"
                 :aria-label="useActiveTracking ? 'Manual logged amount in '+unitLabel : 'Amount'"
-                :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
-                @focus="beginActiveManualEntry"
+                :style="{ color: activeOverShown ? '#ef5350' : isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
+                @focus="doseInputFocused = true; beginActiveManualEntry($event)"
   
                 @input="onAmountInput"
   
                 @keydown.enter.prevent="autoSubmit"
   
-                @blur="handleAmountBlur"
+                @blur="doseInputFocused = false; handleAmountBlur($event)"
   
               >
   
@@ -7249,14 +7249,16 @@
             const redFill = percent => 'rgba(239, 83, 80, '+Math.min(1,Math.max(0.08,percent/100))+')';
             const cap = currentCap.value;
             if(useActiveTracking){
-              const manual=isUserModified.value&&!homeTimelineTime.value&&!isPastDate.value;
+              const manual=isUserModified.value&&!isPastDate.value&&(homeTimelineMinute.value===null||homeFutureScrub.value);
               const typed=manual?Math.max(0,getParsedAmount(amount.value)):0;
               if(!typed)return {percent:0,color:greenFill(0),isRed:false,redPercent:0};
-              const percent=cap>0?Math.min(100,typed/cap*100):100;
-              const over=homeActiveAvgExceeded.value||homeActiveMaxExceeded.value||activePlanDisplay.value?.avgOver||activePlanDisplay.value?.maxOver||(cap>0&&typed>cap);
-              const hasModel=!!homeActiveSummary.value&&(activeLevelTarget.value!==null||activeMaxTarget.value!==null);
-              const color=over?redFill(Math.max(20,percent)):hasModel?greenFill(percent):'rgba(94,168,240,'+Math.min(.6,percent/100*.6)+')';
-              return {percent,color,isRed:!!over,redPercent:over?percent:0};
+              const sug=activeSuggestion.value??0,denom=sug>0.005?sug:(cap>0?cap:1);
+              if(typed>sug+0.005){
+                const rp=Math.min(100,Math.max(3,(typed-sug)/denom*100));
+                return {percent:rp,color:redFill(rp),isRed:true,redPercent:rp};
+              }
+              const percent=Math.min(100,typed/denom*100);
+              return {percent,color:greenFill(percent),isRed:false,redPercent:0};
             }
             if (isPastDate.value || cap <= 0) {
               return { percent: 0, color: greenFill(0), isRed:false };
@@ -7309,7 +7311,7 @@
           const doseFillHighContrast = computed(() => !useActiveTracking && (doseFillStrong.value || (doseFillState.value.isRed && doseFillState.value.redPercent>=65 && doseFillState.value.percent>=65)));
 
           const DOSE_DRAG_DEADZONE_PX = 10;
-          const DOSE_SLIDER_SENSITIVITY = 0.4;
+          const DOSE_SLIDER_SENSITIVITY = 0.6;
 
           const updateDoseFromPointer = (e, el) => {
             const rect = el.getBoundingClientRect();
@@ -8574,7 +8576,8 @@
               const isBed = isBedDose(d);
               const bedOver = isBed && getBedOverage(d) > 0;
               const at=useActiveTracking?calcActiveLevelAtMinute(combinedForHl,dM,hl):null;
-              const modelOver=useActiveTracking&&activeMaxTarget.value!==null?Math.max(0,at-activeMaxTarget.value):0;
+              const sugAt=useActiveTracking?activeSuggestionFor(dM,validDoses.slice(0,index)):null;
+              const modelOver=useActiveTracking&&sugAt!==null?Math.max(0,amtNum-sugAt):0;
               const isOver = bedOver || (!isBed && (useActiveTracking?modelOver>0.005:!isPreWake && amtNum > maxAllowed + 0.011));
               const overAmount = bedOver ? getBedOverage(d) : isOver ? (useActiveTracking?modelOver:amtNum - Math.max(0, maxAllowed)) : 0;
 
@@ -13741,28 +13744,42 @@
             const g=activeLevelTarget.value,summary=homeActiveSummary.value;
             return useActiveTracking&&g!==null&&Number.isFinite(summary?.average)?g-summary.average:null;
           });
-          // Forward-model suggestion: largest dose at the planned time that keeps the
-          // blue curve under Active max and the projected day average under Active avg,
-          // never above the schedule's per-dose cap. Display only; never saved.
+          // Forward-model suggestion for a dose at `start`, given the doses logged before it.
+          function activeSuggestionFor(start, prior) {
+            const hl = currentHalfLife.value;
+            if (!(hl > 0) || start === null) return null;
+            const cap = currentCap.value, rows = [...getPrevDayShiftedDoses(doseDate.value), ...prior];
+            let best = cap > 0 ? cap : Infinity;
+            const maxT = activeMaxTarget.value, avgT = activeLevelTarget.value;
+            if (maxT !== null) best = Math.min(best, maxT - calcActiveLevelAtMinute(rows, start + ABSORPTION_MIN, hl));
+            if (avgT !== null) {
+              const unit = [{ time: '', amount: '1', _mins: start }];
+              let integral = 0, prevLvl = 0;
+              for (let m = start + 5; m <= 1440; m += 5) { const v = calcActiveLevelAtMinute(unit, m, hl); integral += (v + prevLvl) / 2 * 5; prevLvl = v; }
+              const k = integral / 1440;
+              const avg0 = activeSeriesForDate(doseDate.value, 1440, { found: true, dayType: stats.value?.dayType, allDoses: prior })?.average ?? 0;
+              if (k > 0) best = Math.min(best, (avgT - avg0) / k);
+            }
+            return Number.isFinite(best) ? Math.max(0, Math.floor(best * 100) / 100) : null;
+          }
           const activeSuggestion=computed(()=>{
             nowTick.value;
-            if(!useActiveTracking||isPuff.value||isPastDate.value||homeTimelineTime.value||doseDate.value!==getTodayDateStr())return null;
-            const hl=currentHalfLife.value,start=parseTimeToMinutes(String(time.value||'').trim());
-            if(!(hl>0)||start===null)return null;
-            const cap=currentCap.value,model=timelineActiveModel.value,rows=model?model.combined:[];
-            let best=cap>0?cap:Infinity;
-            const maxT=activeMaxTarget.value,avgT=activeLevelTarget.value;
-            if(maxT!==null)best=Math.min(best,maxT-calcActiveLevelAtMinute(rows,start+ABSORPTION_MIN,hl));
-            if(avgT!==null){
-              const unit=[{time:'',amount:'1',_mins:start}];
-              let integral=0,prevLvl=0;
-              for(let m=start+5;m<=1440;m+=5){const v=calcActiveLevelAtMinute(unit,m,hl);integral+=(v+prevLvl)/2*5;prevLvl=v;}
-              const k=integral/1440,avg0=activeSeriesForDate(doseDate.value,1440,stats.value)?.average??0;
-              if(k>0)best=Math.min(best,(avgT-avg0)/k);
-            }
-            return Number.isFinite(best)?Math.max(0,Math.floor(best*100)/100):null;
+            if(!useActiveTracking||isPuff.value||isPastDate.value||doseDate.value!==getTodayDateStr())return null;
+            const scrub=homeTimelineMinute.value;
+            if(scrub!==null&&!homeFutureScrub.value)return null;
+            const start=scrub!==null?scrub:parseTimeToMinutes(String(time.value||'').trim());
+            if(start===null)return null;
+            const prior=(stats.value?.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&parseTimeToMinutes(d.time)!==null&&parseTimeToMinutes(d.time)<=start);
+            return activeSuggestionFor(start,prior);
           });
-          const activeSuggestionShown=computed(()=>useActiveTracking&&!isUserModified.value&&activeSuggestion.value!==null&&!isPastDate.value&&!homeTimelineTime.value);
+          const activeSuggestionShown=computed(()=>useActiveTracking&&!isUserModified.value&&activeSuggestion.value!==null&&!isPastDate.value);
+          const doseInputFocused=ref(false);
+          const activeOverExcess=computed(()=>{
+            if(!useActiveTracking||!isUserModified.value||isPastDate.value||activeSuggestion.value===null)return 0;
+            const ex=getParsedAmount(amount.value)-activeSuggestion.value;
+            return ex>0.005?ex:0;
+          });
+          const activeOverShown=computed(()=>activeOverExcess.value>0&&!doseInputFocused.value);
           const activeGapDisplay=computed(()=>activeGap.value===null?'—':formatMassSigned(Math.abs(activeGap.value)<.005?0:activeGap.value));
           const homeActivePeak=computed(()=>{
             const summary=homeActiveSummary.value,draft=homeDoseActivePreview.value;
@@ -14087,7 +14104,7 @@
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, activeSuggestion, activeSuggestionShown, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
