@@ -6849,15 +6849,13 @@
           };
           const currentCap = computed(() => capForTileData());
           const currentRecRate = computed(() => rateForTileData());
-          const getOvernightBufferHours = (dateStr = doseDate.value, profile = sheetName.value, dayType = activeDayType.value) => {
-            const rate = getRecommendationRate(dateStr, profile, dayType, 1);
-            const firstCap = getDoseCap(dateStr, profile, dayType, 1);
-            if (rate > 0 && firstCap > 0) {
-              return firstCap / rate;
-            }
-            return VIRTUAL_BUFFER_HOURS;
+          // The first-entry cap is a separate exception, not extra hours of
+          // awake time. Once an entry exists, count all waking-session grams
+          // against the real time since wake, including the first entry.
+          const getActualAwakeHours = (wake, target, seconds=0) => {
+            const start=parseTimeToMinutes(wake), end=parseTimeToMinutes(target);
+            return start===null || end===null ? null : Math.max(0,(end-start+seconds/60)/60);
           };
-          const currentBufferHours = computed(() => getOvernightBufferHours(doseDate.value, sheetName.value, activeDayType.value));
           const isAmountNegative = computed(() => !isPastDate.value && String(amount.value || '').trim().startsWith('-'));
 
           const getBaseWakeTime = (data) => {
@@ -6970,16 +6968,15 @@
               : carry.rate;
             const first=getFirstAwakeDoseTime(previous,wake);
             const consumption=getEffectiveConsumedSinceWake(previous,wake,rate,1440)+upto.reduce((sum,d)=>sum+d.amount,0);
-            const buffer=getOvernightBufferHours(date,sheetName.value,mode);
             const firstCap=getDoseCap(date,sheetName.value,mode,1);
-            let net=first ? (((1440+target-first.mins+liveSec/60)/60)+buffer)*rate-consumption : firstCap-consumption;
+            let net=first ? ((1440+target-wake+liveSec/60)/60)*rate-consumption : firstCap-consumption;
             // Keep the remaining part of the same session and account for
             // any entries already logged after midnight.
             if (!ignoreFutureDoses && first) {
               let running=consumption;
               for (const d of current.filter(d=>d.mins>target)) {
                 running+=d.amount;
-                net=Math.min(net,(((1440+d.mins-first.mins)/60)+buffer)*rate-running);
+                net=Math.min(net,((1440+d.mins-wake)/60)*rate-running);
               }
             }
             return net;
@@ -7017,12 +7014,6 @@
 
             const consumedUpToTarget = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate, targetM);
             const firstAwakeUpToTarget = getFirstAwakeDoseTime(dosesUpToTarget, wakeM);
-            const bufH = getOvernightBufferHours(
-              doseDate.value,
-              sheetName.value,
-              activeDayType.value,
-              firstAwakeUpToTarget ? firstAwakeUpToTarget.amount : null
-            );
 
             const liveSec = (!overrideTimeStr && !manualTimeOverride && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
             let net;
@@ -7030,10 +7021,10 @@
 
             if (!firstAwakeUpToTarget) {
               net = firstCap - consumedUpToTarget;
-              anchorTimeForFuture = targetTime;
+              anchorTimeForFuture = baseWake;
             } else {
-              anchorTimeForFuture = firstAwakeUpToTarget.time;
-              const effH = getEffectiveHours(firstAwakeUpToTarget.time, targetTime, bufH, liveSec);
+              anchorTimeForFuture = baseWake;
+              const effH = getActualAwakeHours(baseWake, targetTime, liveSec);
               if (effH === null) return null;
               net = (effH * recRate) - consumedUpToTarget;
             }
@@ -7044,7 +7035,7 @@
                 let runningTotal = consumedUpToTarget;
                 for (const fd of futureDoses) {
                   runningTotal += fd.amount;
-                  const fEffH = getEffectiveHours(anchorTimeForFuture, fd.time, bufH, 0);
+                  const fEffH = getActualAwakeHours(anchorTimeForFuture, fd.time);
                   if (fEffH !== null) {
                     const futureHeadroom = (fEffH * recRate) - runningTotal;
                     net = Math.min(net, futureHeadroom);
@@ -7275,8 +7266,9 @@
             const newTot = valid.reduce((s, d) => s + d.amount, 0);
             const { avgDose, avgInterval } = computeLocalAverages(updatedDoses.filter(d => d.hasData));
             const baseWake = getBaseWakeTime(data);
-            const bufH = currentBufferHours.value;
-            const effH = baseWake ? getEffectiveHours(baseWake, submitTime, bufH) : bufH;
+            const effH = baseWake ? getActualAwakeHours(baseWake, submitTime) : null;
+            const eligible = getAwakeDosesCount(updatedDoses.filter(d=>parseTimeToMinutes(d.time)<=parseTimeToMinutes(submitTime)),parseTimeToMinutes(baseWake)) >= 2;
+            const consumedForRate = getEffectiveConsumedSinceWake(updatedDoses,parseTimeToMinutes(baseWake),currentRecRate.value,parseTimeToMinutes(submitTime));
 
             return {
               ...data,
@@ -7293,7 +7285,7 @@
                 amount: valid[valid.length - 1].amount.toFixed(2),
                 awakeTime: '-',
                 diff: '-',
-                rate: (effH && effH > 0) ? (newTot / effH).toFixed(2) : '-'
+                rate: (eligible && effH && effH > 0) ? (consumedForRate / effH).toFixed(2) : '-'
               }
             };
           };
@@ -7339,10 +7331,7 @@
             if (awakeDoses.length < 2) return '-';
 
             const liveSec = (!isPastDate.value && !manualTime && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const awakeBeforeFirstH = wakeM !== null ? (getEffectiveHours(baseWake, awakeDoses[0].time, 0, 0) || 0) : 0;
-            const morningH = Math.max(awakeBeforeFirstH, currentBufferHours.value);
-            const windDownH = isPastDate.value ? 0.5 : 0;
-            const effHours = getEffectiveHours(awakeDoses[0].time, targetTimeStr, morningH + windDownH, liveSec);
+            const effHours = getActualAwakeHours(baseWake, targetTimeStr, liveSec);
             if (effHours === null || effHours <= 0) return '-';
 
             const totalForRate = getEffectiveConsumedSinceWake(
@@ -7956,32 +7945,12 @@
 
             const awakeUpToTarget = getAwakeDosesCount(dosesUpToTarget, wakeM);
             const projectedAwakeCount = awakeUpToTarget + (!isNeg && amtVal > 0 && !isPastView ? 1 : 0) + ghostTimelineDots.value.length;
-            if (awakeUpToTarget < 2 || (!isPastDate.value && !hasConfirmedWake(stats.value))) {
+            if (projectedAwakeCount < 2 || (!isPastDate.value && !hasConfirmedWake(stats.value))) {
               return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
             }
 
-            if (!isPastView) {
-              const rawNet = getCurrentRawNetNeeded(stats.value, activeTargetTime, false);
-              const isRecommendedMatch = rawNet !== null && Math.abs(amtVal - Math.max(0, Math.min(currentCap.value, rawNet))) <= 0.015;
-
-              if (isRecommendedMatch && !isNeg && ghostTotal === 0) {
-                return {
-                  visible: true,
-                  pastOnly: false,
-                  total: newTotal,
-                  weekDiffText,
-                  weekDiffColor,
-                  rateText: formatRate(recRate),
-                  rateColor: greenMain.value
-                };
-              }
-            }
-
-            const firstAwake = getFirstAwakeDoseTime(dosesUpToTarget, wakeM);
-            const bufH = getOvernightBufferHours(doseDate.value, sheetName.value, activeDayType.value, firstAwake ? firstAwake.amount : null);
             const liveSec = (!timelineScrubTime.value && !isManualTimeSet.value && doseDate.value === getTodayDateStr()) ? new Date().getSeconds() : 0;
-            const anchorTime = firstAwake ? firstAwake.time : baseWake;
-            const effH = anchorTime ? getEffectiveHours(anchorTime, activeTargetTime, bufH, liveSec) : bufH;
+            const effH = getActualAwakeHours(baseWake, activeTargetTime, liveSec);
 
             if (!effH || effH <= 0) {
               return { visible: true, pastOnly: false, total: newTotal, weekDiffText, weekDiffColor, rateText: '-', rateColor: '#888' };
@@ -8044,10 +8013,10 @@
 
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const firstAwake = getFirstAwakeDoseTime(validDoses, wakeM);
-            const anchorM = firstAwake ? firstAwake.mins : wakeM;
+            const anchorM = wakeM;
             const consumedTotal = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate);
             const neededEffH = consumedTotal / recRate;
-            const zeroMin = anchorM + ((neededEffH - currentBufferHours.value) * 60);
+            const zeroMin = anchorM + (neededEffH * 60);
             const pct = Math.min(100, Math.max(0, (zeroMin / 1440) * 100));
             return {
               left: `${pct.toFixed(1)}%`
@@ -8075,10 +8044,10 @@
             if (!recRate || recRate <= 0) return null;
 
             const firstAwake = getFirstAwakeDoseTime(validDoses, wakeM);
-            const anchorM = firstAwake ? firstAwake.mins : wakeM;
+            const anchorM = wakeM;
             const consumedTotal = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate);
             const neededEffH = (consumedTotal + nextCap) / recRate;
-            const capMin = anchorM + ((neededEffH - currentBufferHours.value) * 60);
+            const capMin = anchorM + (neededEffH * 60);
             const pct = Math.min(100, Math.max(0, (capMin / 1440) * 100));
             return {
               left: `${pct.toFixed(1)}%`
@@ -8109,7 +8078,7 @@
             if (!firstAwake) return null;
             const consumedTotal = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate);
             const neededEffH = (consumedTotal + nextCap) / recRate;
-            const targetMin = firstAwake.mins + ((neededEffH - currentBufferHours.value) * 60);
+            const targetMin = wakeM + (neededEffH * 60);
             if (targetMin < 0 || targetMin >= 1440) return null;
 
             const roundedMin = Math.round(targetMin) % 1440;
@@ -8139,10 +8108,10 @@
 
             const validDoses = (stats.value.allDoses || []).filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time);
             const firstAwake = getFirstAwakeDoseTime(validDoses, wakeM);
-            const anchorM = firstAwake ? firstAwake.mins : wakeM;
+            const anchorM = wakeM;
             const consumedTotal = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate);
             const neededEffH = (consumedTotal + amtVal) / recRate;
-            const targetMin = anchorM + ((neededEffH - currentBufferHours.value) * 60);
+            const targetMin = anchorM + (neededEffH * 60);
 
             const wrappedMin = ((Math.round(targetMin) % 1440) + 1440) % 1440;
             const hh = String(Math.floor(wrappedMin / 60)).padStart(2, '0');
@@ -8184,7 +8153,6 @@
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
             const baseWake = getBaseWakeTime(stats.value);
-            const bufH = currentBufferHours.value;
             const cap = currentCap.value;
 
             const validDoses = stats.value.allDoses
@@ -8243,8 +8211,8 @@
                 if (isFirstAwake) {
                   recommended = Math.max(0, effectiveCap - priorConsumed);
                 } else {
-                  const effH = getEffectiveHours(firstAwakeTime, d.time, bufH, 60);
-                  if (effH !== null && effH > 0) {
+                  const effH = getActualAwakeHours(baseWake, d.time);
+                  if (effH !== null) {
                     recommended = Math.min(effectiveCap, (effH * doseRecRate) - priorConsumed);
                   }
                 }
@@ -8334,15 +8302,14 @@
                   } else {
                     const consumedUpToScrub = getEffectiveConsumedSinceWake(validDoses, wakeM, recRate, scrubMin);
                     const firstAwake = getFirstAwakeDoseTime(validDoses, wakeM);
-                    const anchorM = firstAwake ? firstAwake.mins : nowM;
-                    const bufH = currentBufferHours.value;
+                    const anchorM = wakeM;
 
                     const ghosts = [];
                     const ghostCount = rawNet >= cap ? Math.min(remainingSlots, Math.floor(rawNet / cap)) : 0;
 
                     for (let k = 1; k <= ghostCount; k++) {
                       const targetEffH = (consumedUpToScrub + k * cap) / recRate;
-                      const dotMin = Math.max(nowM, anchorM + ((targetEffH - bufH) * 60));
+                      const dotMin = Math.max(nowM, anchorM + (targetEffH * 60));
                       if (dotMin <= scrubMin) {
                         const roundedMin = Math.round(dotMin) % 1440;
                         const gH = String(Math.floor(roundedMin / 60)).padStart(2, '0');
@@ -8671,7 +8638,6 @@
             const wakeM = parseTimeToMinutes(baseWake);
             if (wakeM === null) return;
 
-            const bufH = currentBufferHours.value;
             const defaultRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value);
             if (!defaultRate || defaultRate <= 0) return;
 
@@ -8721,11 +8687,11 @@
                 for (let step = 0; step < 36; step++) {
                   if (candMin > endWindowMin) break;
                   const tCand = `${String(Math.floor(candMin / 60)).padStart(2, '0')}:${String(candMin % 60).padStart(2, '0')}`;
-                  const effH = getEffectiveHours(firstAwakePlanned.time, tCand, bufH, 0);
+                  const effH = getActualAwakeHours(baseWake, tCand);
                   candAllowed = effH !== null ? Math.min(cap, (effH * recRate) - prevConsumed) : 0;
                   if (candAllowed >= cap - 0.015 || candMin >= endWindowMin) break;
                   const neededEffH = (prevConsumed + cap) / recRate;
-                  const idealMin = firstAwakePlanned.mins + ((neededEffH - bufH) * 60);
+                  const idealMin = wakeM + (neededEffH * 60);
                   if (idealMin > candMin) {
                     candMin = Math.min(endWindowMin, idealMin);
                   } else {
@@ -8741,7 +8707,7 @@
 
               const tStr = `${String(Math.floor(roundedMin / 60)).padStart(2, '0')}:${String(roundedMin % 60).padStart(2, '0')}`;
               const priorConsumedAtT = getEffectiveConsumedSinceWake(planned, wakeM, recRate, roundedMin);
-              const effHAtT = getEffectiveHours(firstAwakePlanned ? firstAwakePlanned.time : tStr, tStr, bufH, 60);
+              const effHAtT = getActualAwakeHours(baseWake, tStr);
               const strictMaxAllowed = (firstAwakePlanned && effHAtT !== null && effHAtT > 0)
                 ? Math.min(cap, (effHAtT * recRate) - priorConsumedAtT)
                 : cap;
@@ -9966,9 +9932,7 @@
               const awakeUpTo = wakeM !== null ? validUpTo.filter(d => d.mins >= wakeM) : validUpTo;
               if (awakeUpTo.length >= 2 && (wakeM === null || curM >= wakeM)) {
                 const recRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value);
-                const awakeBeforeFirstH = wakeM !== null ? (getEffectiveHours(baseWake, awakeUpTo[0].time, 0, 0) || 0) : 0;
-                const morningH = Math.max(awakeBeforeFirstH, currentBufferHours.value);
-                const effH = getEffectiveHours(awakeUpTo[0].time, tNorm, morningH, 0);
+                const effH = getActualAwakeHours(baseWake, tNorm);
                 const consumed = getEffectiveConsumedSinceWake(validUpTo, wakeM, recRate, curM);
                 if (effH && effH > 0 && consumed > 0) {
                   const rVal = consumed / effH;
@@ -10002,9 +9966,8 @@
             if (!firstAwakePrev) {
               targetMin = wakeM;
             } else {
-              const bufH = getOvernightBufferHours(doseDate.value, sheetName.value, activeDayType.value, firstAwakePrev.amount);
               const neededEffH = (prevTotal + amtVal) / recRate;
-              targetMin = firstAwakePrev.mins + ((neededEffH - bufH) * 60);
+              targetMin = wakeM + (neededEffH * 60);
             }
             const wrappedMin = ((Math.round(targetMin) % 1440) + 1440) % 1440;
             const hh = String(Math.floor(wrappedMin / 60)).padStart(2, '0');
@@ -10034,21 +9997,15 @@
             const wakeM = parseTimeToMinutes(baseWake);
             const consumedUpToTarget = getEffectiveConsumedSinceWake(otherDoses, wakeM, recRate, targetM);
             const firstAwakeUpToTarget = getFirstAwakeDoseTime(otherDoses.filter(d => d.mins <= targetM), wakeM);
-            const bufH = getOvernightBufferHours(
-              doseDate.value,
-              sheetName.value,
-              activeDayType.value,
-              firstAwakeUpToTarget ? firstAwakeUpToTarget.amount : null
-            );
 
             let net;
             let anchorTimeForFuture;
             if (!firstAwakeUpToTarget) {
               net = cap - consumedUpToTarget;
-              anchorTimeForFuture = normTime;
+              anchorTimeForFuture = baseWake;
             } else {
-              anchorTimeForFuture = firstAwakeUpToTarget.time;
-              const effH = getEffectiveHours(firstAwakeUpToTarget.time, normTime, bufH, 0);
+              anchorTimeForFuture = baseWake;
+              const effH = getActualAwakeHours(baseWake, normTime);
               if (effH === null) return '';
               net = (effH * recRate) - consumedUpToTarget;
             }
@@ -10058,7 +10015,7 @@
               let runningTotal = consumedUpToTarget;
               for (const fd of futureDoses) {
                 runningTotal += fd.amount;
-                const fEffH = getEffectiveHours(anchorTimeForFuture, fd.time, bufH, 0);
+                const fEffH = getActualAwakeHours(anchorTimeForFuture, fd.time);
                 if (fEffH !== null) {
                   net = Math.min(net, (fEffH * recRate) - runningTotal);
                 }
@@ -10836,12 +10793,10 @@
 
             let rate = null;
             if (awakeUpToTarget.length >= 2) {
-              const firstAwakeM = parseTimeToMinutes(awakeUpToTarget[0].time);
-              const elapsedSinceFirstMin = Math.max(0, maxTargetM - firstAwakeM);
+              const elapsedAwakeMin = Math.max(0, maxTargetM - wakeM);
               const isLiveToday = effDate === getTodayDateStr() && !isManualTimeSet.value;
               const liveSec = isLiveToday ? new Date().getSeconds() : 0;
-              const bufH = getOvernightBufferHours(effDate, sheetName.value, dt, getParsedAmount(awakeUpToTarget[0].amount));
-              const effH = ((elapsedSinceFirstMin + (liveSec / 60)) / 60) + bufH;
+              const effH = (elapsedAwakeMin + liveSec / 60) / 60;
               if (effH > 0 && total > 0) {
                 rate = total / effH;
               }
@@ -10873,19 +10828,12 @@
               const effDate = dateStr || getTodayDateStr();
               const dt = normalizeDayType(sheetName.value, effDate, dayStats.dayType);
               const recRate = getRecommendationRate(effDate, sheetName.value, dt);
-              const bufH = getOvernightBufferHours(effDate, sheetName.value, dt, getParsedAmount(awakeDoses[0].amount));
               const lastTime = awakeDoses[awakeDoses.length - 1].time;
-              const awakeBeforeFirstH = wakeM !== null ? (getEffectiveHours(baseTime, awakeDoses[0].time, 0, 0) || 0) : 0;
-              const morningH = Math.max(awakeBeforeFirstH, bufH);
-              const windDownH = (effDate < getTodayDateStr() && n === valid.length) ? 0.5 : 0;
-              const effH = getEffectiveHours(awakeDoses[0].time, lastTime, morningH + windDownH, 0);
+              const effH = getActualAwakeHours(baseTime, lastTime);
               const consumedForRate = getEffectiveConsumedSinceWake(subset, wakeM, recRate, parseTimeToMinutes(lastTime));
               if (effH && effH > 0 && consumedForRate > 0) {
                 rate = consumedForRate / effH;
               }
-            }
-            if (rate === null && (awakeDoses.length >= 2 || (dateStr && dateStr < getTodayDateStr()))) {
-              rate = parseRateNumber(subset[n - 1].rate);
             }
             return { total, rate };
           };
@@ -11531,7 +11479,6 @@
 
               const wakeM = parseTimeToMinutes(baseWake);
               const firstAwakeDose = doses.find(d => wakeM === null || parseTimeToMinutes(d.time) >= wakeM);
-              const bufH = getOvernightBufferHours(day.date, sheetName.value, dt, firstAwakeDose ? getParsedAmount(firstAwakeDose.amount) : null);
               let firstAwakeTime = null;
               doses.forEach((d, idx) => {
                 const amtNum = getParsedAmount(d.amount);
@@ -11548,8 +11495,8 @@
                 if (isFirstAwake) {
                   rec = Math.max(0, cap - priorConsumed);
                 } else {
-                  const effH = getEffectiveHours(firstAwakeTime, d.time, bufH, 60);
-                  if (effH !== null && effH > 0) {
+                  const effH = getActualAwakeHours(baseWake, d.time);
+                  if (effH !== null) {
                     rec = Math.min(cap, (effH * recRate) - priorConsumed);
                   }
                 }
@@ -12463,7 +12410,6 @@
                 .slice()
                 .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
               const firstAwake = doses.find(x => parseTimeToMinutes(x.time) >= wakeM);
-              const bufH = getOvernightBufferHours(d.date, sheetName.value, dt, firstAwake ? getParsedAmount(firstAwake.amount) : null);
               let firstAwakeTime = null;
               doses.forEach((dose, idx) => {
                 const dM = parseTimeToMinutes(dose.time);
@@ -12476,8 +12422,8 @@
                 let rec = cap;
                 if (isFirst) rec = Math.max(0, cap - prior);
                 else {
-                  const effH = getEffectiveHours(firstAwakeTime, dose.time, bufH, 60);
-                  if (effH && effH > 0) rec = Math.min(cap, (effH * recR) - prior);
+                  const effH = getActualAwakeHours(baseWake, dose.time);
+                  if (effH !== null) rec = Math.min(cap, (effH * recR) - prior);
                 }
                 if (getParsedAmount(dose.amount) > Math.round(rec * 100) / 100 + 0.011) {
                   const awakeH = (dM - wakeM) / 60;
