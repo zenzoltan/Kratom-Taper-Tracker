@@ -3075,7 +3075,7 @@
                 inputmode="numeric"  
                 enterkeyhint="done"  
                 :value="formatDisplayAmountStr(amount)"  
-                :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"  
+                :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? (activePaceDebtOnly?'#ffb74d':'#ef5350') : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"  
                 @input="onAmountInput"  
                 @keydown.enter.prevent="autoSubmit"  
                 @blur="handleAmountBlur"  
@@ -4138,7 +4138,7 @@
               <div class="tile-info-row"><span class="tile-info-lbl">Previous 7d avg.</span><span class="tile-info-val">{{ activeLevelText(activePrevious7) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
             </div>
-            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. The plan budget is capped by the active goals, daily grams and existing dose limits. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
+            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. A negative amount may come from the separate pace budget even when both active goals are below their limits. The plan budget is capped by the active goals, daily grams and existing dose limits. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
           </template>
           <template v-else-if="activeTileInfoModal === 'elapsed'">
             <div class="tile-info-list" style="margin-bottom: 0;">
@@ -7238,6 +7238,7 @@
 
             const amtVal = Math.abs(getParsedAmount(amount.value));
             const percent = amtVal > 0 ? Math.min(100, Math.max(0, (amtVal / cap) * 100)) : 0;
+            if(activePaceDebtOnly.value)return {percent,color:'rgba(255,183,77,'+Math.max(0.08,percent/100)+')',isRed:false,isPaceDebt:true,redPercent:0};
             const excess=isAmountNegative.value?amtVal:Math.max(0,amtVal-cap);
             const isRed=isAmountNegative.value||excess>0.005;
             const redPercent=Math.min(100,excess/cap*100);
@@ -7249,7 +7250,7 @@
 
           const doseFillPercent = computed(() => doseFillState.value.percent);
           const doseFillColor = computed(() => doseFillState.value.color);
-          const doseFillStrong = computed(() => !doseFillState.value.isRed && doseFillState.value.percent>=70);
+          const doseFillStrong = computed(() => !doseFillState.value.isRed && !doseFillState.value.isPaceDebt && doseFillState.value.percent>=70);
           const doseFillHighContrast = computed(() => doseFillStrong.value || (doseFillState.value.isRed && doseFillState.value.redPercent>=65 && doseFillState.value.percent>=65));
 
           const DOSE_DRAG_DEADZONE_PX = 10;
@@ -7740,6 +7741,13 @@
               avgOver:p.avgGoal!==null&&p.baseAvg+p.perGram*amt>p.avgGoal+1e-8,
               maxOver:p.maxGoal!==null&&amt>p.peakCap+1e-8};
           });
+          const activePaceDebtOnly=computed(()=>{
+            if(!useActiveTracking||isPastDate.value||isScrubbingPast.value||isUserModified.value||!isAmountNegative.value)return false;
+            if(bedClosedNow.value||activeDailyRemaining()<=0.005)return false;
+            const p=activePlanDisplay.value;
+            if(!p||p.avgOver||p.limit<0.005)return false;
+            return !activeAvgExceeded.value&&!activeMaxExceeded.value;
+          });
           const activeDailyRemaining = (data=stats.value) => !useActiveTracking||getOvernightCarryContext(data)?Infinity:activeDailyGramTarget.value-(data?.allDoses||[]).filter(d=>d.hasData&&parseTimeToMinutes(d.time)!==null&&getParsedAmount(d.amount)>0).reduce((sum,d)=>sum+getParsedAmount(d.amount),0);
           const activeLevelText = n => Number.isFinite(n)?'≈'+formatMass(n):'—';
           const activeRowText = item => {
@@ -7908,6 +7916,7 @@
             const remaining=activeDailyRemaining(data);
             if(remaining<=0.005)return {text:'Daily budget used',color:'#ef5350'};
             const activeRef=activePlanReference(data,time.value);
+            if(useActiveTracking&&rawNet< -0.005&&activeRef&&activeRef.limit>0.005)return {text:'Pace debt: '+formatMass(Math.abs(rawNet)),color:'#ffb74d'};
             if(activeRef&&activeRef.limit<nextCap-0.005)return {text:activeRef.limit<0.005?'Active goal reached':'Active goal limits plan',color:'#ffb74d'};
             if(remaining<nextCap-0.005)return {text:'Daily left: '+formatMass(remaining),color:'#888'};
 
@@ -14034,7 +14043,7 @@
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activePaceDebtOnly, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
