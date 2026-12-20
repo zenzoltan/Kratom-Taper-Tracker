@@ -7862,18 +7862,11 @@
               avgOver:activeLevelTarget.value!==null&&series.average>activeLevelTarget.value,
               maxOver:activeMaxTarget.value!==null&&series.peak>activeMaxTarget.value};
           });
-          const remainingDailyMg = rows => {
-            const target=activeDailyGramTarget.value;
-            if(!Number.isFinite(target)||target<0)return 0;
-            const used=rows.reduce((sum,d)=>d.hasData&&parseTimeToMinutes(d.time)!==null&&getParsedAmount(d.amount)>0
-              ?sum+Math.round(getParsedAmount(d.amount)*1000):sum,0);
-            return Math.floor(target*1000+1e-7)-used;
-          };
-          const activeDailyRemaining = (data=stats.value) => !useActiveTracking?Infinity:remainingDailyMg(data?.allDoses||[])/1000;
-          // Ceiling only. Preserve null and never increase the existing EQ result.
-          const capByDailyTotal=(value,rows)=>value===null||!useActiveTracking?value:
-            Math.min(value,Math.max(0,Math.floor(remainingDailyMg(rows)/10))/100);
-          const dailyLimitReached=computed(()=>useActiveTracking&&remainingDailyMg(stats.value?.allDoses||[])<10);
+          // Calendar-day cap removed: the token bucket already bounds intake
+          // over any window, without a midnight reset.
+          const activeDailyRemaining = () => Infinity;
+          const capByDailyTotal=(value)=>value;
+          const dailyLimitReached=computed(()=>false);
           const activeLevelText = n => Number.isFinite(n)?'≈'+formatMass(n):'—';
           const activeRowText = item => {
             const m=parseTimeToMinutes(item?.time);
@@ -8032,7 +8025,7 @@
               const rows=[...combined,draft],ps=new Set();
               for(let m=0;m<=1440;m+=15)if(m>=draft._mins)ps.add(m);
               for(const off of [0,5,10,15,20,ABSORPTION_MIN]){const t=draft._mins+off;if(t<=1440)ps.add(t);}
-              projSamples=Array.from(ps).sort((a,b)=>a-b).map(m=>{const lvl=calcActiveLevelAtMinute(rows,m,hl);if(lvl>maxLvl)maxLvl=lvl;return {x:(m/1440)*100,lvl};});
+              projSamples=Array.from(ps).sort((a,b)=>a-b).map(m=>({x:(m/1440)*100,lvl:calcActiveLevelAtMinute(rows,m,hl)}));
             }
             if (hasCarryover) {
               for (const d of prevShifted) {
@@ -8044,6 +8037,7 @@
             if (maxLvl <= 0.01 || samples.length < 2) return null;
             const yForLevel = level => 16 - (level / maxLvl) * 14.5;
             const toPt = s => `${s.x.toFixed(4)},${yForLevel(s.lvl).toFixed(4)}`;
+            const toProjPt = s => `${s.x.toFixed(4)},${Math.max(0.5, yForLevel(s.lvl)).toFixed(4)}`;
             const pts = samples.map(toPt);
             const xStart = ((startMin / 1440) * 100).toFixed(1);
             const hasBase = combined.length > 0 || hasCarryover;
@@ -8051,7 +8045,7 @@
               yForLevel,
               fill: hasBase ? `M ${xStart},16 L ${pts.join(' L ')} L 100,16 Z` : '',
               stroke: hasBase ? `M ${pts.join(' L ')}` : '',
-              projStroke: projSamples ? `M ${projSamples.map(toPt).join(' L ')}` : null,
+              projStroke: projSamples ? `M ${projSamples.map(toProjPt).join(' L ')}` : null,
               targetY:timelineReferences.value.avg!==null?16-timelineReferences.value.avg/maxLvl*14.5:null,
               maxTargetY:timelineReferences.value.peak!==null?16-timelineReferences.value.peak/maxLvl*14.5:null
             };
@@ -8104,13 +8098,15 @@
           const calculateTileCountdown = (data,cap,rate,manualTime) => {
             if(useActiveTracking){
               if(!data?.found)return null;
-              if(sliderComparison.value?.reason&&sliderComparison.value.reason!=='Daily')
-                return {text:sliderComparison.value.reason,color:sliderDeficit.value?'#ef5350':'#888'};
-              if(isPastDate.value&&!sliderDeficit.value)return null;
-              const remaining=activeDailyRemaining(data);
-              if(remaining<0)return {text:'Daily over: '+formatMass(-remaining,remaining>-.01?3:2),color:'#ef5350'};
-              if(remaining<.01)return {text:'Daily limit reached',color:'#ffb74d'};
-              return {text:'Daily gap: '+formatMassSigned(remaining),color:'#888'};
+              const cmp=sliderComparison.value;
+              if(cmp?.reason==='Budget'&&sliderDeficit.value)
+                return {text:'Budget over: '+formatMass(-Number(cmp.value),Number(cmp.value)>-.01?3:2),color:'#ef5350'};
+              if(cmp?.reason==='Peak')return {text:'Peak limit',color:'#888'};
+              if(isPastDate.value)return null;
+              const next=timelineNextMaxPosition.value;
+              if(next)return {text:'Full at '+next.time,color:'#888'};
+              const ctx=tokenContext.value;
+              return {text:'Refill '+formatMass(ctx.today.perMin*60)+'/h',color:'#888'};
             }
             if (!isPastDate.value && (bedDayClosed(data,time.value) || getOvernightCarryContext(data)?.closed)) return null;
             nowTick.value;
@@ -8689,9 +8685,17 @@
               const curSug = capByDailyTotal(activeSuggestionFor(nowM, priorNow), validDoses);
               if (curSug === null) return null;
               const isOver = amtVal > curSug + 0.005;
-              const targetMin = isOver
-                ? findActiveTargetMinute(validDoses, nowM + 1, 1439, amtVal, Math.max(currentCap.value || 0, amtVal))
-                : nowM;
+              let targetMin;
+              if (isOver) {
+                targetMin = findActiveTargetMinute(validDoses, nowM + 1, 1439, amtVal, Math.max(currentCap.value || 0, amtVal));
+              } else if (amtVal < curSug - 0.005) {
+                // Rewind to when the budget had refilled to exactly this amount.
+                const lastDoseMin = priorNow.reduce((mx, d) => Math.max(mx, parseTimeToMinutes(d.time)), 0);
+                targetMin = findActiveTargetMinute(validDoses, lastDoseMin, nowM, amtVal);
+                if (targetMin === null) targetMin = nowM;
+              } else {
+                targetMin = nowM;
+              }
               if (targetMin === null) return null;
               const hh = String(Math.floor(targetMin / 60)).padStart(2, '0');
               const mm = String(targetMin % 60).padStart(2, '0');
@@ -8847,6 +8851,26 @@
             return timelineDots.value.find(d => d.index === selectedTimelineDot.value.index) || selectedTimelineDot.value;
           });
 
+          // Full-dose ghost schedule for the rest of today, built once per
+          // gesture: each ghost is where the bucket next refills to one cap,
+          // assuming the previous ghosts were taken. Preview only.
+          let scrubGhostPlan = null;
+          const buildScrubGhostPlan = (validDoses, nowM, cap) => {
+            const plan = [];
+            const slots = Math.max(0, Math.max(8, currentMaxDoses.value) - validDoses.length);
+            const simDoses = validDoses.slice();
+            let cursorMin = nowM + 1;
+            while (plan.length < slots && cursorMin <= 1439) {
+              const hitMin = findActiveTargetMinute(simDoses, cursorMin, 1439, cap);
+              if (hitMin === null) break;
+              const time = `${String(Math.floor(hitMin / 60)).padStart(2, '0')}:${String(hitMin % 60).padStart(2, '0')}`;
+              plan.push({ time, minute: hitMin, pinned: true, amtNum: cap, percent: Math.min(100, Math.max(0, (hitMin / 1440) * 100)), size: 12 });
+              simDoses.push({ time, amount: String(cap), hasData: true });
+              cursorMin = hitMin + 1;
+            }
+            return plan;
+          };
+
           const updateTimelineFromPointer = (e) => {
             const bar = e.currentTarget;
             const rect = bar.getBoundingClientRect();
@@ -8877,29 +8901,9 @@
                   if(previewAmount>0){
                     ghostTimelineDots.value=[{time:scrubStr,minute:scrubMin,pinned:false,amtNum:previewAmount,percent:scrubMin/14.4,size:12}];
                   }
-                } else if(cap>0 && remainingSlots>0){
-                  const ghosts=[];
-                  const simDoses=validDoses.slice();
-                  let cursorMin=nowM;
-                  while(ghosts.length<remainingSlots && cursorMin<=scrubMin){
-                    if(activeDailyRemaining({allDoses:simDoses})<cap-0.005)break;
-                    const hitMin=findActiveTargetMinute(simDoses, cursorMin, scrubMin, cap);
-                    if(hitMin===null || hitMin>scrubMin)break;
-                    const gH=String(Math.floor(hitMin/60)).padStart(2,'0');
-                    const gM=String(hitMin%60).padStart(2,'0');
-                    const ghostTime=`${gH}:${gM}`;
-                    ghosts.push({
-                      time:ghostTime,
-                      minute:hitMin,
-                      pinned:true,
-                      amtNum:cap,
-                      percent:Math.min(100,Math.max(0,(hitMin/1440)*100)),
-                      size:12
-                    });
-                    simDoses.push({time:ghostTime,amount:String(cap),hasData:true});
-                    cursorMin=hitMin+1;
-                  }
-                  ghostTimelineDots.value=ghosts;
+                } else if(cap>0){
+                  if(!scrubGhostPlan)scrubGhostPlan=buildScrubGhostPlan(validDoses,nowM,cap);
+                  ghostTimelineDots.value=scrubGhostPlan.filter(g=>g.minute<=scrubMin);
                 }
               }
             } else if (stats.value && stats.value.found) {
@@ -8999,6 +9003,7 @@
           const onTimelinePointerDown = (e) => {
             if(homeReordering.value||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
             if(useActiveTracking){ghostTimelineDots.value=[];inspectedTimelineGhost.value=null;}
+            scrubGhostPlan=null;
             timelineManualDraft=isUserModified.value?amount.value:null;
             isScrubbingTimeline = true;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
@@ -9013,6 +9018,7 @@
           const onTimelinePointerUp = (e) => {
             if (!isScrubbingTimeline) return;
             inspectedTimelineGhost.value = null;
+            scrubGhostPlan = null;
             isScrubbingTimeline = false;
             isScrubbingPast.value = false;
             selectedTimelineDot.value = null;
@@ -14014,30 +14020,82 @@
             const scale=isMg.value?1000:100;
             return Math.round((g-avg)*scale)/scale;
           });
-          // Forward-model suggestion for a dose at `start`, given the doses logged before it.
-          function activeSuggestionFor(start, prior, capOverride = null) {
-            const cap = capOverride !== null ? capOverride : currentCap.value;
-            const a = bucketAnchor.value;
-            if (!a) return activeSuggestionLegacy(start, prior, cap);
-            const doses = [...bucketHist.value.filter(d => d.date !== doseDate.value), ...prior.map(d => ({ date: doseDate.value, time: d.time, amount: getParsedAmount(d.amount) }))];
-            return TaperCore.suggestDose(doses, TaperCore.dayIdx(doseDate.value) * 1440 + start, { b0: a.b0, r: bucketR.value, tau: a.tau, anchorIdx: TaperCore.dayIdx(a.date) }, cap);
-          }
-          function activeSuggestionLegacy(start, prior, capOverride = null) {
-            const hl = currentHalfLife.value;
-            if (!(hl > 0) || start === null) return null;
-            const cap = capOverride !== null ? capOverride : currentCap.value, rows = [...getPrevDayShiftedDoses(doseDate.value), ...prior];
-            let best = cap > 0 ? cap : Infinity;
-            const maxT = activeMaxTarget.value, avgT = activeLevelTarget.value;
-            if (maxT !== null) best = Math.min(best, maxT - calcActiveLevelAtMinute(rows, start + ABSORPTION_MIN, hl));
-            if (avgT !== null) {
-              const unit = [{ time: '', amount: '1', _mins: start }];
-              let integral = 0, prevLvl = 0;
-              for (let m = start + 5; m <= 1440; m += 5) { const v = calcActiveLevelAtMinute(unit, m, hl); integral += (v + prevLvl) / 2 * 5; prevLvl = v; }
-              const k = integral / 1440;
-              const avg0 = activeSeriesForDate(doseDate.value, 1440, { found: true, dayType: stats.value?.dayType, allDoses: prior })?.average ?? 0;
-              if (k > 0) best = Math.min(best, (avgT - avg0) / k);
+          // ===== Token bucket (primary dose model) =====
+          // Budget refills continuously, 24h a day, at R = D/1440 per minute,
+          // where D is the planned daily total (rate x (16 + buffer) hours).
+          // No midnight reset: only the refill rate steps down per day.
+          // Storage is D/3 + cap: an 8h sleep refill plus one unfinished dose
+          // carry over, so nothing is silently lost; a single suggestion
+          // still never exceeds the per-dose cap.
+          // Guarantee: in any window [t1,t2] intake <= storage + integral(R dt),
+          // so the long-run daily total equals D and falls whenever D falls.
+          const TOKEN_LOOKBACK_DAYS = 3;
+          const tokenDayPlan = (ds, isCurrent, k) => {
+            const profile = sheetName.value;
+            let data = isCurrent ? stats.value : safeStorageGet(`taper_fast_cache_v24_${profile}_${ds}`, true);
+            if (!isCurrent && k === 1 && (!data || !data.found) && prevDayStats.value && prevDayStats.value.dateStr === ds) data = prevDayStats.value;
+            const dt = isCurrent ? activeDayType.value : normalizeDayType(profile, ds, data?.dayType);
+            const rate = Math.max(0, Number(getDailyTargetRate(ds, profile, dt)) || 0);
+            const daily = rate * (16 + getBufferHoursForDay(profile, dt));
+            return { data, daily };
+          };
+          const tokenContext = computed(() => {
+            historyCacheVersion.value; settingsVersion.value;
+            const base = TaperCore.dayIdx(doseDate.value);
+            const days = [], prevDoses = [];
+            for (let k = TOKEN_LOOKBACK_DAYS; k >= 0; k--) {
+              const ds = TaperCore.dsOf(base - k);
+              const plan = tokenDayPlan(ds, k === 0, k);
+              days.push({ start: (base - k) * 1440, daily: plan.daily, perMin: plan.daily / 1440 });
+              if (k > 0 && plan.data && Array.isArray(plan.data.allDoses)) {
+                for (const d of plan.data.allDoses) {
+                  const m = parseTimeToMinutes(d.time), a = getParsedAmount(d.amount);
+                  if (d.hasData && m !== null && a > 0) prevDoses.push({ abs: (base - k) * 1440 + m, amount: a });
+                }
+              }
             }
-            return Number.isFinite(best) ? Math.max(0, Math.floor(best * 100) / 100) : null;
+            return { base, days, prevDoses, today: days[days.length - 1] };
+          });
+          function tokenBalanceAt(start, prior, capOverride = null) {
+            const ctx = tokenContext.value;
+            const cap = capOverride !== null ? capOverride : currentCap.value;
+            const nowAbs = ctx.base * 1440 + start;
+            const events = ctx.prevDoses.slice();
+            for (const d of (prior || [])) {
+              const m = parseTimeToMinutes(d.time), a = getParsedAmount(d.amount);
+              if (d.hasData !== false && m !== null && a > 0 && m <= start) events.push({ abs: ctx.base * 1440 + m, amount: a });
+            }
+            events.sort((x, y) => x.abs - y.abs);
+            const first = ctx.days[0].start;
+            let E = 0, t = first;
+            const accrue = (t2) => {
+              while (t < t2) {
+                const idx = Math.max(0, Math.min(ctx.days.length - 1, Math.floor((t - first) / 1440)));
+                const day = ctx.days[idx];
+                let segEnd = Math.min(t2, day.start + 1440);
+                if (segEnd <= t) segEnd = t2;
+                const storage = day.daily / 3 + (cap > 0 ? cap : 0);
+                E = Math.min(storage, E + day.perMin * (segEnd - t));
+                t = segEnd;
+              }
+            };
+            for (const ev of events) {
+              if (ev.abs > nowAbs) break;
+              accrue(ev.abs);
+              E -= ev.amount;
+            }
+            accrue(nowAbs);
+            return { balance: E, cap, perHour: ctx.today.perMin * 60 };
+          }
+          // Suggestion = min(cap, token balance).
+          // The old hidden bucketAnchor peak ceiling is no longer applied here
+          // so Settings (MAX and DAILY TARGET BASIS) directly control the suggestion.
+          function activeSuggestionFor(start, prior, capOverride = null) {
+            if (start === null) return null;
+            const cap = capOverride !== null ? capOverride : currentCap.value;
+            if (!(cap > 0)) return 0;
+            const v = Math.min(cap, tokenBalanceAt(start, prior, capOverride).balance);
+            return Math.max(0, Math.floor(v * 100 + 1e-9) / 100);
           }
           function findActiveTargetMinute(baseDoses, fromMin, toMin, targetAmt, capOverride = null) {
             if (fromMin > toMin || !(targetAmt > 0)) return null;
@@ -14078,11 +14136,10 @@
             const allRows=ghosts.length?[...baseRows,...ghosts]:baseRows;
             if(ghosts.length){
               const usedCount=allRows.filter(d=>d.hasData&&getParsedAmount(d.amount)>0).length;
-              if(usedCount>=currentMaxDoses.value)return 0;
+              if(usedCount>=Math.max(8,currentMaxDoses.value))return 0;
             }
             const prior=allRows.filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&parseTimeToMinutes(d.time)!==null&&parseTimeToMinutes(d.time)<=start);
-            // Reserve all logged entries on this calendar date, including later ones.
-            return capByDailyTotal(activeSuggestionFor(start,prior),allRows);
+            return activeSuggestionFor(start,prior);
           });
           const sliderValue=computed(()=>useActiveTracking&&!isUserModified.value
             ? (activeSuggestionShown.value?activeSuggestion.value.toFixed(2):'0.00') : amount.value);
@@ -14100,26 +14157,13 @@
               return d.hasData&&getParsedAmount(d.amount)>0&&m!==null&&m<=minute;
             });
             const replay=historical||(cursor!==null&&minute<timelineActiveMinute.value);
-            const counted=replay?prior:rows;
-            const daily=remainingDailyMg(counted);
-            if(daily<0)return {value:(daily/1000).toFixed(daily%10?3:2),reason:'Daily'};
-            const shown=replay?capByDailyTotal(activeSuggestionFor(minute,prior),counted):activeSuggestion.value;
+            const bal=tokenBalanceAt(minute,prior).balance;
+            if(bal<-0.005)return {value:bal.toFixed(bal>-.01?3:2),reason:'Budget'};
+            const shown=replay?activeSuggestionFor(minute,prior):activeSuggestion.value;
             if(shown===null)return {value:'—',reason:''};
             if(shown>0)return {value:shown.toFixed(2),reason:''};
-            if(daily<10)return {value:'0.00',reason:'Daily'};
-            // Describe the binding EQ comparison in model units only.
-            const max=activeMaxTarget.value,avg=activeLevelTarget.value;
-            if(max!==null){
-              const combined=[...getPrevDayShiftedDoses(doseDate.value),...prior];
-              const diff=max-calcActiveLevelAtMinute(combined,minute+ABSORPTION_MIN,currentHalfLife.value);
-              if(diff<0)return {value:diff.toFixed(diff>-.005?3:2),reason:'Max EQ'};
-            }
-            if(avg!==null){
-              const series=activeSeriesForDate(doseDate.value,1440,{found:true,dayType:stats.value?.dayType,allDoses:prior});
-              const diff=avg-(series?.average??0);
-              if(diff<0)return {value:diff.toFixed(diff>-.005?3:2),reason:'Avg EQ'};
-            }
-            return {value:'0.00',reason:'Limit'};
+            if(bal<0.01)return {value:'0.00',reason:'Budget'};
+            return {value:'0.00',reason:'Peak'};
           });
           const sliderReadout=computed(()=>sliderComparison.value?.value??sliderValue.value);
           const sliderDeficit=computed(()=>useActiveTracking&&Number(sliderReadout.value)<0);
