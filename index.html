@@ -3079,7 +3079,7 @@
             <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
           </div>
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
-            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? '24h preview' : 'Total 24h' }}</span>
+            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? '24h preview' : unifiedSnapshot.historyMinutes < 1440 ? '24h · partial' : 'Total 24h' }}</span>
             <div class="stat-total-values" :class="{'has-active-level': unifiedSnapshot.eq.current !== null}">
               <span class="stat-tile-value">{{ formatMass(unifiedSnapshot.rolling24hTotal) }}</span>
               <span v-if="unifiedSnapshot.eq.current !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(unifiedSnapshot.eq.current)">≈{{ formatMass(unifiedSnapshot.eq.current) }}</span>
@@ -3087,16 +3087,16 @@
             <span class="stat-tile-sub" :style="{ color: unifiedEqOverMax ? '#ef5350' : '#888' }">Day: {{ formatMass(unifiedSnapshot.calendarDayTotal) }}<template v-if="unifiedSnapshot.isFutureScrub && unifiedGhostPlannedTotal > 0"> · +{{ formatMass(unifiedGhostPlannedTotal) }} plan</template></span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
-            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? 'Avg preview' : 'Average' }}</span>
-            <span class="stat-tile-value">{{ unifiedSnapshot.avg7d.robustMean !== null ? formatMass(unifiedSnapshot.avg7d.robustMean) : '—' }}</span>
-            <span class="stat-tile-sub">30d: {{ unifiedSnapshot.avg30d.robustMean !== null ? formatMass(unifiedSnapshot.avg30d.robustMean) : '—' }}<template v-if="unifiedSnapshot.trendPct !== null"> · <span :style="{ color: unifiedSnapshot.trendPct > 0 ? '#ef5350' : unifiedSnapshot.trendPct < 0 ? greenMain : '#888' }">{{ unifiedSnapshot.trendPct > 0 ? '+' : '' }}{{ unifiedSnapshot.trendPct }}%</span></template></span>
+            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? 'Trend preview' : 'Trend · EWMA' }}</span>
+            <span class="stat-tile-value">{{ unifiedSnapshot.intakeTrend === null ? '—' : formatMass(unifiedSnapshot.intakeTrend) + '/d' }}</span>
+            <span class="stat-tile-sub">{{ unifiedSnapshot.intakeTrend === null ? 'Missing history' : '7d: ' + (unifiedSnapshot.avg7d.robustMean === null ? '—' : formatMass(unifiedSnapshot.avg7d.robustMean)) }}</span>
             <span class="stat-tile-sub" style="margin-top:0" :style="{ color: unifiedEqOverAvg ? '#ef5350' : estBlue }">EQ 24h: {{ activeLevelText(unifiedSnapshot.eq.avg24h) }}</span>
           </div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile clickable" @click="showDebtModal = true">
-            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? 'Debt preview' : 'Debt' }}</span>
+            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? 'Debt preview' : unifiedSnapshot.historyMinutes < 1440 ? 'Debt · partial' : 'Debt' }}</span>
             <span class="stat-tile-value" :style="{ color: debtColor(unifiedSnapshot.debt.h24.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.h24.debt) }}</span>
-            <span class="stat-tile-sub">7d: <span :style="{ color: debtColor(unifiedSnapshot.debt.d7.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d7.debt) }}</span></span>
-            <span class="stat-tile-sub" style="margin-top:0">30d: <span :style="{ color: debtColor(unifiedSnapshot.debt.d30.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d30.debt) }}</span></span>
+            <span class="stat-tile-sub">7d{{ unifiedSnapshot.historyMinutes < 10080 ? '*' : '' }}: <span :style="{ color: debtColor(unifiedSnapshot.debt.d7.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d7.debt) }}</span></span>
+            <span class="stat-tile-sub" style="margin-top:0">30d{{ unifiedSnapshot.historyMinutes < 43200 ? '*' : '' }}: <span :style="{ color: debtColor(unifiedSnapshot.debt.d30.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d30.debt) }}</span></span>
           </div>
           <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">
   
@@ -4192,6 +4192,7 @@
               >{{ ps.time }} · {{ formatMass(ps.amount) }}<template v-if="ps.state === 'logged'"> ✓</template><template v-else-if="ps.state === 'skipped'"> (skip)</template></button>
             </div>
           </div>
+          <div v-if="unifiedSnapshot.historyMinutes < unifiedSnapshot.debt[debtModalWindow].windowDays * 1440" class="stash-meta" style="color:#ffb74d">* Partial history. Missing timestamps can understate actual totals and debt.</div>
           <div class="stash-meta" style="margin-bottom:8px;">Rolling window · never resets at midnight · never auto-compensates future doses.</div>
           <div class="tile-info-actions">
             <button type="button" class="tile-info-action-btn" @click="showDebtModal = false; openPlanEditor()">Edit plan</button>
@@ -4230,7 +4231,7 @@
       <div v-if="activeTileInfoModal" class="modal-overlay" @click.self="activeTileInfoModal = null">
         <div class="modal-box" style="max-width: 330px;">
           <div class="modal-header">
-            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: useActiveTracking ? 'Active avg. · EQ' : 'Average · Breakdown', rate: useActiveTracking ? 'Active level · Estimate' : 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
+            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: useActiveTracking ? 'Trend · EWMA' : 'Average · Breakdown', rate: useActiveTracking ? 'Active level · Estimate' : 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
             <button type="button" class="modal-close" @click="activeTileInfoModal = null">×</button>
           </div>
 
@@ -4305,6 +4306,8 @@
 
           <template v-else-if="activeTileInfoModal === 'average'">
             <div class="tile-info-list" style="margin-bottom:10px">
+              <div class="tile-info-row"><span class="tile-info-lbl">Smoothed 24h total</span><span class="tile-info-val">{{ unifiedSnapshot.intakeTrend === null ? '—' : formatMass(unifiedSnapshot.intakeTrend) + '/day' }}</span></div>
+              <div class="stash-meta">Updated each minute · 25% daily smoothing. Starts with a full 24h window after any gap. A zero day counts only when marked.</div>
               <div class="tile-info-row"><span class="tile-info-lbl">Rolling 7d avg (robust)</span><span class="tile-info-val">{{ unifiedSnapshot.avg7d.robustMean !== null ? formatMass(unifiedSnapshot.avg7d.robustMean) : '—' }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Rolling 7d raw / median</span><span class="tile-info-val">{{ unifiedSnapshot.avg7d.mean !== null ? formatMass(unifiedSnapshot.avg7d.mean) : '—' }} / {{ unifiedSnapshot.avg7d.median !== null ? formatMass(unifiedSnapshot.avg7d.median) : '—' }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Rolling 30d avg (robust)</span><span class="tile-info-val">{{ unifiedSnapshot.avg30d.robustMean !== null ? formatMass(unifiedSnapshot.avg30d.robustMean) : '—' }}</span></div>
@@ -5340,6 +5343,23 @@
           return round3(sum);
         };
 
+        // Minute EWMA of the trailing 24h total. Daily retention 75%, independent
+        // of app refresh frequency. Seed with the first complete window after a gap.
+        const smoothIntake = (entries, end, firstMinute) => {
+          const seed = firstMinute + MIN_DAY - 1;
+          if (end < seed) return null;
+          const weight = minutes => Math.pow(0.75, minutes / MIN_DAY);
+          let value = 0;
+          // Sum the geometric weights of each entry's 1440 included samples.
+          // This is equivalent to replaying the minute recurrence, in O(entries).
+          for (const {epochMin: t, amount} of entries) {
+            if (t < firstMinute || t > end) continue;
+            const last = Math.min(end, t + MIN_DAY - 1);
+            value += amount * (weight(end - last) - (t <= seed ? 0 : weight(end - t + 1)));
+          }
+          return round3(value);
+        };
+
         const calcPlannedInWindow = (getDayPlan, cursorDateStr, cursorMin, windowDays) => {
           const cursorIdx = parseDateToDayIndex(cursorDateStr);
           const cursorEpoch = cursorIdx * MIN_DAY + cursorMin;
@@ -5557,6 +5577,21 @@
           const todayEntries = allEntries.filter(e => e.date === dateStr);
           const calendarDayTotal = round3(todayEntries.reduce((s, e) => s + e.amount, 0));
           const rolling24hTotal = calcRollingConsumption(allEntries, cursorEpoch, MIN_DAY);
+          // Only contiguous timestamped history or explicitly zero days qualify.
+          // Today's open log can be empty, including before the first entry.
+          const timedDays = new Set(allEntries.filter(e=>!e.isDraft).map(e=>e.date));
+          let firstMinute = (cursorIdx + 1) * MIN_DAY;
+          for (let off=0; off<=33; off++) {
+            const ds = dayIndexToDateStr(cursorIdx-off);
+            if (!timedDays.has(ds)) {
+              const cls = getDayClassified(ds);
+              const openDay = off===0 && isToday && cls?.status==='missing';
+              if (!openDay && cls?.status !== 'zero' && !cls?.entries?.length) break;
+            }
+            firstMinute = (cursorIdx-off)*MIN_DAY;
+          }
+          const historyMinutes = Math.max(0, cursorEpoch - firstMinute + 1);
+          const intakeTrend = smoothIntake(allEntries, cursorEpoch, firstMinute);
 
           const eqEvalEpoch = (draftDose && draftDose.amount > 0)
             ? cursorIdx * MIN_DAY + draftDose.min + ABS_MIN
@@ -5597,7 +5632,7 @@
             isPreview: !!(draftDose && draftDose.amount > 0),
             isFutureScrub,
             calendarDayTotal,
-            rolling24hTotal,
+            rolling24hTotal, intakeTrend, historyMinutes,
             eq,
             debt: { h24: debt24h, d7: debt7d, d30: debt30d },
             avg7d,
@@ -5625,7 +5660,7 @@
           resolvePlanForDate,
           extractActualEntries,
           classifyDayTotal,
-          calcRollingConsumption,
+          calcRollingConsumption, smoothIntake,
           calcPlannedInWindow,
           calcDebtWindow,
           calcRollingDailyAverages,
@@ -14968,7 +15003,7 @@
       };
 
 
-      /* === BUILT-IN 17-CASE VERIFICATION SUITE: run window.__RUN_TAPER_TESTS__() in DevTools === */
+      /* === BUILT-IN 19-CASE VERIFICATION SUITE: run window.__RUN_TAPER_TESTS__() in DevTools === */
       window.__RUN_TAPER_TESTS__ = function () {
         const E = window.__UNIFIED_TAPER_ENGINE__;
         const results = [];
@@ -15117,6 +15152,23 @@
           cur().zeros['2026-12-16'] = true;
           const avg = E.calcRollingDailyAverages((d) => E.classifyDayTotal(cur().days[d] || null, d, !!cur().zeros[d], null), '2026-12-19', 7);
           assert(avg.loggedDays === 3 && avg.zeroDays === 1 && avg.missingDays === 4 && approx(avg.mean, 6.0), 'missing excluded, 0g included');
+        });
+
+        check('18. Minute EWMA agrees with direct replay', () => {
+          const entries = [0,320,1439,1440,1610,2987,5000].map((epochMin,i)=>({epochMin, amount:i+1}));
+          const q = Math.pow(.75,1/1440);
+          let v = E.calcRollingConsumption(entries,1439);
+          for (let m=1439; m<=4500; m++) {
+            if (m>1439) v=q*v+(1-q)*E.calcRollingConsumption(entries,m);
+            assert(approx(E.smoothIntake(entries,m,0),v,0.00051),'minute '+m);
+          }
+        });
+        check('19. Missing history, zero days and midnight', () => {
+          assert(E.smoothIntake([],1438,0)===null,'partial window');
+          assert(E.smoothIntake([],1439,0)===0,'full zero window');
+          const series = [0,1440,2880].map(epochMin=>({epochMin,amount:2}));
+          assert(E.smoothIntake(series,2880,0)===2,'steady intake at midnight');
+          assert(E.smoothIntake(series,5759,0)===1.5,'daily decay');
         });
 
         const failed = results.filter(r => !r.pass);
