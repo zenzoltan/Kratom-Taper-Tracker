@@ -3166,7 +3166,7 @@
           </div>
 
           <!-- Compact Doses Table (Merged) -->
-          <div class="card" data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut">
+          <div class="card" data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput">
           <div v-if="loading && !stats" class="loading">Loading...</div>
           <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
           <template v-else>
@@ -3305,7 +3305,7 @@
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><span class="stat-tile-value">{{ puffTotal }} Puff</span><span class="stat-tile-sub">{{ puffRows.length }} sessions</span></div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">Average</span><span class="stat-tile-value">{{ puffCounters.average }}</span><span class="stat-tile-sub">Interval: {{ puffCounters.interval }}</span></div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffTarget ? puffTotal+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
-          <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
+          <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
             <div class="dose-rows-list">
               <div v-for="(row, rIdx) in puffRows" :key="row.id" class="dose-row-pill">
                 <span class="dose-rail"><span class="dose-rail-dot"></span></span>
@@ -5542,7 +5542,7 @@
             const todayStr = getTodayDateStr();
             const out = { ...settingsObj };
             for (const key of Object.keys(out)) {
-              if (key === 'SHARED_STASH') continue;
+              if (key === 'SHARED_STASH' || key.startsWith('DOSE_META_V1_')) continue;
               const rawMode = out[key];
               if (!rawMode || typeof rawMode !== 'object') continue;
               const hasFutureEntry = Array.isArray(rawMode.history) && rawMode.history.some(e => e && e.fromDate && e.fromDate > todayStr);
@@ -5954,16 +5954,37 @@
           let focusedDoseLogScope=null;
           const logScope=()=>sheetName.value+'|'+doseDate.value+'|'+unitMode.value;
           const isLogInput=el=>!!(el && typeof el.id==='string' && /^(t_(time|amount)_|puff_(time|amount|new_))/.test(el.id));
+          const iosOverwriteFields=new WeakSet();
+          const armIOSLogOverwrite=el=>{
+            if(!isIOSLogEditing || !el?.value)return;
+            iosOverwriteFields.add(el);
+            try{el.setSelectionRange(el.value.length,el.value.length);}catch(_){}
+          };
+          const onDoseLogBeforeInput=e=>{
+            const el=e.target;
+            if(!isIOSLogEditing || !isLogInput(el) || !iosOverwriteFields.has(el))return;
+            const kind=String(e.inputType||'');
+            if(!kind.startsWith('insert')&&!kind.startsWith('delete'))return;
+            iosOverwriteFields.delete(el);
+            // Replace on the first keystroke without a native selection, so
+            // iOS never has to draw selection handles. Keep a native fallback
+            // for autofill/composition events without replacement text.
+            const replacement=kind.startsWith('delete')?'':(e.data??e.dataTransfer?.getData('text/plain'));
+            if(e.cancelable && !e.isComposing && typeof replacement==='string' && typeof InputEvent==='function'){
+              e.preventDefault();e.stopPropagation();
+              el.value=replacement;
+              el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:kind,data:replacement}));
+            }else try{el.setSelectionRange(0,el.value.length);}catch(_){}
+          };
           const onDoseLogFocusIn=e=>{
             if(!isLogInput(e.target))return;
             focusedDoseLogScope=logScope();
             if(homeGesture&&!homeGesture.active)clearHomeGesture();
-            if(isIOSLogEditing && e.target.value) {
-              try{e.target.select();}catch(_){}
-            }
+            armIOSLogOverwrite(e.target);
           };
           const onDoseLogFocusOut=e=>{
             if(!isLogInput(e.target))return;
+            iosOverwriteFields.delete(e.target);
             if(!isLogInput(e.relatedTarget))focusedDoseLogScope=null;
           };
           const isDoseLogEditing=()=>focusedDoseLogScope===logScope() || isLogInput(document.activeElement);
@@ -6210,6 +6231,7 @@
               if (requestedVersion !== settingsVersion.value || localWriteQueue.value.some(j => j.params?.action === 'saveSettings')) return;
               if (res && res.success && res.settings && typeof res.settings === 'object') {
                 const migrated = migrateSettingsMap(res.settings, true);
+                if (!isCustomSubstance) reconcileDoseMetadata(migrated);
                 cloudSettings.value = migrated;
                 safeStorageSet(CLOUD_SETTINGS_CACHE_KEY, migrated);
                 const hasPendingStash = localWriteQueue.value.some(
@@ -6440,6 +6462,78 @@
           const BED_MARKS_KEY = 'taper_bed_marks_v1';
           const bedSettings = ref(safeStorageGet(BED_SETTINGS_KEY, true) || {});
           const bedMarks = ref(safeStorageGet(BED_MARKS_KEY, true) || {});
+          // Store each day/anchor separately so devices editing different dates
+          // never replace an entire history. Explicit null marks are tombstones.
+          const doseMetaPrefix='DOSE_META_V1_';
+          const markMetaKey=key=>doseMetaPrefix+'MARK_'+key;
+          const bedAnchorMetaKey=(key,date)=>doseMetaPrefix+'BED_'+key+'_'+date;
+          const wakeMetaKey=date=>doseMetaPrefix+'WAKE_'+date;
+          const queueDoseMeta=(key,value)=>{
+            if(isCustomSubstance)return;
+            cloudSettings.value={...cloudSettings.value,[key]:value};
+            safeStorageSet(CLOUD_SETTINGS_CACHE_KEY,cloudSettings.value);
+            settingsVersion.value++;
+            enqueueWrite({action:'saveSettings',key,payload:JSON.stringify(value)});
+          };
+          const validMetaDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date);
+          const validMetaTime=time=>typeof time==='string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+          const reconcileDoseMetadata=remote=>{
+            const marks={...bedMarks.value}, beds={...bedSettings.value};
+            const own=(key)=>Object.prototype.hasOwnProperty.call(remote,key);
+            const pending=(key,value)=>{
+              remote[key]=value;
+              enqueueWrite({action:'saveSettings',key,payload:JSON.stringify(value)});
+            };
+            for(const [key,value] of Object.entries(remote)){
+              if(!value || typeof value!=='object')continue;
+              let m=key.match(/^DOSE_META_V1_MARK_((?:Zoli|Kori)_\d{4}-\d{2}-\d{2})$/);
+              if(m && Object.prototype.hasOwnProperty.call(value,'mark')){
+                if(value.mark===null)delete marks[m[1]];
+                else if(validMetaTime(value.mark?.time)&&Number(value.mark.amount)>0)marks[m[1]]={time:value.mark.time,amount:Number(value.mark.amount)};
+                continue;
+              }
+              m=key.match(/^DOSE_META_V1_BED_((?:Zoli|Kori)_[A-Za-z]+)_(\d{4}-\d{2}-\d{2})$/);
+              if(m && value.anchor?.date===m[2] && (value.anchor.amount===null||Number.isFinite(value.anchor.amount))){
+                beds[m[1]]=[...(beds[m[1]]||[]).filter(a=>a.date!==m[2]),value.anchor];
+                continue;
+              }
+              m=key.match(/^DOSE_META_V1_WAKE_(\d{4}-\d{2}-\d{2})$/);
+              if(m && (value.time===''||validMetaTime(value.time))){
+                if(readProfileWake('Zoli',m[1])?.time!==value.time || readProfileWake('Kori',m[1])?.time!==value.time)
+                  publishSharedWake('Zoli',m[1],value.time,false,true);
+                if(doseDate.value===m[1] && !isWakeEditing.value && document.activeElement?.id!=='wakeTime'){
+                  wakeTime.value=value.time;
+                  if(stats.value?.found){stats.value={...stats.value,wakeTime:value.time};saveToLocalCache(sheetName.value,m[1],stats.value);}
+                }
+              }
+            }
+            // Upgrade existing device-local marks/anchors only when the server
+            // has no record; an explicit remote unmark must never be revived.
+            for(const [key,mark] of Object.entries(marks)){
+              if(/^(Zoli|Kori)_\d{4}-\d{2}-\d{2}$/.test(key)&&!own(markMetaKey(key)))pending(markMetaKey(key),{mark});
+            }
+            for(const [key,anchors] of Object.entries(beds)){
+              if(!/^(Zoli|Kori)_[A-Za-z]+$/.test(key)||!Array.isArray(anchors))continue;
+              for(const anchor of anchors)if(validMetaDate(anchor.date)&&!own(bedAnchorMetaKey(key,anchor.date)))pending(bedAnchorMetaKey(key,anchor.date),{anchor});
+            }
+            // Existing explicit/shared wake entries may predate metadata sync.
+            const wakeDates=new Set();
+            for(let i=0;i<nativeStorage.length;i++){
+              const key=nativeStorage.key(i)||'';
+              const m=key.match(/^taper-shared-wake-v1:Zoli:(\d{4}-\d{2}-\d{2})$/);
+              if(m)wakeDates.add(m[1]);
+            }
+            const selected=doseDate.value;
+            // Also recover a historical wake that is present in the old cache.
+            const cached=safeStorageGet('taper_fast_cache_v24_Zoli_'+selected,true);
+            if(!wakeDates.has(selected)&&validMetaTime(cached?.wakeTime)&&cached.wakeTime!=='00:00')wakeDates.add(selected);
+            for(const date of wakeDates){
+              const value=readProfileWake('Zoli',date)?.time ?? (date===selected?cached?.wakeTime:undefined);
+              if((value===''||validMetaTime(value))&&!own(wakeMetaKey(date)))pending(wakeMetaKey(date),{time:value});
+            }
+            safeStorageSet(BED_MARKS_KEY,marks);bedMarks.value=marks;
+            safeStorageSet(BED_SETTINGS_KEY,beds);bedSettings.value=beds;
+          };
           const bedMarkKey = computed(() => sheetName.value + '_' + doseDate.value);
           const bedDoseMark = computed(() => bedMarks.value[bedMarkKey.value] || null);
           const isBedDose = (d) => {
@@ -6483,6 +6577,7 @@
             const next = {...bedSettings.value, [k]: [...entries, {date, amount: n === null ? null : Math.round(n*1000)/1000, cap: getDoseCap(date), dropMode: getDropMode()}]};
             if (!safeStorageSet(BED_SETTINGS_KEY, next)) return false;
             bedSettings.value = next;
+            queueDoseMeta(bedAnchorMetaKey(k,date),{anchor:next[k].find(a=>a.date===date)});
             return true;
           };
           const onBedDoseInput = (e) => {
@@ -6507,6 +6602,7 @@
             else delete next[bedMarkKey.value];
             if (!safeStorageSet(BED_MARKS_KEY, next)) return false;
             bedMarks.value = next;
+            queueDoseMeta(markMetaKey(bedMarkKey.value),{mark:mark||null});
             return true;
           };
           const getBedOverage = (d, date = doseDate.value, profile = sheetName.value, mode = activeDayType.value) => {
@@ -8932,7 +9028,7 @@
             wakeOpenMemory.delete(key);
             try { appStorage.removeItem(key); } catch (_) {}
           };
-          const publishSharedWake = (profile,date,value,sendToKratom=true) => {
+          const publishSharedWake = (profile,date,value,sendToKratom=true,fromMetadata=false) => {
             const time=normalizeTimeStr(value || '');
             const mins=parseTimeToMinutes(time);
             const profiles=['Zoli','Kori'];
@@ -8968,7 +9064,10 @@
             }
             // Even when the source wake was read from Kratom's own cloud row,
             // the other profile still needs the wake-only write.
-            for(const p of changed)if(p!==profile||sendToKratom)enqueueWrite({action:'saveWakeTime',sheetName:p,dateStr:date,wakeTime:time},true);
+            if(!fromMetadata){
+              for(const p of changed)if(p!==profile||sendToKratom)enqueueWrite({action:'saveWakeTime',sheetName:p,dateStr:date,wakeTime:time},true);
+              if(sendToKratom && changed.length)queueDoseMeta(wakeMetaKey(date),{time});
+            }
             return true;
           };
           const findCachedWake = (profile,date) => {
@@ -9188,6 +9287,7 @@
             wakeTime.value = '';
             amount.value = isPastDate.value ? '0.00' : '';
             loadStats();
+            if(!isCustomSubstance && navigator.onLine!==false)loadCloudSettings();
           };
 
           const onProfileChange = () => {
@@ -9527,7 +9627,7 @@
             const el=document.getElementById(id);
             if(!el)return false;
             try{if(isIOSLogEditing && preventScroll)el.focus({preventScroll:true});else el.focus();}catch(_){el.focus();}
-            if(select&&el.value)try{el.select();}catch(_){}
+            if(select&&el.value){if(isIOSLogEditing)armIOSLogOverwrite(el);else try{el.select();}catch(_){}}
             return true;
           };
           const isNativeDelete = e => String(e.inputType||'').startsWith('delete');
@@ -9896,7 +9996,7 @@
             if (wasBed && cleanAmt > 0 && parseTimeToMinutes(normTime) !== null &&
                 (normTime !== item.savedTime || normAmtStr !== item.savedAmount)) {
               setBedMark({time: normTime, amount: getParsedAmount(normAmtStr)});
-            }
+            } else if (wasBed && cleanAmt<=0) setBedMark(null);
 
             if (normTime === (item.savedTime || '') && normAmtStr === (item.savedAmount || '')) {
               return;
@@ -10242,6 +10342,7 @@
             }
             if(settingsSyncTimer){clearTimeout(settingsSyncTimer);settingsSyncTimer=null;}
             cloudSettings.value=nextSettings;bedSettings.value=nextBeds;
+            for(const p of proposals)if(p.oldBed!==null)queueDoseMeta(bedAnchorMetaKey(p.key,today),{anchor:nextBeds[p.key].find(a=>a.date===today)});
             settingsVersion.value++;
             for(const job of written)enqueueWrite({action:'saveSettings',...job});
             if(doseDate.value===today && stats.value){
@@ -12852,7 +12953,7 @@
             let changed = false;
             const nextMap = { ...map };
             for (const key of Object.keys(nextMap)) {
-              if (key === 'SHARED_STASH') continue;
+              if (key === 'SHARED_STASH' || key.startsWith('DOSE_META_V1_')) continue;
               const m = nextMap[key];
               if (m && m.hold && m.holdUntil && todayStr > m.holdUntil) {
                 const updated = { ...m, hold: false, holdDate: null, holdUntil: null };
@@ -13236,7 +13337,7 @@
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d, progressHistoryChart, progressChartSelection, onProgressChartDown, onProgressChartMove, onProgressChartEnd,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
-            currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, isBedOver, toggleBedDose, bedClosedNow,
+            loadCloudSettings, currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, isBedOver, toggleBedDose, bedClosedNow,
             showProgressView, activeTab, goTab, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
             lifestyleModesEnabled, showTopSubstances, primaryMode, secondaryMode, toggleLifestyleModes, setLifestyleModeName,
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
@@ -13249,7 +13350,7 @@
             isWakeEditing, startWakeEdit, finishWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
             onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
-            onDoseLogFocusIn, onDoseLogFocusOut, isIOSLogEditing, restoreIOSRootViewport, onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
+            onDoseLogFocusIn, onDoseLogFocusOut, onDoseLogBeforeInput, isIOSLogEditing, restoreIOSRootViewport, onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime, getTableRowMeta,
             openSettingsModal, autoSaveSettings, openStatsModal
           };
