@@ -3032,7 +3032,7 @@
               <span class="stat-tile-value">{{ homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total) }}</span>
               <span v-if="homeTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(homeTimelineActiveAmount)">≈{{ formatMass(homeTimelineActiveAmount) }}</span>
             </div>
-            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
+            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('After: '+cleanDisplayMass(homeTiles.draftTotal||homeTiles.total)+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
             <template v-if="useActiveTracking">
@@ -3052,47 +3052,81 @@
             <span class="stat-tile-value" :style="{ color: useActiveTracking ? homeActiveOnTarget.color : homeTiles.onTarget.color }">{{ useActiveTracking ? homeActiveOnTarget.text : homeTiles.onTarget.text }}</span>
             <span class="stat-tile-sub">{{ useActiveTracking ? (activeMaxTarget!==null?'Time below max':'Time below avg.') : (homeTimelineTime?'Doses on target':'Over: '+homeTiles.over) }}</span>
           </div>
-          <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">  
-            <div  
-              id="doseInputWrap"  
-              class="dose-input-wrap"  
-              :class="{ 'dose-fill-strong': doseFillHighContrast, 'dose-fill-complete': doseFillHighContrast && doseFillPercent >= 96 }"  
-              @click.stop="onDoseWrapClick"  
-              @pointerdown="onDosePointerDown"  
-              @pointermove="onDosePointerMove"  
-              @pointerup="onDosePointerUp"  
-              @pointercancel="onDosePointerUp"  
-            >  
-              <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>  
-              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" :title="useActiveTracking?'Clear manual amount':'Recommended'" :aria-label="useActiveTracking?'Clear manual amount':'Reset to recommended dose'">  
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">  
-                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>  
-                </svg>  
-              </button>  
+          <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">
+  
+            <div
+  
+              id="doseInputWrap"
+  
+              class="dose-input-wrap"
+  
+              :class="{ 'dose-fill-strong': doseFillHighContrast, 'dose-fill-complete': doseFillHighContrast && doseFillPercent >= 96 }"
+  
+              @click.stop="onDoseWrapClick"
+  
+              @pointerdown="onDosePointerDown"
+  
+              @pointermove="onDosePointerMove"
+  
+              @pointerup="onDosePointerUp"
+  
+              @pointercancel="onDosePointerUp"
+  
+            >
+  
+              <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
+  
+              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" :title="useActiveTracking?'Clear manual amount':'Recommended'" :aria-label="useActiveTracking?'Clear manual amount':'Reset to recommended dose'">
+  
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  
+                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+  
+                </svg>
+  
+              </button>
+  
               <span v-if="useActiveTracking" class="active-gap-label">MANUAL AMOUNT</span>
               <input  
                 type="text"  
-                id="amount"  
-                class="dose-input"  
-                :placeholder="isMg ? '0' : '0.00'"  
-                inputmode="numeric"  
-                enterkeyhint="done"  
+                id="amount"
+  
+                class="dose-input"
+  
+                :placeholder="isMg ? '0' : '0.00'"
+  
+                inputmode="numeric"
+  
+                enterkeyhint="done"
+  
                 :value="useActiveTracking && !isUserModified ? (isMg ? '0' : '0.00') : formatDisplayAmountStr(amount)"
                 :class="{ 'active-gap-input': useActiveTracking }"
                 :aria-label="useActiveTracking ? 'Manual logged amount in '+unitLabel : 'Amount'"
                 :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
-                @focus="beginActiveManualEntry"  
-                @input="onAmountInput"  
-                @keydown.enter.prevent="autoSubmit"  
-                @blur="handleAmountBlur"  
-              >  
-              <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="isPastDate || (useActiveTracking && !isUserModified) || getParsedAmount(amount) <= 0" title="Submit" aria-label="Submit dose">  
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">  
-                  <polyline points="20 6 9 17 4 12"></polyline>  
-                </svg>  
-              </button>  
-            </div>  
-          </div>  
+                @focus="beginActiveManualEntry"
+  
+                @input="onAmountInput"
+  
+                @keydown.enter.prevent="autoSubmit"
+  
+                @blur="handleAmountBlur"
+  
+              >
+  
+              <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="isPastDate || (useActiveTracking && !isUserModified) || getParsedAmount(amount) <= 0" title="Submit" aria-label="Submit dose">
+  
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  
+                  <polyline points="20 6 9 17 4 12"></polyline>
+  
+                </svg>
+  
+              </button>
+  
+            </div>
+  
+          </div>
+  
           <!-- Timeline -->
           <div data-home-tile="timeline" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar" id="timelineBar"
             @pointerdown="onTimelinePointerDown"
@@ -7485,21 +7519,23 @@
           };
 
           const getPrevDayShiftedDoses = (dateStr) => {
-            const prevStr = getPrevDateStr(dateStr);
-            if (!prevStr) return [];
-            let prevData = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${prevStr}`, true);
-            if ((!prevData || !prevData.found || !Array.isArray(prevData.allDoses)) &&
-                prevDayStats.value && prevDayStats.value.dateStr === prevStr && Array.isArray(prevDayStats.value.allDoses)) {
-              prevData = prevDayStats.value;
+            const out = [];
+            for (let k = 1; k <= 3; k++) {
+              const ds = k === 1 ? getPrevDateStr(dateStr) : getDateStrOffset(k, dateStr);
+              if (!ds) continue;
+              let pd = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${ds}`, true);
+              if (k === 1 && (!pd || !pd.found || !Array.isArray(pd.allDoses)) &&
+                  prevDayStats.value && prevDayStats.value.dateStr === ds && Array.isArray(prevDayStats.value.allDoses)) {
+                pd = prevDayStats.value;
+              }
+              if (!pd || !Array.isArray(pd.allDoses)) continue;
+              for (const d of pd.allDoses) {
+                if (d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null) {
+                  out.push({ time: d.time, amount: d.amount, _mins: parseTimeToMinutes(d.time) - 1440 * k });
+                }
+              }
             }
-            if (!prevData || !Array.isArray(prevData.allDoses)) return [];
-            return prevData.allDoses
-              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
-              .map(d => ({
-                time: d.time,
-                amount: d.amount,
-                _mins: parseTimeToMinutes(d.time) - 1440
-              }));
+            return out;
           };
 
           const calcActiveLevelAtMinute = (dosesList, targetMin, hlHours) => {
@@ -13774,7 +13810,7 @@
               const over=useActiveTracking?0:countDayOver({date:doseDate.value},{...data,found:true,allDoses:valid});
               return {preview:false,rate,rateColor:getTileRateColor(rate,target),target,
                 elapsed:lastMin===null?'—':(min-lastMin<60?(min-lastMin)+' min':Math.floor((min-lastMin)/60)+' h '+String((min-lastMin)%60).padStart(2,'0')+' min'),countdown:{text:'At '+homeTimelineTime.value,color:'#888'},
-                total:formatMass(total+homeGhostTotal.value),average:formatMass(average),interval:interval===null?'—':String(Math.floor(interval/60))+':'+String(interval%60).padStart(2,'0'),
+                total:formatMass(total),average:formatMass(average),interval:interval===null?'—':String(Math.floor(interval/60))+':'+String(interval%60).padStart(2,'0'),
                 projection:'At '+homeTimelineTime.value,projectionColor:'#888',
                 onTarget:{text:valid.length?(Math.max(0,valid.length-over))+'/'+valid.length:'—',color:'#888'},over:String(over)};
             }
@@ -13801,7 +13837,7 @@
               const draftCount=countDayOver({...oldTotalDay,dayType:activeDayType.value},draft);
               over=String(Math.max(0,(parseInt(over,10)||0)-prevCount+draftCount));
             }
-            return {preview:true,rate,rateColor:getTileRateColor(rate,target),target,elapsed:calculateTileElapsed(draft),countdown:calculateTileCountdown(draft,cap,target,false),total:draft.dailyTotal,average:draft.avgDose,interval:draft.avgInterval,projection,projectionColor:calculateTileProjectionColor(draft,projection),onTarget,over};
+            return {preview:true,rate,rateColor:getTileRateColor(rate,target),target,elapsed:calculateTileElapsed(draft),countdown:calculateTileCountdown(draft,cap,target,false),total:useActiveTracking?(stats.value?.dailyTotal||'0.00'):draft.dailyTotal,draftTotal:draft.dailyTotal,average:draft.avgDose,interval:draft.avgInterval,projection,projectionColor:calculateTileProjectionColor(draft,projection),onTarget,over};
           });
           const showModesConfig = ref(false);
           const weekdayRows = [{ dow: 1, label: 'Monday' }, { dow: 2, label: 'Tuesday' }, { dow: 3, label: 'Wednesday' }, { dow: 4, label: 'Thursday' }, { dow: 5, label: 'Friday' }, { dow: 6, label: 'Saturday' }, { dow: 0, label: 'Sunday' }];
