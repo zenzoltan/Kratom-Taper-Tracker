@@ -3428,14 +3428,6 @@
               <button type="button" class="settings-pill-btn" :class="{ active: isRestDayUi(d.dow) }" @click="setWeekdayMode(d.dow, 'B')">{{ modeLabelB }}</button>
             </div>
           </div>
-          <div class="settings-toggle-row">
-            <label style="margin: 0;">Memory τ (h)</label>
-            <input type="text" inputmode="decimal" class="modal-num-input" style="width: 72px; text-align: right;" placeholder="12" :value="bucketCfg.tau || ''" @change="setBucketCfg('tau', $event.target.value)">
-          </div>
-          <div class="settings-toggle-row">
-            <label style="margin: 0;">Daily drop (%)</label>
-            <input type="text" inputmode="decimal" class="modal-num-input" style="width: 72px; text-align: right;" placeholder="auto" :value="bucketCfg.rPct || ''" @change="setBucketCfg('r', $event.target.value)">
-          </div>
           <div class="stash-meta">Sets the default mode per weekday. Days with a saved or manually chosen mode keep it.</div>
         </div>
       </div>
@@ -3906,8 +3898,8 @@
                 :value="bedDoseSettingDisplay" placeholder="—"
                 @focus="beginBedDoseEdit" @input="onBedDoseInput" @blur="finishBedDoseEdit" @keydown.enter.prevent="$event.target.blur()">
             </div>
-            <div class="modal-input-block">
-              <label for="settingsRateInput">{{ useActiveTracking ? 'Daily target basis' : 'Rate' }} ({{ rateUnitLabel }})</label>
+            <div v-if="!useActiveTracking" class="modal-input-block">
+              <label for="settingsRateInput">Rate ({{ rateUnitLabel }})</label>
               <input
                 type="text"
                 id="settingsRateInput"
@@ -3974,9 +3966,8 @@
             <label style="margin: 0;">Calibrate R<span v-if="calibrateFeedback" style="display:block;font-size:10px;color:#81c784;text-transform:none;letter-spacing:0;margin-top:2px;">{{ calibrateFeedback }}</span></label>
             <button type="button" class="settings-toggle-btn" @click="calibrateForToday">Calibrate for today</button>
           </div>
-          <div v-if="useActiveTracking" class="stash-meta" style="margin:0 0 8px">
-            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. The daily gram limit also applies to suggestions. All logged entries for the date count, including sleep doses.
-            <span v-if="activeMaxTarget!==null && activeLevelTarget!==null && activeMaxTarget<activeLevelTarget" style="color:#ffb74d"> Max is below avg.</span>
+          <div v-if="useActiveTracking && activeMaxTarget!==null && activeLevelTarget!==null && activeMaxTarget<activeLevelTarget" class="stash-meta" style="margin:0 0 8px;color:#ffb74d">
+            Max is below avg.
           </div>
           <div class="modal-inputs-row">
             <div class="modal-input-block">
@@ -4047,10 +4038,6 @@
             <label style="margin: 0;">Modes config</label>
             <button type="button" class="settings-toggle-btn" @click="openModesConfig">Edit ›</button>
           </div>
-          <div v-if="showTopSubstances" class="settings-toggle-row">
-            <label style="margin: 0;">Substances</label>
-            <button type="button" class="settings-toggle-btn" @click="openSubstances">+ Add</button>
-          </div>
           <div class="settings-toggle-row">
             <label style="margin: 0;">Appearance</label>
             <div class="settings-pill-group">
@@ -4086,18 +4073,6 @@
               <button type="button" class="settings-pill-btn" :class="{ active: settingsForm.dropMode === 'pct' }" @click="setDropMode('pct')">%</button>
             </div>
           </div>
-
-          <div class="modal-inputs-row">
-            <div class="modal-input-block">
-              <label for="settingsLandCap">Final dose (g)</label>
-              <input type="text" id="settingsLandCap" class="modal-num-input" inputmode="decimal" :value="landingState['taper_landing_cap_v1_' + sheetName] || ''" @input="setLanding('cap', $event.target.value)">
-            </div>
-            <div class="modal-input-block">
-              <label for="settingsLandRate">Final rate (g/h)</label>
-              <input type="text" id="settingsLandRate" class="modal-num-input" inputmode="decimal" :value="landingState['taper_landing_rate_v1_' + sheetName] || ''" @input="setLanding('rate', $event.target.value)">
-            </div>
-          </div>
-          <div class="stash-meta" style="margin-bottom: 10px;">Landing floor (this device): the taper holds here until you clear it. Empty = taper to zero.</div>
           </template>
           <div class="settings-toggle-row">
             <label style="margin: 0;">Backup</label>
@@ -4111,11 +4086,7 @@
             <button type="button" class="settings-toggle-btn" @click="retryDropped">Retry</button>
           </div>
           <div v-if="isCustomSubstance && !isPuff" class="stash-meta">Device-local log. Set only your own personal tracking targets. The effect model is off until you enter a half-life; it is a simplified estimate, not a measured level.</div>
-          <div v-if="!isCustomSubstance" class="modal-input-block" style="margin-bottom: 10px;">
-            <label for="settingsApiToken">API token</label>
-            <input type="password" id="settingsApiToken" class="modal-num-input" :value="apiToken" @input="onApiToken">
-          </div>
-          <div v-if="!isPuff" class="settings-toggle-row" style="margin-bottom: 0;">
+          <div v-if="!isPuff" class="settings-toggle-row" :style="!isCustomSubstance ? 'margin-bottom: 10px;' : 'margin-bottom: 0;'">
             <label style="margin: 0;">Notifications</label>
             <button
               type="button"
@@ -4125,6 +4096,10 @@
             >
               {{ settingsForm.notifications ? 'ON' : 'OFF' }}
             </button>
+          </div>
+          <div v-if="!isCustomSubstance" class="modal-input-block" style="margin-bottom: 0;">
+            <label for="settingsApiToken">API token</label>
+            <input type="password" id="settingsApiToken" class="modal-num-input" :value="apiToken" @input="onApiToken">
           </div>
 
         </div>
@@ -7791,12 +7766,19 @@
             return a&&validMetaDate(a.date)&&(a.amount===null||(Number.isFinite(a.amount)&&a.amount>=0))?a:null;
           };
           const activeGoalValue=(anchor,date,profile,dt)=>{
+            if(anchor.amount===null||!Number.isFinite(anchor.amount)||anchor.amount<=0)return 0;
+            // Keep Active avg / Active max goals locked to the exact same taper curve
+            // as the daily rate so Settings "Quit in", Avg goal, and Max goal all reach
+            // 0 on the exact same date (respecting Fixed/%, step days, and Holds).
+            const baseRate=getRecommendationRate(anchor.date,profile,dt);
+            if(baseRate>0){
+              const targetRate=getRecommendationRate(date,profile,dt);
+              return Math.max(0,Math.round(anchor.amount*(targetRate/baseRate)*1000)/1000);
+            }
             const dayNumber=d=>Math.round(Date.parse(d+'T00:00:00Z')/86400000);
             const dayString=n=>new Date(n*86400000).toISOString().slice(0,10);
             const start=dayNumber(anchor.date)+1,end=dayNumber(date)+1;
             let amount=anchor.amount,phase=0;
-            // Apply each historical schedule only to its own elapsed days.
-            // Pauses do not accumulate missed reductions on release.
             const raw=cloudSettings.value[getSettingsKey(profile,dt)];
             const history=getNormalizedModeHistory(profile,raw);
             const boundaries=[start,end];
@@ -11236,20 +11218,7 @@
             settingsForm.hold = !!(mode && mode.hold);
             const effDateStr = getEffectiveDateForMode(lookupDate, mode);
 
-            if (mode && mode.quitAnchor && mode.quitAnchor.dateStr && !isNaN(Number(mode.quitAnchor.quitDays))) {
-              const bp = mode.quitAnchor.dateStr.split('-');
-              const cp = String(effDateStr).split('-');
-              if (bp.length === 3 && cp.length === 3) {
-                const baseDate = new Date(parseInt(bp[0], 10), parseInt(bp[1], 10) - 1, parseInt(bp[2], 10));
-                const curDate = new Date(parseInt(cp[0], 10), parseInt(cp[1], 10) - 1, parseInt(cp[2], 10));
-                const diffDays = Math.round((curDate.getTime() - baseDate.getTime()) / 86400000);
-                settingsForm.quitDays = Math.max(0, Number(mode.quitAnchor.quitDays) - diffDays);
-              } else {
-                syncQuitDaysFromStep();
-              }
-            } else {
-              syncQuitDaysFromStep();
-            }
+            syncQuitDaysFromStep();
 
             settingsForm.morning = '';
             settingsForm.priceFt = String(pricing.priceFt);
