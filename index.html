@@ -3270,10 +3270,10 @@
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
               </div>
-            </nav>              <span class="timeline-selected-readout">{{ puffBudgetPreview ? puffBudgetPreview.time+' · '+puffBudgetPreview.available+' budget (preview)' : puffTimelineSelection ? puffTimelineSelection.time+' · '+puffTimelineSelection.count+' Puff' : time+' · '+puffTotal+' Puff' }}</span>
+            </nav>              <span class="timeline-selected-readout">{{ puffBudgetPreview ? puffBudgetPreview.time+' · '+puffBudgetPreview.available+' budget (preview)' : puffTimelineSelection ? puffTimelineSelection.time+' · '+(puffThcReferenceEnabled ? puffTimelineSelectedLevelText : puffTimelineSelection.count+' Puff') : time+' · '+puffTotal+' Puff' }}</span>
             </div>
-            <span class="puff-effect-caption" title="Personal illustrative estimate, not measured THC or impairment">Est. effect</span>
-            <svg class="puff-timeline-chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Illustrative relative effect estimate; not measured THC or impairment">
+            <span class="puff-effect-caption" :title="puffTimelineActiveTitle">{{ puffThcReferenceEnabled ? 'THC reference · not measured' : 'Est. effect' }}</span>
+            <svg class="puff-timeline-chart" viewBox="0 0 100 100" preserveAspectRatio="none" :aria-label="puffTimelineActiveTitle">
               <path :d="puffTimelinePath.fill" fill="rgba(94,168,240,.22)"/>
               <path :d="puffTimelinePath.stroke" fill="none" stroke="#5ea8f0" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
             </svg>
@@ -3304,7 +3304,7 @@
             <span class="stat-tile-sub">Awake: {{ liveAwake }}</span>
           </div>
 
-          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffTimelineActiveAmount !== null}"><span class="stat-tile-value">{{ puffTotal }} Puff</span><span v-if="puffTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="puffTimelineActiveTitle" :aria-label="puffTimelineActiveTitle + ': ' + puffTimelineActiveAmount.toFixed(1) + ' Puff'">≈{{ puffTimelineActiveAmount.toFixed(1) }} Puff</span></div><span class="stat-tile-sub">{{ puffRows.length }} sessions</span></div>
+          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffTimelineActiveAmount !== null}"><span class="stat-tile-value">{{ puffTotal }} Puff</span><span v-if="puffTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="puffTimelineActiveTitle" :aria-label="puffTimelineActiveTitle + ': ' + puffTimelineActiveText">{{ puffTimelineActiveText }}</span></div><span class="stat-tile-sub">{{ puffRows.length }} sessions</span></div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">Average</span><span class="stat-tile-value">{{ puffCounters.average }}</span><span class="stat-tile-sub">Interval: {{ puffCounters.interval }}</span></div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffLiveBudget || puffTarget ? (puffLiveBudget ? puffLiveBudget.logged : puffTotal)+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ puffLiveBudget ? (puffLiveBudget.logged>puffTarget ? 'Over: '+(puffLiveBudget.logged-puffTarget) : puffLiveBudget.remaining+' Puff left today') : puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
           <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
@@ -3752,7 +3752,8 @@
             <div class="modal-input-block"><label for="puffMassSix">Grams / 6 puffs (est.)</label><input id="puffMassSix" class="modal-num-input" type="text" inputmode="decimal" :value="puffMassSix || ''" placeholder="—" @change="setPuffMassSix" @keydown.enter.prevent="$event.target.blur()"></div>
             <div class="modal-input-block"><label for="puffSessionMax">Session limit (Puff)</label><input id="puffSessionMax" class="modal-num-input" type="text" inputmode="numeric" :value="puffSessionMax" @change="setPuffSessionMax" @keydown.enter.prevent="$event.target.blur()"></div>
           </div>
-          <div v-if="isPuff && puffStashFactor" class="stash-meta">1 Puff ≈ {{ puffStashFactor.toFixed(5) }} g · inventory estimate only</div>
+          <div v-if="isPuff && puffStashFactor" class="stash-meta">1 Puff ≈ {{ puffStashFactor.toFixed(5) }} g · mass estimate</div>
+          <div v-if="isPuff && puffThcReferenceEnabled" class="stash-meta">THC reference: assumed 13.4% THC, based on <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6676961/" target="_blank" rel="noopener noreferrer">Spindle et al.</a> (infrequent users). Simplified curve; not a blood test or a guide to driving, sobriety or redosing.</div>
           <template v-if="!isPuff">
           <div class="modal-section">
             <div class="slider-header">
@@ -5335,20 +5336,43 @@
             const previous=getDateStrOffset(1,doseDate.value);
             return puffLog.value.filter(r=>r.profile===sheetName.value&&(r.date===doseDate.value||r.date===previous))
               .map(r=>({minute:parseTimeToMinutes(r.time)-(r.date===previous?1440:0),count:r.count}))
-              .filter(r=>r.minute+210>0);
+              .filter(r=>r.minute+480>0);
           });
           const puffEffectAt=minute=>puffEffectSessions.value.reduce((sum,r)=>sum+r.count*puffEffectEnvelope(minute-r.minute),0);
+          // Illustrative whole-blood THC reference, not a validated personal PK model.
+          // Spindle et al. (2019), PMC6676961, Table III: 7.53 and 14.36 ng/mL
+          // mean observed Cmax at nominal 10 and 25 mg THC. Study flower: 13.4%.
+          // Reference interpolates these peaks; timing/30-minute decay is an
+          // illustrative assumption, not fitted data. Chronic baseline is unknown.
+          const puffThcReferenceEnabled=computed(()=>isWeedPuffInventory&&puffStashFactor.value>0);
+          const puffThcReferencePeak=count=>{
+            const mg=count*puffStashFactor.value*1000*0.134;
+            return mg<=10?mg*7.53/10:7.53+(mg-10)*(14.36-7.53)/15;
+          };
+          const puffThcReferenceEnvelope=elapsed=>{
+            if(elapsed<0||elapsed>=480)return 0;
+            if(elapsed<10)return elapsed/10;
+            return Math.pow(0.5,(elapsed-10)/30);
+          };
+          const puffTimelineLevelAt=minute=>puffThcReferenceEnabled.value
+            ? puffEffectSessions.value.reduce((sum,r)=>sum+puffThcReferencePeak(r.count)*puffThcReferenceEnvelope(minute-r.minute),0)
+            : puffEffectAt(minute);
+          const formatPuffTimelineLevel=level=>puffThcReferenceEnabled.value
+            ? (level<1?'ref. <1':'≈'+Math.round(level))+' ng/mL'
+            : '≈'+level.toFixed(1)+' Puff';
+          const puffTimelineSelectedLevelText=computed(()=>puffTimelineSelection.value
+            ? formatPuffTimelineLevel(puffTimelineLevelAt(parseTimeToMinutes(puffTimelineSelection.value.time))) : '');
           const puffEffectPoints=computed(()=>{
             const minutes=new Set(Array.from({length:721},(_,i)=>i*2));
-            for(const r of puffEffectSessions.value)for(const dt of [0,4,15,30,210]){
+            for(const r of puffEffectSessions.value)for(const dt of (puffThcReferenceEnabled.value?[0,10,480]:[0,4,15,30,210])){
               const m=r.minute+dt;if(m>=0&&m<=1440)minutes.add(m);
             }
-            return [...minutes].sort((a,b)=>a-b).map(minute=>({minute,level:puffEffectAt(minute)}));
+            return [...minutes].sort((a,b)=>a-b).map(minute=>({minute,level:puffTimelineLevelAt(minute)}));
           });
           const puffEffectMax=computed(()=>Math.max(1,...puffEffectPoints.value.map(p=>p.level)));
           const puffTimelineDots=computed(()=>{
             let cumulative=0;
-            return puffRows.value.map(r=>{cumulative+=r.count;const m=parseTimeToMinutes(r.time);return {...r,x:m/1440*100,y:30+(1-puffEffectAt(m)/puffEffectMax.value)*57,cumulative};});
+            return puffRows.value.map(r=>{cumulative+=r.count;const m=parseTimeToMinutes(r.time);return {...r,x:m/1440*100,y:30+(1-puffTimelineLevelAt(m)/puffEffectMax.value)*57,cumulative};});
           });
           const puffTimelinePath=computed(()=>{
             const stroke=puffEffectPoints.value.map((p,i)=>(i?'L ':'M ')+(p.minute/1440*100).toFixed(4)+' '+(100-p.level/puffEffectMax.value*100).toFixed(4)).join(' ');
@@ -7441,9 +7465,12 @@
           });
           const puffTimelineActiveAmount = computed(()=>{
             const minute=timelineActiveMinute.value;
-            return !isPuff.value || minute===null ? null : puffEffectAt(minute);
+            return !isPuff.value || minute===null ? null : puffTimelineLevelAt(minute);
           });
-          const puffTimelineActiveTitle=computed(()=>doseDate.value<getTodayDateStr()
+          const puffTimelineActiveText=computed(()=>puffTimelineActiveAmount.value===null?'':formatPuffTimelineLevel(puffTimelineActiveAmount.value));
+          const puffTimelineActiveTitle=computed(()=>puffThcReferenceEnabled.value
+            ? 'Illustrative whole-blood THC reference (13.4% assumed; not measured, not a safety indicator)'
+            : doseDate.value<getTodayDateStr()
             ? 'Estimated relative effect at end of day (puff-equivalent, not measured THC)'
             : 'Estimated relative effect now (puff-equivalent, not measured THC)');
           const timelineActiveAmount = computed(()=>{
@@ -13526,7 +13553,7 @@
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
-            isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffDraftSuggestedTime, puffDraftTimeHint, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, puffIsDragging, clearPuffResetTimer, schedulePuffAutoReset, onPuffMainInput, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffTimelineActiveAmount, puffTimelineActiveTitle, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
+            isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffDraftSuggestedTime, puffDraftTimeHint, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, puffIsDragging, clearPuffResetTimer, schedulePuffAutoReset, onPuffMainInput, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffThcReferenceEnabled, puffTimelineLevelAt, puffTimelineSelectedLevelText, puffTimelineActiveText, puffTimelineActiveAmount, puffTimelineActiveTitle, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             getOvernightCarryContext, getCurrentRawNetNeeded, applyDoseRecommendation, rollLiveCalendarDate, captureWakeOpen, tryAutoSetWakeOnFirstOpen, loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
