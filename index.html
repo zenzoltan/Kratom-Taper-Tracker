@@ -3320,7 +3320,7 @@
                 <span class="dose-rail"><span class="dose-rail-dot empty"></span></span>
                 <input type="text" class="dose-pill-input" id="puff_new_time" maxlength="5" inputmode="numeric" enterkeyhint="done" :placeholder="puffDraftTimeHint" :value="puffDraftTime" aria-label="New entry time" @input="onPuffDraftTimeInput" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffDraftTime">
                 <span class="dose-pill-gap"></span>
-                <input type="text" class="dose-pill-input" id="puff_new_amount" inputmode="numeric" enterkeyhint="done" placeholder="0" :value="puffDraftCount" aria-label="New puff count" @input="onPuffDraftCountInput" @beforeinput="onPuffCountBeforeInput" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffDraft">
+                <input type="text" class="dose-pill-input" id="puff_new_amount" inputmode="numeric" enterkeyhint="done" placeholder="0" :value="puffDraftCount" aria-label="New puff count" @input="onPuffDraftCountInput" @beforeinput="onPuffCountBeforeInput" @keydown.enter.prevent="commitPuffDraft();$event.target.blur()" @blur="commitPuffDraft">
                 <span class="dose-pill-rate"></span>
               </div>
             </div>
@@ -5428,17 +5428,16 @@
             if(!ok)e.target.value=row.count;else puffError.value='';
             return ok;
           };
-          const commitPuffDraft=()=>{
+          const commitPuffDraft=(e)=>{
+            if(e?.relatedTarget?.id==='puff_new_time')return false;
             const raw=String(puffDraftCount.value).trim();
             if(!raw)return false;
             if(!validPuffCount(raw)){puffError.value='Enter a whole puff count.';return false;}
             const explicit=normalizeTimeStr(puffDraftTime.value);
             const current=doseDate.value===getTodayDateStr()?new Date().toTimeString().slice(0,5):'';
-            // Do not turn a future budget preview into a consumed session
-            // merely because the count field loses focus. An explicit time
-            // can still be entered for an actual log, including over budget.
-            if(!explicit&&puffLiveBudget.value&&(!puffDraftSuggestedTime.value||puffDraftSuggestedTime.value>current))return false;
-            const t=explicit||current;
+            // Done accepts the visible suggested clock time, just like
+            // gram mode. Do not silently substitute now if no budget time fits.
+            const t=explicit||(puffLiveBudget.value?puffDraftSuggestedTime.value:current);
             if(!validPuffTime(t)||doseDate.value>getTodayDateStr()){puffError.value='Enter a valid time.';return false;}
             const row={id:'p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),profile:sheetName.value,date:doseDate.value,time:t,count:Number(raw)};
             if(!savePuffRows([...puffLog.value,row]))return false;
