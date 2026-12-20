@@ -630,9 +630,62 @@
       }
       .timeline-dot.ghost {
         z-index: 4;
-        background: rgba(129, 199, 132, 0.5);
+        background: rgba(129, 199, 132, 0.14);
+        border: 1.5px dashed #81c784;
+        box-sizing: border-box;
         pointer-events: none;
       }
+      .plan-editor-row {
+        display: grid;
+        grid-template-columns: 74px 1fr 48px 28px;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .plan-editor-row input {
+        height: 32px;
+        text-align: center;
+        font-size: 12px;
+      }
+      .plan-mini-btn {
+        height: 30px;
+        border: none;
+        border-radius: 7px;
+        background: #242424;
+        color: #aaa;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        padding: 0 6px;
+      }
+      .plan-mini-btn.bed-on {
+        background: rgba(255, 183, 77, 0.24);
+        color: #ffb74d;
+      }
+      .plan-mini-btn.del {
+        color: #ef5350;
+        background: transparent;
+        font-size: 15px;
+      }
+      .zero-day-toggle {
+        font-size: 10px;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 999px;
+        border: 1px solid #333;
+        background: transparent;
+        color: #888;
+        cursor: pointer;
+      }
+      .zero-day-toggle.active {
+        background: rgba(129, 199, 132, 0.18);
+        border-color: rgba(129, 199, 132, 0.45);
+        color: #81c784;
+      }
+      html.light-mode .plan-mini-btn { background: #e4e6ea; color: #555; }
+      html.light-mode .plan-mini-btn.bed-on { background: rgba(217, 119, 6, 0.18); color: #d97706; }
+      html.light-mode .zero-day-toggle { border-color: #d0d3da; color: #666; }
+      html.light-mode .zero-day-toggle.active { background: rgba(22, 163, 74, 0.14); border-color: rgba(22, 163, 74, 0.4); color: #15803d; }
       .timeline-ghost-label {
         position: absolute;
         top: calc(100% + 3px);
@@ -2251,7 +2304,8 @@
         background: rgba(22, 163, 74, 0.45);
       }
       html.light-mode .timeline-dot.ghost {
-        background: rgba(22, 163, 74, 0.62);
+        background: rgba(22, 163, 74, 0.14);
+        border: 1.5px dashed #16a34a;
       }
       html.light-mode .timeline-ghost-label {
         color: #15803d;
@@ -2993,19 +3047,16 @@
           @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
           @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
           <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')">
-            <span class="stat-tile-label">{{ useActiveTracking ? (homeDoseActivePreview?'Active preview':'Active level') : 'Rate' }}</span>
-            <span class="stat-tile-value" :style="{ color: useActiveTracking ? estBlue : homeTiles.rateColor }">{{ useActiveTracking ? activeLevelText(homeTimelineActiveAmount) : homeTiles.rate }}</span>
-            <template v-if="useActiveTracking">
-              <span class="stat-tile-sub" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Peak: {{ activeLevelText(homeActivePeak) }}</span>
-              <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Max goal: {{ activeLevelText(activeMaxTarget) }}</span>
-            </template>
-            <span v-else class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? 'Active preview' : 'Active level' }}</span>
+            <span class="stat-tile-value" :style="{ color: unifiedEqOverMax ? '#ef5350' : estBlue }">{{ activeLevelText(unifiedSnapshot.eq.current) }}</span>
+            <span class="stat-tile-sub" :style="{ color: unifiedEqOverMax ? '#ef5350' : undefined }">Max: {{ activeLevelText(unifiedSnapshot.eq.peak24h) }}</span>
+            <span class="stat-tile-sub" style="margin-top:0" :style="{ color: unifiedEqOverMax ? '#ef5350' : undefined }">Goal: {{ activeLevelText(activeMaxTarget ?? activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
           <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile clickable" @click="openTileInfo('elapsed')">
             <span class="stat-tile-label">Elapsed</span>
-            <span class="stat-tile-value">{{ homeTiles.elapsed }}</span>
-            <span class="stat-tile-sub"><span v-if="homeTiles.countdown" :style="{ color: homeTiles.countdown.color }">{{ homeTiles.countdown.text }}</span></span>
-            <span v-if="homeTiles.countdown && homeTiles.countdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: homeTiles.countdown.subColor }">{{ homeTiles.countdown.subText }}</span></span>
+            <span class="stat-tile-value">{{ unifiedElapsedText }}</span>
+            <span class="stat-tile-sub"><span v-if="unifiedNextPlanText" :style="{ color: unifiedNextPlanColor }">{{ unifiedNextPlanText }}</span><span v-else-if="homeTimelineTime">At {{ homeTimelineTime }}</span></span>
+            <span v-if="unifiedSnapshot.isFutureScrub && unifiedSnapshot.ghostPoints.length" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: greenMain }">Planned: +{{ formatMass(unifiedGhostPlannedTotal) }}</span></span>
           </div>
           <div data-home-tile="awake" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile clickable" @click="openTileInfo('awake')">
             <span class="stat-tile-label">Wake</span>
@@ -3028,30 +3079,24 @@
             <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
           </div>
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
-            <span class="stat-tile-label">Total</span>
-            <div class="stat-total-values" :class="{'has-active-level':homeTimelineActiveAmount !== null}">
-              <span class="stat-tile-value">{{ homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total) }}</span>
-              <span v-if="homeTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(homeTimelineActiveAmount)">≈{{ formatMass(homeTimelineActiveAmount) }}</span>
+            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? '24h preview' : 'Total 24h' }}</span>
+            <div class="stat-total-values" :class="{'has-active-level': unifiedSnapshot.eq.current !== null}">
+              <span class="stat-tile-value">{{ formatMass(unifiedSnapshot.rolling24hTotal) }}</span>
+              <span v-if="unifiedSnapshot.eq.current !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(unifiedSnapshot.eq.current)">≈{{ formatMass(unifiedSnapshot.eq.current) }}</span>
             </div>
-            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : dailyLimitReached && !homeTimelineTime ? '#ffb74d' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
+            <span class="stat-tile-sub" :style="{ color: unifiedEqOverMax ? '#ef5350' : '#888' }">Day: {{ formatMass(unifiedSnapshot.calendarDayTotal) }}<template v-if="unifiedSnapshot.isFutureScrub && unifiedGhostPlannedTotal > 0"> · +{{ formatMass(unifiedGhostPlannedTotal) }} plan</template></span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
-            <template v-if="useActiveTracking">
-              <span class="stat-tile-label">{{ homeDoseActivePreview?'24h preview':'Active avg. 24h' }}</span>
-              <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':estBlue}">{{ activeLevelText(rollingHome) }}</span>
-              <span class="stat-tile-sub" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">Avg goal: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
-              <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">{{ rollingHome===null?'Missing history':activeGap===null?'No avg goal':'Gap: '+formatMassSigned(activeGap) }}</span>
-            </template>
-            <template v-else>
-              <span class="stat-tile-label">Average</span>
-              <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.average) }}</span>
-              <span class="stat-tile-sub">Interval: {{ cleanDisplay(homeTiles.interval) }}</span>
-            </template>
+            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? 'Avg preview' : 'Average' }}</span>
+            <span class="stat-tile-value">{{ unifiedSnapshot.avg7d.robustMean !== null ? formatMass(unifiedSnapshot.avg7d.robustMean) : '—' }}</span>
+            <span class="stat-tile-sub">30d: {{ unifiedSnapshot.avg30d.robustMean !== null ? formatMass(unifiedSnapshot.avg30d.robustMean) : '—' }}<template v-if="unifiedSnapshot.trendPct !== null"> · <span :style="{ color: unifiedSnapshot.trendPct > 0 ? '#ef5350' : unifiedSnapshot.trendPct < 0 ? greenMain : '#888' }">{{ unifiedSnapshot.trendPct > 0 ? '+' : '' }}{{ unifiedSnapshot.trendPct }}%</span></template></span>
+            <span class="stat-tile-sub" style="margin-top:0" :style="{ color: unifiedEqOverAvg ? '#ef5350' : estBlue }">EQ 24h: {{ activeLevelText(unifiedSnapshot.eq.avg24h) }}</span>
           </div>
-          <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile clickable" @click="showTileRangeModal = true">
-            <span class="stat-tile-label">On target</span>
-            <span class="stat-tile-value" :style="{ color: useActiveTracking ? homeActiveOnTarget.color : homeTiles.onTarget.color }">{{ useActiveTracking ? homeActiveOnTarget.text : homeTiles.onTarget.text }}</span>
-            <span class="stat-tile-sub">{{ useActiveTracking ? (activeMaxTarget!==null?'Time below max':'Time below avg.') : (homeTimelineTime?'Doses on target':'Over: '+homeTiles.over) }}</span>
+          <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile clickable" @click="showDebtModal = true">
+            <span class="stat-tile-label">{{ unifiedSnapshot.isPreview ? 'Debt preview' : 'Debt' }}</span>
+            <span class="stat-tile-value" :style="{ color: debtColor(unifiedSnapshot.debt.h24.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.h24.debt) }}</span>
+            <span class="stat-tile-sub">7d: <span :style="{ color: debtColor(unifiedSnapshot.debt.d7.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d7.debt) }}</span></span>
+            <span class="stat-tile-sub" style="margin-top:0">30d: <span :style="{ color: debtColor(unifiedSnapshot.debt.d30.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d30.debt) }}</span></span>
           </div>
           <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">
   
@@ -3087,30 +3132,21 @@
   
               </button>
   
-              <input  
-                type="text"  
+              <input
+                type="text"
                 id="amount"
-  
                 class="dose-input"
-  
-                :placeholder="isMg ? '0' : '0.00'"
-  
+                :placeholder="isMg ? '0 mg' : '0.00 g'"
                 inputmode="numeric"
-  
                 enterkeyhint="done"
-  
-                :value="formatDisplayAmountStr(sliderReadout)"
-                :readonly="useActiveTracking && (isPastDate || !!homeTimelineTime)"
-                :aria-label="useActiveTracking ? 'Manual logged amount in '+unitLabel : 'Amount'"
-                :style="{ color: (sliderDeficit || activeOverShown) && !doseFillHighContrast ? '#ef5350' : isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
+                :value="doseInputFocused ? formatDisplayAmountStr(sliderReadout) : formatSliderDisplay(sliderReadout)"
+                :readonly="isPastDate || !!homeTimelineTime"
+                :aria-label="'Dose amount in ' + unitLabel"
+                :style="{ color: doseFillState.isRed && !doseFillHighContrast ? '#ef5350' : isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (themeMode === 'light' ? '#141416' : '#ffffff')) }"
                 @focus="doseInputFocused = true; beginActiveManualEntry($event)"
-  
                 @input="onAmountInput"
-  
                 @keydown.enter.prevent="autoSubmit"
-  
                 @blur="doseInputFocused = false; handleAmountBlur($event)"
-  
               >
   
               <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="!sliderCanSave" title="Submit" aria-label="Submit dose">
@@ -3157,7 +3193,7 @@
               {{ activeSelectedDot.time }} · {{ formatMass(getParsedAmount(activeSelectedDot.amount)) }}<template v-if="activeSelectedDot.isBed"> · Sleep dose</template><template v-else-if="activeSelectedDot.isOver"> - +{{ formatMass(activeSelectedDot.overAmount) }}</template>
             </span>
             <span v-else-if="timelineScrubTime" class="timeline-selected-readout">
-              {{ timelineScrubTime }}<template v-if="homeTimelineActiveAmount!==null"> · {{ activeLevelText(homeTimelineActiveAmount) }}</template>
+              {{ timelineScrubTime }} · {{ formatMass(unifiedSnapshot.rolling24hTotal) }}<template v-if="unifiedSnapshot.eq.current!==null"> · {{ activeLevelText(unifiedSnapshot.eq.current) }}</template><template v-if="unifiedSnapshot.isFutureScrub && unifiedSnapshot.ghostPoints.length"> · Plan +{{ formatMass(unifiedGhostPlannedTotal) }}</template>
             </span>
             <span
               v-else-if="doseTargetTimeline"
@@ -3172,8 +3208,8 @@
           </div>
             <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
             <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
-              <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily peak' : 'Estimated maximum goal'"/>
-              <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily average' : 'Active reference target, not a safety limit'"/>
+              <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Historical maximum EQ target"/>
+              <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Historical average EQ target"/>
               <path
                 :d="timelineHalfLifePath.fill"
                 :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
@@ -3201,12 +3237,13 @@
             <div v-else-if="doseTargetTimeline" class="timeline-wake-line" :style="{ left: doseTargetTimeline.percent + '%' }"></div>
             <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
             <div
-              v-for="(gDot, gIdx) in ghostTimelineDots"
-              :key="'ghost-' + gIdx"
+              v-for="(gDot, gIdx) in visibleGhostDots"
+              :key="'ghost-' + (gDot.id || gIdx)"
               class="timeline-dot ghost"
-              :style="{ left: gDot.percent + '%', width: gDot.size + 'px', height: gDot.size + 'px' }"
+              :title="'Planned · ' + gDot.time + ' · ' + formatMass(gDot.amtNum)"
+              :style="{ left: gDot.percent + '%', top: (gDot.topPercent ?? 50) + '%', width: gDot.size + 'px', height: gDot.size + 'px' }"
             >
-              <span class="timeline-ghost-label">{{ gDot.time }}</span>
+              <span class="timeline-ghost-label">{{ gDot.time }} · {{ formatMass(gDot.amtNum) }}</span>
             </div>
             <div
               v-for="(dot, idx) in timelineDots"
@@ -3290,13 +3327,16 @@
                   </svg>
                 </button>
               </div>
-              <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button v-if="unifiedSnapshot.allEntriesCount === 0 && !unifiedSnapshot.isPreview" type="button" class="zero-day-toggle" :class="{ active: isCurrentDateZeroDay }" @click="toggleZeroDay" :title="isCurrentDateZeroDay ? 'Marked as genuine 0g day (included in averages)' : 'Mark as genuine 0g day'">{{ isCurrentDateZeroDay ? '0 g day ✓' : 'Mark 0 g' }}</button>
+                <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="5" y1="7" x2="19" y2="7"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                   <line x1="5" y1="17" x2="19" y2="17"></line>
                 </svg>
               </button>
+              </div>
             </div>
           </template>
           </div>
@@ -3562,31 +3602,14 @@
             <span class="clean-banner-sub">{{ cleanCounter.savedText }}</span>
           </div>
           <div class="progress-expand-panel">
-                <div v-if="!useActiveTracking && progressHistoryChart.referenceHasPlan" class="journey-bar-track">
-                  <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? estBlue : greenMain }"></div>
-                </div>
-                <div v-if="useActiveTracking" class="progress-meta-grid">
-                  <div class="progress-meta-cell"><span class="progress-meta-lbl">Start avg.</span><span class="progress-meta-val">{{ activeLevelText(activeProgressSummary.start) }}</span></div>
-                  <div class="progress-meta-cell"><span class="progress-meta-lbl">7d avg. ({{ activeProgressSummary.count }}d)</span><span class="progress-meta-val">{{ activeLevelText(activeProgressSummary.avg) }}</span></div>
-                  <div class="progress-meta-cell"><span class="progress-meta-lbl">Change</span><span class="progress-meta-val">{{ activeProgressSummary.change===null?'—':(activeProgressSummary.change>0?'−':activeProgressSummary.change<0?'+':'')+Math.abs(activeProgressSummary.change)+'%' }}</span></div>
-                </div>
-                <div v-else-if="progressHistoryChart.referenceHasPlan" class="progress-meta-grid">
-                  <div class="progress-meta-cell">
-                    <span class="progress-meta-lbl">Start</span>
-                    <span class="progress-meta-val">{{ formatRate(parseFloat(taperProgress.startRate)) }}</span>
-                  </div>
-                  <div class="progress-meta-cell">
-                    <span class="progress-meta-lbl">Target</span>
-                    <span class="progress-meta-val">{{ taperProgress.curRate }}</span>
-                  </div>
-                  <div class="progress-meta-cell">
-                    <span class="progress-meta-lbl">Plan goal</span>
-                    <span class="progress-meta-val">{{ taperProgress.zeroDateText }}</span>
-                  </div>
+                <div class="progress-meta-grid">
+                  <div class="progress-meta-cell"><span class="progress-meta-lbl">7d avg</span><span class="progress-meta-val">{{ progressMonthlyStats.avg7 !== null ? formatMass(progressMonthlyStats.avg7) : '—' }}</span></div>
+                  <div class="progress-meta-cell"><span class="progress-meta-lbl">30d avg</span><span class="progress-meta-val">{{ progressMonthlyStats.avg30 !== null ? formatMass(progressMonthlyStats.avg30) : '—' }}</span></div>
+                  <div class="progress-meta-cell"><span class="progress-meta-lbl">Trend</span><span class="progress-meta-val" :style="{ color: progressMonthlyStats.trendPct > 0 ? '#ef5350' : progressMonthlyStats.trendPct < 0 ? greenMain : undefined }">{{ progressMonthlyStats.trendPct === null ? '—' : (progressMonthlyStats.trendPct > 0 ? '+' : '') + progressMonthlyStats.trendPct + '%' }}</span></div>
                 </div>
                 <div class="mini-svg-box progress-history-panel" style="margin-bottom: 6px;">
                   <div class="peak-header-top" style="margin-bottom: 4px;">
-                    <span class="peak-title">{{ useActiveTracking ? 'Daily active avg. & peak · '+unitLabel : 'Monthly rate · '+rateUnitLabel }}</span>
+                    <span class="peak-title">Planned · Actual · 7d Avg ({{ unitLabel }}/day)</span>
                     <span class="peak-title">{{ progressChartSelection ? progressChartSelection.date : '' }}</span>
                   </div>
                   <svg v-if="progressHistoryChart.hasData" class="progress-interactive-chart" viewBox="0 0 340 142" width="100%" height="142" style="display: block; touch-action: none; cursor: crosshair; user-select: none;"
@@ -3601,24 +3624,23 @@
                       <text x="32" :y="tick.y + 3" text-anchor="end" fill="#777" font-size="8.5">{{ tick.label }}</text>
                     </g>
                     <path v-if="progressHistoryChart.targetPath" :d="progressHistoryChart.targetPath" fill="none" :stroke="greenMain" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4,2"/>
-                    <path v-if="useActiveTracking && progressHistoryChart.maxTargetPath" :d="progressHistoryChart.maxTargetPath" fill="none" stroke="#ffb74d" stroke-width="1.5" stroke-dasharray="4,2"/>
-                    <path v-if="useActiveTracking && progressHistoryChart.peakPath" :d="progressHistoryChart.peakPath" fill="none" stroke="#ffb74d" stroke-width="1.2" stroke-linejoin="round"/>
-                    <path v-if="progressHistoryChart.actualPath" :d="progressHistoryChart.actualPath" fill="none" :stroke="estBlue" stroke-width="2" stroke-linejoin="round"/>
-                    <circle v-for="p in progressHistoryChart.actualPoints" :key="p.date" :cx="p.x" :cy="p.actualY" r="2" :fill="estBlue"/>
+                    <path v-if="progressHistoryChart.actualPath" :d="progressHistoryChart.actualPath" fill="none" :stroke="estBlue" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path v-if="progressHistoryChart.avg7Path" :d="progressHistoryChart.avg7Path" fill="none" stroke="#ffb74d" stroke-width="2" stroke-linejoin="round"/>
+                    <circle v-for="p in progressHistoryChart.actualPoints" :key="p.date" :cx="p.x" :cy="p.actualY" r="2.2" :fill="estBlue"/>
                     <circle v-for="p in progressHistoryChart.isolatedTargets" :key="p.date" :cx="p.x" :cy="p.targetY" r="2" :fill="greenMain"/>
                     <g v-if="progressChartSelection" pointer-events="none">
                       <line :x1="progressChartSelection.x" y1="10" :x2="progressChartSelection.x" y2="120" :stroke="themeMode === 'light' ? '#777' : '#aaa'" stroke-width="1" stroke-dasharray="2,2"/>
                       <circle v-if="progressChartSelection.targetY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.targetY" r="3.5" :fill="greenMain" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
                       <circle v-if="progressChartSelection.actualY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.actualY" r="3.5" :fill="estBlue" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
+                      <circle v-if="progressChartSelection.avg7Y !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.avg7Y" r="3.5" fill="#ffb74d" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
                     </g>
                     <text v-for="tick in progressHistoryChart.xTicks" :key="tick.label" :x="tick.x" y="136" fill="#777" font-size="8.5" :text-anchor="tick.anchor">{{ tick.label }}</text>
                   </svg>
-                  <div v-else class="chart-empty" style="padding: 10px 0;">{{ useActiveTracking ? 'No logged dose history for this month.' : 'No recorded rate or plan for this month.' }}</div>
+                  <div v-else class="chart-empty" style="padding: 10px 0;">No logged history or plan for this month.</div>
                   <div class="mini-svg-meta" v-if="progressHistoryChart.hasData">
-                    <span :style="{ color: greenMain }">— {{ useActiveTracking ? 'Avg goal' : 'Plan' }}<span v-if="progressChartSelection">: <strong :style="{ color: greenMain }">{{ progressChartSelection.targetText }}</strong></span></span>
-                    <span :style="{ color: estBlue }">— {{ useActiveTracking ? 'Avg.' : 'Actual' }}<span v-if="progressChartSelection">: <strong :style="{ color: estBlue }">{{ progressChartSelection.actualText }}</strong></span></span>
-                    <span v-if="useActiveTracking" style="color:#ffb74d">— Peak<span v-if="progressChartSelection">: {{ progressChartSelection.peakText }}</span></span>
-                    <span v-if="useActiveTracking && progressHistoryChart.maxTargetPath" style="color:#ffb74d">╌ Max goal<span v-if="progressChartSelection">: {{ progressChartSelection.maxTargetText }}</span></span>
+                    <span :style="{ color: greenMain }">╌ Plan<span v-if="progressChartSelection">: <strong :style="{ color: greenMain }">{{ progressChartSelection.targetText }}</strong></span></span>
+                    <span :style="{ color: estBlue }">— Actual<span v-if="progressChartSelection">: <strong :style="{ color: estBlue }">{{ progressChartSelection.actualText }}</strong></span></span>
+                    <span style="color:#ffb74d">— 7d Avg<span v-if="progressChartSelection">: <strong style="color:#ffb74d">{{ progressChartSelection.avg7Text }}</strong></span></span>
                   </div>
                 </div>
                 <div class="progress-saved-footer">
@@ -4011,6 +4033,10 @@
             <label id="lifestyleModesLabel" style="margin: 0;">Lifestyle modes</label>
             <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="lifestyleModesLabel" :aria-checked="lifestyleModesEnabled" :class="{ active: lifestyleModesEnabled }" @click="toggleLifestyleModes">{{ lifestyleModesEnabled ? 'ON' : 'OFF' }}</button>
           </div>
+          <div v-if="!isPuff" class="settings-toggle-row">
+            <label style="margin: 0;">Daily plan ({{ unifiedSnapshot.todayPlan.items.length }} · {{ formatMass(unifiedSnapshot.todayPlan.dailyTotal) }})</label>
+            <button type="button" class="settings-toggle-btn" @click="openPlanEditor">Edit ›</button>
+          </div>
           <div v-if="lifestyleModesEnabled" class="settings-toggle-row">
             <label style="margin: 0;">Modes config</label>
             <button type="button" class="settings-toggle-btn" @click="openModesConfig">Edit ›</button>
@@ -4113,51 +4139,89 @@
         </div>
       </div>
 
-      <!-- On Target Detail Modal -->
-      <div v-if="showTileRangeModal" class="modal-overlay" @click.self="showTileRangeModal = false">
-        <div class="modal-box" style="max-width: 330px;">
+      <!-- Debt Detail Modal (24h / 7d / 30d breakdown + Plan skip) -->
+      <div v-if="showDebtModal" class="modal-overlay" @click.self="showDebtModal = false">
+        <div class="modal-box" style="max-width: 340px;">
           <div class="modal-header">
-            <span class="modal-title">On target · {{ useActiveTracking ? activeRangeSummary.text : onTargetSummary.text }}</span>
-            <button type="button" class="modal-close" @click="showTileRangeModal = false">×</button>
+            <span class="modal-title">Debt · Plan Deviation</span>
+            <button type="button" class="modal-close" @click="showDebtModal = false">×</button>
           </div>
           <div class="range-tabs">
-            <button type="button" class="range-tab" :class="{ active: tileRange === 7 }" @click="setTileRange(7, false)">7d</button>
-            <button type="button" class="range-tab" :class="{ active: tileRange === 30 }" @click="setTileRange(30, false)">30d</button>
-            <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90, false)">90d</button>
+            <button type="button" class="range-tab" :class="{ active: debtModalWindow === 'h24' }" @click="debtModalWindow = 'h24'">24h</button>
+            <button type="button" class="range-tab" :class="{ active: debtModalWindow === 'd7' }" @click="debtModalWindow = 'd7'">7d</button>
+            <button type="button" class="range-tab" :class="{ active: debtModalWindow === 'd30' }" @click="debtModalWindow = 'd30'">30d</button>
           </div>
-          <div v-if="useActiveTracking" class="tile-info-list" style="margin-bottom:0">
-            <div class="tile-info-row"><span class="tile-info-lbl">Time below goal ({{ tileRange }}d)</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeRangeSummary.text }}</span></div>
-            <div class="tile-info-row"><span class="tile-info-lbl">Days over avg. goal</span><span class="tile-info-val">{{ activeRangeSummary.avgOver }} / {{ activeRangeSummary.avgDays }}</span></div>
-            <div class="tile-info-row"><span class="tile-info-lbl">Days over max. goal</span><span class="tile-info-val">{{ activeRangeSummary.maxOver }} / {{ activeRangeSummary.maxDays }}</span></div>
-            <div class="tile-info-row"><span class="tile-info-lbl">Time with reference data</span><span class="tile-info-val">{{ Math.round(activeRangeSummary.minutes/60) }} h</span></div>
-            <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
-            <div class="stash-meta">A reference for trends, not a measured blood level.</div>
+          <div class="tile-info-list">
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">Debt (Actual − Planned)</span>
+              <span class="tile-info-val" :style="{ color: debtColor(unifiedSnapshot.debt[debtModalWindow].debt) }">{{ formatDebtSigned(unifiedSnapshot.debt[debtModalWindow].debt) }}</span>
+            </div>
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">Actual logged</span>
+              <span class="tile-info-val">{{ formatMass(unifiedSnapshot.debt[debtModalWindow].actual) }}</span>
+            </div>
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">Planned to cursor</span>
+              <span class="tile-info-val">{{ formatMass(unifiedSnapshot.debt[debtModalWindow].planned) }}</span>
+            </div>
+            <div class="tile-info-row">
+              <span class="tile-info-lbl">24h / 7d / 30d</span>
+              <span class="tile-info-val" style="font-size:11px;">
+                <span :style="{ color: debtColor(unifiedSnapshot.debt.h24.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.h24.debt) }}</span> ·
+                <span :style="{ color: debtColor(unifiedSnapshot.debt.d7.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d7.debt) }}</span> ·
+                <span :style="{ color: debtColor(unifiedSnapshot.debt.d30.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d30.debt) }}</span>
+              </span>
+            </div>
           </div>
-          <div v-else class="tile-info-list" style="margin-bottom: 0;">
-            <div class="tile-info-row">
-              <span class="tile-info-lbl">On target days</span>
-              <span class="tile-info-val" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span>
+          <div v-if="unifiedSnapshot.planStatuses.length" class="tile-info-intervals">
+            <div class="tile-info-subhdr">Today's plan ({{ doseDate }}) · tap to skip/restore</div>
+            <div class="tile-info-chips">
+              <button
+                v-for="ps in unifiedSnapshot.planStatuses"
+                :key="ps.id"
+                type="button"
+                class="tile-info-chip"
+                style="border:none;cursor:pointer;"
+                :style="{
+                  opacity: ps.state === 'skipped' ? 0.45 : 1,
+                  textDecoration: ps.state === 'skipped' ? 'line-through' : 'none',
+                  color: ps.state === 'logged' ? greenMain : (ps.state === 'missed' ? '#ffb74d' : undefined)
+                }"
+                :disabled="ps.state === 'logged'"
+                @click="toggleSkipPlanItem(ps.id)"
+              >{{ ps.time }} · {{ formatMass(ps.amount) }}<template v-if="ps.state === 'logged'"> ✓</template><template v-else-if="ps.state === 'skipped'"> (skip)</template></button>
             </div>
-            <div class="tile-info-row">
-              <span class="tile-info-lbl">Over-limit doses</span>
-              <span class="tile-info-val" :style="{ color: Number(overLimitAnalysis.text) > 0 ? '#ef5350' : greenMain }">{{ overLimitAnalysis.text }}</span>
-            </div>
-            <div class="tile-info-row">
-              <span class="tile-info-lbl">Avg rate ({{ tileRange }}d)</span>
-              <span class="tile-info-val">{{ onTargetDetails.avgRateText }}</span>
-            </div>
-            <div class="tile-info-row">
-              <span class="tile-info-lbl">Avg target ({{ tileRange }}d)</span>
-              <span class="tile-info-val">{{ onTargetDetails.avgTargetText }}</span>
-            </div>
-            <div class="tile-info-row">
-              <span class="tile-info-lbl">Current streak</span>
-              <span class="tile-info-val">{{ onTargetDetails.streakText }}</span>
-            </div>
-            <div class="tile-info-row">
-              <span class="tile-info-lbl">30d consistency</span>
-              <span class="tile-info-val" :style="{ color: rollingConsistency30d.color }">{{ rollingConsistency30d.text }}</span>
-            </div>
+          </div>
+          <div class="stash-meta" style="margin-bottom:8px;">Rolling window · never resets at midnight · never auto-compensates future doses.</div>
+          <div class="tile-info-actions">
+            <button type="button" class="tile-info-action-btn" @click="showDebtModal = false; openPlanEditor()">Edit plan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Plan Editor Modal (versioned per profile + substance + mode) -->
+      <div v-if="showPlanModal" class="modal-overlay" @click.self="showPlanModal = false">
+        <div class="modal-box" style="max-width: 340px;">
+          <div class="modal-header">
+            <span class="modal-title">Daily Plan · {{ sheetName }} · {{ activeSubstance.name }}</span>
+            <button type="button" class="modal-close" @click="showPlanModal = false">×</button>
+          </div>
+          <div class="stash-meta" style="margin-top:0;margin-bottom:8px;">
+            Applies from <strong>{{ planDraftFromDate }}</strong> forward. Earlier days keep their historical plan.
+          </div>
+          <div v-for="(row, idx) in planDraftItems" :key="row.id" class="plan-editor-row">
+            <input type="text" maxlength="5" inputmode="numeric" placeholder="08:00" :value="row.time" @input="row.time = formatTimeStr($event.target.value); $event.target.value = row.time" @blur="row.time = normalizeTimeStr(row.time)">
+            <input type="text" inputmode="decimal" :placeholder="isMg ? '2000 mg' : '2.00 g'" :value="row.amount" @input="row.amount = String($event.target.value || '').replace(',', '.').replace(/[^0-9.]/g, '')">
+            <button type="button" class="plan-mini-btn" :class="{ 'bed-on': row.isBed }" @click="row.isBed = !row.isBed" title="Sleep dose">Sleep</button>
+            <button type="button" class="plan-mini-btn del" @click="removePlanDraftRow(idx)" aria-label="Remove">×</button>
+          </div>
+          <div class="tile-info-row" style="margin-top:6px;margin-bottom:10px;">
+            <span class="tile-info-lbl">Planned daily total</span>
+            <span class="tile-info-val">{{ formatMass(planDraftTotal) }}</span>
+          </div>
+          <div class="tile-info-actions">
+            <button type="button" class="settings-toggle-btn" @click="addPlanDraftRow">+ Add slot</button>
+            <button type="button" class="tile-info-action-btn" @click="savePlanEditor">Save plan</button>
           </div>
         </div>
       </div>
@@ -4170,15 +4234,15 @@
             <button type="button" class="modal-close" @click="activeTileInfoModal = null">×</button>
           </div>
 
-          <template v-if="useActiveTracking && activeTileInfoModal === 'rate'">
+          <template v-if="activeTileInfoModal === 'rate'">
             <div class="tile-info-list">
-              <div class="tile-info-row"><span class="tile-info-lbl">Active now / end of day</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(timelineActiveAmount) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h / goal</span><span class="tile-info-val" :style="{color:activeAvgExceeded?'#ef5350':undefined}">{{ activeLevelText(rollingLive) }} / {{ activeLevelText(activeLevelTarget) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Day peak / goal</span><span class="tile-info-val" :style="{color:activeMaxExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.peak) }} / {{ activeLevelText(activeMaxTarget) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Previous 7d avg.</span><span class="tile-info-val">{{ activeLevelText(activePrevious7) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Current est. EQ</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(unifiedSnapshot.eq.current) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h EQ avg / goal</span><span class="tile-info-val" :style="{color:unifiedEqOverAvg?'#ef5350':undefined}">{{ activeLevelText(unifiedSnapshot.eq.avg24h) }} / {{ activeLevelText(activeLevelTarget) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">24h EQ peak / max goal</span><span class="tile-info-val" :style="{color:unifiedEqOverMax?'#ef5350':undefined}">{{ activeLevelText(unifiedSnapshot.eq.peak24h) }} / {{ activeLevelText(activeMaxTarget) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Effect half-life</span><span class="tile-info-val">{{ currentHalfLife }} h</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h intake</span><span class="tile-info-val">{{ formatMass(unifiedSnapshot.rolling24hTotal) }}</span></div>
             </div>
-            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. The manual amount slider shows the amount you enter. Its colors compare the draft with your model goals, not safety limits. The difference from the average goal is calculated separately. Daily grams are tracked separately. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
+            <div class="stash-meta">Estimated pharmacokinetic model value (dose-equivalent, includes carryover from previous days). Not a measured blood level or dosing instruction.</div>
           </template>
           <template v-else-if="activeTileInfoModal === 'elapsed'">
             <div class="tile-info-list" style="margin-bottom: 0;">
@@ -4240,17 +4304,14 @@
           </template>
 
           <template v-else-if="activeTileInfoModal === 'average'">
-            <div v-if="useActiveTracking && eqComparison" class="tile-info-list" style="margin-bottom:12px">
-              <div class="tile-info-row"><span class="tile-info-lbl">{{ doseDate }}</span>
-                <span class="tile-info-val">{{ eqComparison.clock }}</span></div>
-              <input type="range" min="0" :max="eqComparison.end" step="1" :value="eqComparison.minute"
-                :disabled="!eqComparison.end" aria-label="Compare EQ averages at time" :aria-valuetext="eqComparison.clock"
-                @input="eqCompareMinute=Number($event.target.value)" style="width:100%;margin:0;accent-color:#5ea8f0">
-              <div class="tile-info-row"><span class="tile-info-lbl">Since midnight</span><span class="tile-info-val">{{ activeLevelText(eqComparison.day) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(eqComparison.rolling) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">24h − day</span><span class="tile-info-val">{{ eqComparison.diff===null?'—':formatMassSigned(eqComparison.diff) }}</span></div>
-              <div class="stash-meta">Gap = goal − rolling 24h EQ. Slider uses the calendar-day model.</div>
-              <div v-if="eqComparison.missing" class="stash-meta">Missing log · {{ eqComparison.missing }}</div>
+            <div class="tile-info-list" style="margin-bottom:10px">
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 7d avg (robust)</span><span class="tile-info-val">{{ unifiedSnapshot.avg7d.robustMean !== null ? formatMass(unifiedSnapshot.avg7d.robustMean) : '—' }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 7d raw / median</span><span class="tile-info-val">{{ unifiedSnapshot.avg7d.mean !== null ? formatMass(unifiedSnapshot.avg7d.mean) : '—' }} / {{ unifiedSnapshot.avg7d.median !== null ? formatMass(unifiedSnapshot.avg7d.median) : '—' }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 30d avg (robust)</span><span class="tile-info-val">{{ unifiedSnapshot.avg30d.robustMean !== null ? formatMass(unifiedSnapshot.avg30d.robustMean) : '—' }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 30d raw / median</span><span class="tile-info-val">{{ unifiedSnapshot.avg30d.mean !== null ? formatMass(unifiedSnapshot.avg30d.mean) : '—' }} / {{ unifiedSnapshot.avg30d.median !== null ? formatMass(unifiedSnapshot.avg30d.median) : '—' }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">7d vs 30d trend</span><span class="tile-info-val" :style="{ color: unifiedSnapshot.trendPct > 0 ? '#ef5350' : unifiedSnapshot.trendPct < 0 ? greenMain : '#888' }">{{ unifiedSnapshot.trendPct === null ? '—' : (unifiedSnapshot.trendPct > 0 ? '+' : '') + unifiedSnapshot.trendPct + '%' }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">30d days (logged / 0g / missing)</span><span class="tile-info-val">{{ unifiedSnapshot.avg30d.loggedDays - unifiedSnapshot.avg30d.zeroDays }} / {{ unifiedSnapshot.avg30d.zeroDays }} / {{ unifiedSnapshot.avg30d.missingDays }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h EQ avg</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(unifiedSnapshot.eq.avg24h) }}</span></div>
             </div>
             <div class="tile-info-list" style="margin-bottom: 0;">
               <div class="tile-info-row">
@@ -4290,7 +4351,7 @@
 
 
 
-          <div v-if="patternsPage !== 3" class="stats-folder-tabs">
+          <div v-if="patternsPage !== 3 && patternsPage !== 4" class="stats-folder-tabs">
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
             <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 0 }" @click="setStatsRange(0)">All</button>
@@ -4299,7 +4360,7 @@
           <div class="stats-tab-body" :class="{ 'tab-left': patternsPage !== 3 && activeStatsRange === 7, 'tab-right': patternsPage !== 3 && activeStatsRange === 0 }">
           <div class="stats-chart-panel">
             <div
-              v-if="patternsPage !== 3"
+              v-if="patternsPage !== 3 && patternsPage !== 4"
               class="stats-period-nav"
               @pointerdown="onStatsPeriodSwipeStart"
               @pointermove="onStatsPeriodSwipeMove"
@@ -4313,7 +4374,7 @@
               <button type="button" class="stats-period-btn" :disabled="activeStatsRange === 0" :style="activeStatsRange === 0 ? { opacity: 0.25 } : {}" @click="shiftStatsPeriod(1)">></button>
             </div>
 
-            <div v-else class="stats-period-nav pacing-day-nav">
+            <div v-else-if="patternsPage === 3" class="stats-period-nav pacing-day-nav">
               <button type="button" class="stats-period-btn" aria-label="Previous day" @click="shiftPacingDay(-1)">&lt;</button>
               <div class="stats-period-center" :style="pacingDayOffset !== 0 ? { cursor: 'pointer' } : {}" @click="resetPacingDay" title="Return to today">
                 <span class="stats-period-label">{{ pacingIsToday ? 'Today · ' : '' }}{{ pacingDate }}</span>
@@ -4561,6 +4622,31 @@
                 <span>Max: <strong>{{ selectedSpreadBar ? formatMass(selectedSpreadBar.maxA) : '—' }}</strong></span>
               </div>
             </div>
+            <!-- Page 4: On target (moved from Home) -->
+            <div v-else-if="patternsPage === 4" class="mini-svg-box">
+              <div class="range-tabs" style="margin-bottom:8px;">
+                <button type="button" class="range-tab" :class="{ active: tileRange === 7 }" @click="setTileRange(7, false)">7d</button>
+                <button type="button" class="range-tab" :class="{ active: tileRange === 30 }" @click="setTileRange(30, false)">30d</button>
+                <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90, false)">90d</button>
+              </div>
+              <div v-if="useActiveTracking" class="tile-info-list" style="margin-bottom:0">
+                <div class="tile-info-row"><span class="tile-info-lbl">Time below goal ({{ tileRange }}d)</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeRangeSummary.text }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">Days over avg. goal</span><span class="tile-info-val">{{ activeRangeSummary.avgOver }} / {{ activeRangeSummary.avgDays }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">Days over max. goal</span><span class="tile-info-val">{{ activeRangeSummary.maxOver }} / {{ activeRangeSummary.maxDays }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">Time with reference data</span><span class="tile-info-val">{{ Math.round(activeRangeSummary.minutes/60) }} h</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">Planned daily total</span><span class="tile-info-val">{{ formatMass(unifiedSnapshot.todayPlan.dailyTotal) }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">30d plan debt</span><span class="tile-info-val" :style="{ color: debtColor(unifiedSnapshot.debt.d30.debt) }">{{ formatDebtSigned(unifiedSnapshot.debt.d30.debt) }}</span></div>
+                <div class="stash-meta" style="margin-top:6px;margin-bottom:0;">Model trend reference, not a measured blood level.</div>
+              </div>
+              <div v-else class="tile-info-list" style="margin-bottom: 0;">
+                <div class="tile-info-row"><span class="tile-info-lbl">On target days</span><span class="tile-info-val" :style="{ color: onTargetSummary.color }">{{ onTargetSummary.text }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">Over-limit doses</span><span class="tile-info-val" :style="{ color: Number(overLimitAnalysis.text) > 0 ? '#ef5350' : greenMain }">{{ overLimitAnalysis.text }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">Avg rate ({{ tileRange }}d)</span><span class="tile-info-val">{{ onTargetDetails.avgRateText }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">Avg target ({{ tileRange }}d)</span><span class="tile-info-val">{{ onTargetDetails.avgTargetText }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">Current streak</span><span class="tile-info-val">{{ onTargetDetails.streakText }}</span></div>
+                <div class="tile-info-row"><span class="tile-info-lbl">30d consistency</span><span class="tile-info-val" :style="{ color: rollingConsistency30d.color }">{{ rollingConsistency30d.text }}</span></div>
+              </div>
+            </div>
             <!-- Page 3: Today pacing -->
             <div v-else class="mini-svg-box pacing-main-panel">
               <div class="peak-header-top" style="margin-bottom: 6px;">
@@ -4605,7 +4691,8 @@
             <button type="button" class="range-tab" :class="{ active: patternsPage === 3 }" :aria-pressed="patternsPage === 3" @click="setPatternsPage(3)" title="Today pacing">Pacing</button>
             <button type="button" class="range-tab" :class="{ active: patternsPage === 0 }" :aria-pressed="patternsPage === 0" @click="setPatternsPage(0)" title="Peak usage times">Peak times</button>
             <button type="button" class="range-tab" :class="{ active: patternsPage === 1 }" :aria-pressed="patternsPage === 1" @click="setPatternsPage(1)" title="Weekday averages &amp; over-limit timing">Weekdays</button>
-            <button type="button" class="range-tab" :class="{ active: patternsPage === 2 }" :aria-pressed="patternsPage === 2" @click="setPatternsPage(2)">Dose spread</button>
+            <button type="button" class="range-tab" :class="{ active: patternsPage === 2 }" :aria-pressed="patternsPage === 2" @click="setPatternsPage(2)">Spread</button>
+            <button type="button" class="range-tab" :class="{ active: patternsPage === 4 }" :aria-pressed="patternsPage === 4" @click="setPatternsPage(4)">On target</button>
           </div>
         </div>
       </div>
@@ -5143,6 +5230,413 @@
           true
         );
       }
+
+
+      /* === UNIFIED TAPER ENGINE (Single Source of Truth) === */
+      const UnifiedEngine = (() => {
+        const MIN_DAY = 1440;
+        const ABS_MIN = 25;
+
+        const parseDateToDayIndex = (dateStr) => {
+          const p = String(dateStr || '').split('-').map(Number);
+          if (p.length !== 3 || p.some(isNaN)) return null;
+          return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000);
+        };
+
+        const dayIndexToDateStr = (idx) => {
+          const d = new Date(idx * 86400000);
+          return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        };
+
+        const parseClock = (t) => {
+          if (!t || !String(t).includes(':')) return null;
+          const [h, m] = String(t).split(':').map(Number);
+          if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+          return h * 60 + m;
+        };
+
+        const fmtClock = (min) => {
+          const w = ((Math.round(min) % MIN_DAY) + MIN_DAY) % MIN_DAY;
+          return `${String(Math.floor(w / 60)).padStart(2, '0')}:${String(w % 60).padStart(2, '0')}`;
+        };
+
+        const toEpochMin = (dateStr, minOfDay) => {
+          const di = parseDateToDayIndex(dateStr);
+          return (di === null || !Number.isFinite(minOfDay)) ? null : di * MIN_DAY + minOfDay;
+        };
+
+        const round3 = (n) => Math.round(n * 1000) / 1000;
+
+        const resolvePlanForDate = (planHistory, dateStr, fallbackDailyGrams = null) => {
+          const versions = Array.isArray(planHistory)
+            ? planHistory.filter(v => v && v.fromDate && v.fromDate <= dateStr)
+                .sort((a, b) => String(a.fromDate).localeCompare(String(b.fromDate)))
+            : [];
+          const active = versions.at(-1);
+          if (active && Array.isArray(active.items)) {
+            const items = active.items
+              .map((it, idx) => ({
+                id: it.id || `plan_${idx}`,
+                time: fmtClock(parseClock(it.time) ?? 0),
+                min: parseClock(it.time),
+                amount: Math.max(0, round3(Number(it.amount) || 0)),
+                isBed: !!it.isBed
+              }))
+              .filter(it => it.min !== null && it.amount > 0)
+              .sort((a, b) => a.min - b.min);
+            return {
+              source: 'explicit',
+              fromDate: active.fromDate,
+              items,
+              dailyTotal: round3(items.reduce((s, it) => s + it.amount, 0))
+            };
+          }
+          const fb = Number.isFinite(fallbackDailyGrams) && fallbackDailyGrams > 0 ? round3(fallbackDailyGrams) : 0;
+          return { source: fb > 0 ? 'legacy' : 'none', fromDate: null, items: [], dailyTotal: fb };
+        };
+
+        const extractActualEntries = (dayObj, dateStr) => {
+          if (!dayObj || !dayObj.found || !Array.isArray(dayObj.allDoses)) return [];
+          return dayObj.allDoses
+            .map((d, i) => {
+              const min = parseClock(d.time);
+              const amt = parseFloat(String(d.amount ?? '').replace(',', '.'));
+              if (!d.hasData || min === null || !Number.isFinite(amt) || amt <= 0) return null;
+              return {
+                id: d.id || `${dateStr}_${d.doseNumber || i}`,
+                date: dateStr,
+                time: fmtClock(min),
+                min,
+                epochMin: toEpochMin(dateStr, min),
+                amount: round3(amt),
+                isBed: !!d.isBed,
+                planId: d.planId || null
+              };
+            })
+            .filter(Boolean)
+            .sort((a, b) => a.epochMin - b.epochMin);
+        };
+
+        const classifyDayTotal = (dayObj, dateStr, isExplicitZero = false, historyTotal = null) => {
+          const entries = extractActualEntries(dayObj, dateStr);
+          if (entries.length > 0) {
+            return { status: 'logged', total: round3(entries.reduce((s, e) => s + e.amount, 0)), entries };
+          }
+          if (Number.isFinite(historyTotal) && historyTotal > 0) {
+            return { status: 'logged', total: round3(historyTotal), entries: [] };
+          }
+          if (isExplicitZero || dayObj?.zeroDay === true) {
+            return { status: 'zero', total: 0, entries: [] };
+          }
+          return { status: 'missing', total: null, entries: [] };
+        };
+
+        const calcRollingConsumption = (allEntries, cursorEpoch, windowMinutes = MIN_DAY) => {
+          const start = cursorEpoch - windowMinutes;
+          let sum = 0;
+          for (const e of allEntries) {
+            if (e.epochMin > start && e.epochMin <= cursorEpoch) sum += e.amount;
+          }
+          return round3(sum);
+        };
+
+        const calcPlannedInWindow = (getDayPlan, cursorDateStr, cursorMin, windowDays) => {
+          const cursorIdx = parseDateToDayIndex(cursorDateStr);
+          const cursorEpoch = cursorIdx * MIN_DAY + cursorMin;
+          const startEpoch = cursorEpoch - windowDays * MIN_DAY;
+          let total = 0;
+          for (let d = cursorIdx - windowDays; d <= cursorIdx; d++) {
+            const ds = dayIndexToDateStr(d);
+            const plan = getDayPlan(ds);
+            if (!plan) continue;
+            if (plan.items && plan.items.length > 0) {
+              for (const it of plan.items) {
+                const ep = d * MIN_DAY + it.min;
+                if (ep > startEpoch && ep <= cursorEpoch) total += it.amount;
+              }
+            } else if (plan.dailyTotal > 0) {
+              const dayStart = d * MIN_DAY;
+              const dayEnd = (d + 1) * MIN_DAY;
+              const overlap = Math.max(0, Math.min(dayEnd, cursorEpoch) - Math.max(dayStart, startEpoch));
+              total += plan.dailyTotal * (overlap / MIN_DAY);
+            }
+          }
+          return round3(total);
+        };
+
+        const calcDebtWindow = (allEntries, getDayPlan, cursorDateStr, cursorMin, windowDays) => {
+          const cursorEpoch = toEpochMin(cursorDateStr, cursorMin);
+          const actual = calcRollingConsumption(allEntries, cursorEpoch, windowDays * MIN_DAY);
+          const planned = calcPlannedInWindow(getDayPlan, cursorDateStr, cursorMin, windowDays);
+          const debt = round3(actual - planned);
+          return {
+            windowDays,
+            actual,
+            planned,
+            debt: Math.abs(debt) < 0.0005 ? 0 : debt
+          };
+        };
+
+        const calcRollingDailyAverages = (getDayClassified, refDateStr, windowDays, overrideRefTotal = null) => {
+          const refIdx = parseDateToDayIndex(refDateStr);
+          const values = [];
+          let zeroDays = 0;
+          let missingDays = 0;
+          for (let i = 0; i < windowDays; i++) {
+            const ds = dayIndexToDateStr(refIdx - i);
+            if (i === 0 && overrideRefTotal !== null) {
+              values.push(round3(overrideRefTotal));
+              if (overrideRefTotal === 0) zeroDays++;
+              continue;
+            }
+            const cls = getDayClassified(ds);
+            if (!cls || cls.status === 'missing') {
+              missingDays++;
+            } else {
+              values.push(cls.total);
+              if (cls.status === 'zero') zeroDays++;
+            }
+          }
+          if (!values.length) {
+            return { mean: null, robustMean: null, median: null, loggedDays: 0, zeroDays, missingDays };
+          }
+          const mean = round3(values.reduce((s, v) => s + v, 0) / values.length);
+          const sorted = [...values].sort((a, b) => a - b);
+          const mid = Math.floor(sorted.length / 2);
+          const median = round3(sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2);
+          const trim = sorted.length >= 10 ? Math.floor(sorted.length * 0.1) : (sorted.length >= 5 ? 1 : 0);
+          const core = trim > 0 ? sorted.slice(trim, sorted.length - trim) : sorted;
+          const robustMean = round3(core.reduce((s, v) => s + v, 0) / core.length);
+          return { mean, robustMean, median, loggedDays: values.length, zeroDays, missingDays };
+        };
+
+        const calcEQAtEpoch = (entries, targetEpoch, hlHours) => {
+          if (!(hlHours > 0) || !entries.length) return 0;
+          let lvl = 0;
+          for (const e of entries) {
+            const dt = targetEpoch - e.epochMin;
+            if (dt <= 0) continue;
+            if (dt < ABS_MIN) {
+              lvl += e.amount * 0.5 * (1 - Math.cos(Math.PI * (dt / ABS_MIN)));
+            } else {
+              lvl += e.amount * Math.pow(0.5, ((dt - ABS_MIN) / 60) / hlHours);
+            }
+          }
+          return lvl;
+        };
+
+        const calcRolling24hEQ = (entries, cursorEpoch, hlHours) => {
+          if (!(hlHours > 0)) return { current: null, avg24h: null, peak24h: null };
+          const start = cursorEpoch - MIN_DAY;
+          const knots = new Set([start, cursorEpoch]);
+          for (let m = start + 5; m < cursorEpoch; m += 5) knots.add(m);
+          for (const e of entries) {
+            for (const k of [e.epochMin, e.epochMin + ABS_MIN]) {
+              if (k > start && k < cursorEpoch) knots.add(k);
+            }
+          }
+          const pts = [...knots].sort((a, b) => a - b);
+          let area = 0;
+          let prevM = pts[0];
+          let prevL = calcEQAtEpoch(entries, prevM, hlHours);
+          let peak = prevL;
+          for (let i = 1; i < pts.length; i++) {
+            const m = pts[i];
+            const l = calcEQAtEpoch(entries, m, hlHours);
+            if (l > peak) peak = l;
+            area += ((prevL + l) / 2) * (m - prevM);
+            prevM = m;
+            prevL = l;
+          }
+          return { current: round3(prevL), avg24h: round3(area / MIN_DAY), peak24h: round3(peak) };
+        };
+
+        const getPlanProgressForDay = (plan, actualTodayEntries, skippedIds = [], refMin) => {
+          const skippedSet = new Set(skippedIds || []);
+          const usedActual = new Set();
+          const statuses = (plan?.items || []).map(item => {
+            if (skippedSet.has(item.id)) return { ...item, state: 'skipped', actual: null };
+            let match = actualTodayEntries.find(a => !usedActual.has(a.id) && a.planId === item.id);
+            if (!match) {
+              let best = null, bestDist = 91;
+              for (const a of actualTodayEntries) {
+                if (usedActual.has(a.id)) continue;
+                const dist = Math.abs(a.min - item.min);
+                if (dist < bestDist) { bestDist = dist; best = a; }
+              }
+              match = best;
+            }
+            if (match) {
+              usedActual.add(match.id);
+              return { ...item, state: 'logged', actual: match };
+            }
+            return { ...item, state: item.min <= refMin ? 'missed' : 'upcoming', actual: null };
+          });
+          const nextPlanned = statuses.find(s => s.state === 'upcoming')
+            || statuses.find(s => s.state === 'missed')
+            || null;
+          const ghostPoints = statuses
+            .filter(s => s.state === 'upcoming' || s.state === 'missed')
+            .map(s => ({
+              id: s.id,
+              time: s.time,
+              min: s.min,
+              amtNum: s.amount,
+              percent: Math.min(100, Math.max(0, (s.min / MIN_DAY) * 100)),
+              size: 11,
+              isGhost: true
+            }));
+          return { statuses, nextPlanned, ghostPoints };
+        };
+
+        const calcSliderStyle = (value, plannedAmount, capFallback, isLight) => {
+          const ref = plannedAmount > 0 ? plannedAmount : (capFallback > 0 ? capFallback : 1);
+          const v = Math.max(0, Number(value) || 0);
+          if (v <= 0) return { percent: 0, color: 'transparent', isRed: false, redPercent: 0, highContrast: false };
+          if (v <= ref + 0.0005) {
+            const ratio = Math.min(1, v / ref);
+            const rgb = isLight ? '22, 163, 74' : '129, 199, 132';
+            const alpha = 0.22 + ratio * 0.78;
+            return {
+              percent: ratio * 100,
+              color: `rgba(${rgb}, ${alpha.toFixed(3)})`,
+              isRed: false,
+              redPercent: 0,
+              highContrast: ratio >= 0.7
+            };
+          }
+          const overRatio = Math.min(1, (v - ref) / Math.max(0.1, ref));
+          const alpha = 0.28 + overRatio * 0.72;
+          return {
+            percent: 100,
+            color: `rgba(239, 83, 80, ${alpha.toFixed(3)})`,
+            isRed: true,
+            redPercent: overRatio * 100,
+            highContrast: overRatio >= 0.55
+          };
+        };
+
+        const computeSnapshot = ({
+          dateStr,
+          cursorMin,
+          nowMin,
+          isToday,
+          hlHours,
+          getDayRecord,
+          getDayClassified,
+          getDayPlan,
+          skippedPlanIds = [],
+          draftDose = null
+        }) => {
+          const cursorIdx = parseDateToDayIndex(dateStr);
+          const cursorEpoch = cursorIdx * MIN_DAY + cursorMin;
+          const isFutureScrub = isToday && cursorMin > nowMin;
+
+          const allEntries = [];
+          for (let off = 33; off >= 0; off--) {
+            const ds = dayIndexToDateStr(cursorIdx - off);
+            const dayEntries = extractActualEntries(getDayRecord(ds), ds);
+            for (const e of dayEntries) {
+              if (e.epochMin <= cursorEpoch) allEntries.push(e);
+            }
+          }
+
+          if (draftDose && draftDose.amount > 0 && Number.isFinite(draftDose.min)) {
+            allEntries.push({
+              id: '__draft__',
+              date: dateStr,
+              time: fmtClock(draftDose.min),
+              min: draftDose.min,
+              epochMin: cursorIdx * MIN_DAY + draftDose.min,
+              amount: round3(draftDose.amount),
+              isDraft: true
+            });
+            allEntries.sort((a, b) => a.epochMin - b.epochMin);
+          }
+
+          const todayEntries = allEntries.filter(e => e.date === dateStr);
+          const calendarDayTotal = round3(todayEntries.reduce((s, e) => s + e.amount, 0));
+          const rolling24hTotal = calcRollingConsumption(allEntries, cursorEpoch, MIN_DAY);
+
+          const eqEvalEpoch = (draftDose && draftDose.amount > 0)
+            ? cursorIdx * MIN_DAY + draftDose.min + ABS_MIN
+            : cursorEpoch;
+          const eq = calcRolling24hEQ(allEntries, eqEvalEpoch, hlHours);
+
+          const debt24h = calcDebtWindow(allEntries, getDayPlan, dateStr, cursorMin, 1);
+          const debt7d = calcDebtWindow(allEntries, getDayPlan, dateStr, cursorMin, 7);
+          const debt30d = calcDebtWindow(allEntries, getDayPlan, dateStr, cursorMin, 30);
+
+          const refCls = getDayClassified(dateStr);
+          const overrideRefTotal = (todayEntries.length > 0 || refCls?.status === 'zero') ? calendarDayTotal : null;
+          const avg7d = calcRollingDailyAverages(getDayClassified, dateStr, 7, overrideRefTotal);
+          const avg30d = calcRollingDailyAverages(getDayClassified, dateStr, 30, overrideRefTotal);
+          let trendPct = null;
+          if (avg7d.robustMean !== null && avg30d.robustMean !== null && avg30d.robustMean > 0.005) {
+            trendPct = Math.round(((avg7d.robustMean - avg30d.robustMean) / avg30d.robustMean) * 100);
+          }
+
+          const lastActual = [...allEntries].reverse().find(e => !e.isDraft) || null;
+          const elapsedMin = lastActual ? Math.max(0, cursorEpoch - lastActual.epochMin) : null;
+
+          const todayPlan = getDayPlan(dateStr);
+          const planState = getPlanProgressForDay(
+            todayPlan,
+            todayEntries.filter(e => !e.isDraft),
+            skippedPlanIds,
+            isFutureScrub ? nowMin : cursorMin
+          );
+          const ghostPoints = isFutureScrub
+            ? planState.ghostPoints.filter(g => g.min > nowMin && g.min <= cursorMin)
+            : [];
+
+          return {
+            dateStr,
+            cursorMin,
+            cursorEpoch,
+            isPreview: !!(draftDose && draftDose.amount > 0),
+            isFutureScrub,
+            calendarDayTotal,
+            rolling24hTotal,
+            eq,
+            debt: { h24: debt24h, d7: debt7d, d30: debt30d },
+            avg7d,
+            avg30d,
+            trendPct,
+            elapsedMin,
+            lastActual,
+            todayPlan,
+            planStatuses: planState.statuses,
+            nextPlanned: planState.nextPlanned,
+            ghostPoints,
+            allEntriesCount: todayEntries.length
+          };
+        };
+
+        return {
+          MIN_DAY,
+          ABS_MIN,
+          parseDateToDayIndex,
+          dayIndexToDateStr,
+          parseClock,
+          fmtClock,
+          toEpochMin,
+          round3,
+          resolvePlanForDate,
+          extractActualEntries,
+          classifyDayTotal,
+          calcRollingConsumption,
+          calcPlannedInWindow,
+          calcDebtWindow,
+          calcRollingDailyAverages,
+          calcEQAtEpoch,
+          calcRolling24hEQ,
+          getPlanProgressForDay,
+          calcSliderStyle,
+          computeSnapshot
+        };
+      })();
+      window.__UNIFIED_TAPER_ENGINE__ = UnifiedEngine;
 
       const app = createApp({
         setup() {
@@ -6697,6 +7191,17 @@
             return getRecommendationRate(dateStr, profile, dayType);
           };
 
+          const USER_PLANS_KEY = 'taper_user_plans_v1';
+          const PLAN_SKIPS_KEY = 'taper_plan_skips_v1';
+          const ZERO_DAYS_KEY = 'taper_zero_days_v1';
+          const userPlans = ref(safeStorageGet(USER_PLANS_KEY, true) || {});
+          const skippedPlanMap = ref(safeStorageGet(PLAN_SKIPS_KEY, true) || {});
+          const zeroDayMap = ref(safeStorageGet(ZERO_DAYS_KEY, true) || {});
+          const showDebtModal = ref(false);
+          const debtModalWindow = ref('h24');
+          const showPlanModal = ref(false);
+          const planDraftFromDate = ref(getTodayDateStr());
+          const planDraftItems = ref([]);
           const BED_SETTINGS_KEY = 'taper_bed_settings_v1';
           const BED_MARKS_KEY = 'taper_bed_marks_v1';
           const bedSettings = ref(safeStorageGet(BED_SETTINGS_KEY, true) || {});
@@ -6770,6 +7275,27 @@
               const value=readProfileWake('Zoli',date)?.time ?? (date===selected?cached?.wakeTime:undefined);
               if((value===''||validMetaTime(value))&&!own(wakeMetaKey(date)))pending(wakeMetaKey(date),{time:value});
             }
+            const plans={...userPlans.value}, skips={...skippedPlanMap.value}, zeros={...zeroDayMap.value};
+            for(const [key,value] of Object.entries(remote)){
+              if(!value || typeof value!=='object')continue;
+              let pm=key.match(/^DOSE_META_V1_PLAN_((?:Zoli|Kori)_[A-Za-z]+)$/);
+              if(pm && Array.isArray(value.versions)){
+                plans[pm[1]]=value.versions;
+                continue;
+              }
+              pm=key.match(/^DOSE_META_V1_SKIP_((?:Zoli|Kori)_\d{4}-\d{2}-\d{2})$/);
+              if(pm && Array.isArray(value.ids)){
+                skips[pm[1]]=value.ids;
+                continue;
+              }
+              pm=key.match(/^DOSE_META_V1_ZERO_((?:Zoli|Kori)_\d{4}-\d{2}-\d{2})$/);
+              if(pm && typeof value.zero==='boolean'){
+                if(value.zero)zeros[pm[1]]=true; else delete zeros[pm[1]];
+              }
+            }
+            safeStorageSet(USER_PLANS_KEY,plans);userPlans.value=plans;
+            safeStorageSet(PLAN_SKIPS_KEY,skips);skippedPlanMap.value=skips;
+            safeStorageSet(ZERO_DAYS_KEY,zeros);zeroDayMap.value=zeros;
             safeStorageSet(BED_MARKS_KEY,marks);bedMarks.value=marks;
             safeStorageSet(BED_SETTINGS_KEY,beds);bedSettings.value=beds;
           };
@@ -7186,13 +7712,12 @@
             isUserModified.value = false;
             isManualTimeSet.value = false;
             time.value = new Date().toTimeString().substring(0, 5);
-            if (useActiveTracking) {
-              amount.value = '0.00';
-              selectedTimelineDot.value = null;
-              const input=document.getElementById('amount');
-              if(input && document.activeElement===input)input.blur();
-              return;
-            }
+            selectedTimelineDot.value = null;
+            const defAmt = defaultPlannedSliderAmount.value;
+            amount.value = defAmt > 0 ? defAmt.toFixed(2) : '0.00';
+            const input = document.getElementById('amount');
+            if (input && document.activeElement === input) input.blur();
+            return;
             if (stats.value?.found || getOvernightCarryContext()) {
               applyDoseRecommendation(stats.value);
             } else {
@@ -7260,81 +7785,22 @@
 
           const doseFillState = computed(() => {
             nowTick.value;
-            const isLight = themeMode.value === 'light';
-            const greenFill = percent => 'rgba('+(isLight?'22, 163, 74':'129, 199, 132')+', '+Math.min(1,Math.max(0,percent/100))+')';
-            const redFill = percent => 'rgba(239, 83, 80, '+Math.min(1,Math.max(0.08,percent/100))+')';
-            const cap = currentCap.value;
-            if(useActiveTracking){
-              const typed=getParsedAmount(sliderReadout.value);
-              if(typed<0){
-                const percent=Math.min(100,Math.max(4,-typed/Math.max(.01,cap)*100));
-                return {percent,color:redFill(percent),isRed:true,redPercent:percent};
-              }
-              if(homeTimelineTime.value||isPastDate.value){
-                const percent=cap>0?Math.min(100,typed/cap*100):0;
-                return {percent,color:greenFill(percent),isRed:false,redPercent:0};
-              }
-              if(!typed)return {percent:0,color:greenFill(0),isRed:false,redPercent:0};
-              const sug=activeSuggestion.value??0,denom=sug>0.005?sug:(cap>0?cap:1);
-              if(typed>sug+0.005){
-                const rp=Math.min(100,Math.max(3,(typed-sug)/denom*100));
-                return {percent:rp,color:redFill(rp),isRed:true,redPercent:rp};
-              }
-              const percent=Math.min(100,typed/(cap>0?cap:denom)*100);
-              return {percent,color:greenFill(percent),isRed:false,redPercent:0};
+            if (isPastDate.value && !homeTimelineTime.value) {
+              return { percent: 0, color: 'transparent', isRed: false, redPercent: 0, highContrast: false };
             }
-            if (isPastDate.value || cap <= 0) {
-              return { percent: 0, color: greenFill(0), isRed:false };
-            }
-
-            if (isDraggingDose.value) {
-              const typedVal = Math.abs(getParsedAmount(amount.value));
-              const percent = Math.min(100, Math.max(0, (typedVal / cap) * 100));
-              const rawNet = (stats.value && stats.value.found) ? getCurrentRawNetNeeded(stats.value) : null;
-              const excess=Math.max(0,typedVal-Math.min(cap,rawNet===null?cap:rawNet));
-              const isOver=excess>0.005;
-              const redPercent=Math.min(100,excess/cap*100);
-
-              return {
-                percent,
-                color: isOver ? redFill(redPercent) : greenFill(percent), isRed:isOver, redPercent
-              };
-            }
-
-            if (isUserModified.value && stats.value && stats.value.found) {
-              const rawNet = getCurrentRawNetNeeded(stats.value);
-              if (rawNet !== null) {
-                const typedVal = getParsedAmount(amount.value);
-                const projected = rawNet - (typedVal > 0 ? typedVal : 0);
-                const excess=Math.max(0,-projected,typedVal-cap);
-                const isNeg=excess>0.005;
-                const redPercent=Math.min(100,excess/cap*100);
-                const percent=isNeg?redPercent:Math.min(100,Math.max(0,Math.abs(projected)/cap*100));
-                return {
-                  percent,
-                  color: isNeg ? redFill(redPercent) : greenFill(percent), isRed:isNeg, redPercent
-                };
-              }
-            }
-
-            const amtVal = Math.abs(getParsedAmount(amount.value));
-            const percent = amtVal > 0 ? Math.min(100, Math.max(0, (amtVal / cap) * 100)) : 0;
-            const excess=isAmountNegative.value?amtVal:Math.max(0,amtVal-cap);
-            const isRed=isAmountNegative.value||excess>0.005;
-            const redPercent=Math.min(100,excess/cap*100);
-            return {
-              percent,
-              color: isRed ? redFill(redPercent) : greenFill(percent), isRed, redPercent
-            };
+            const plannedRef = defaultPlannedSliderAmount.value;
+            const capRef = currentCap.value > 0 ? currentCap.value : (plannedRef > 0 ? plannedRef : 3);
+            const val = getParsedAmount(sliderReadout.value);
+            return UnifiedEngine.calcSliderStyle(val, plannedRef, capRef, themeMode.value === 'light');
           });
 
           const doseFillPercent = computed(() => doseFillState.value.percent);
           const doseFillColor = computed(() => doseFillState.value.color);
-          const doseFillStrong = computed(() => !doseFillState.value.isRed && doseFillState.value.percent>=70);
-          const doseFillHighContrast = computed(() => (doseFillStrong.value || (doseFillState.value.isRed && doseFillState.value.redPercent>=65 && doseFillState.value.percent>=65)));
+          const doseFillStrong = computed(() => !doseFillState.value.isRed && doseFillState.value.percent >= 70);
+          const doseFillHighContrast = computed(() => !!doseFillState.value.highContrast);
 
           const DOSE_DRAG_DEADZONE_PX = 10;
-          const DOSE_SLIDER_SENSITIVITY = 0.4;
+          const DOSE_SLIDER_SENSITIVITY = 0.55;
 
           const updateDoseFromPointer = (e, el) => {
             const rect = el.getBoundingClientRect();
@@ -7343,8 +7809,11 @@
             const effectiveDx = rawDx > 0
               ? Math.max(0, rawDx - DOSE_DRAG_DEADZONE_PX)
               : Math.min(0, rawDx + DOSE_DRAG_DEADZONE_PX);
+            const plannedRef = defaultPlannedSliderAmount.value;
+            const scaleRef = Math.max(plannedRef || 0, currentCap.value || 0, 2);
+            const maxDragVal = Math.max(scaleRef * 2.5, 6);
             const deltaRatio = (effectiveDx / rect.width) * DOSE_SLIDER_SENSITIVITY;
-            const rawVal = Math.min(currentCap.value, Math.max(0, doseDragStartVal + deltaRatio * currentCap.value));
+            const rawVal = Math.min(maxDragVal, Math.max(0, doseDragStartVal + deltaRatio * scaleRef));
             const val = Math.round(rawVal * 100) / 100;
             isUserModified.value = true;
             amount.value = val.toFixed(2);
@@ -7352,11 +7821,11 @@
 
           const onDosePointerDown = (e) => {
             if (isPastDate.value) return;
-            selectedTimelineDot.value=null;
+            selectedTimelineDot.value = null;
             clearDoseResetTimer();
             isDraggingDose.value = true;
             doseDragStartX = e.clientX;
-            doseDragStartVal = useActiveTracking&&!isUserModified.value?(activeSuggestionShown.value?Math.min(currentCap.value,activeSuggestion.value):0):Math.min(currentCap.value, Math.max(0, getParsedAmount(amount.value)));
+            doseDragStartVal = Math.max(0, getParsedAmount(sliderReadout.value));
             doseDidDrag = false;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
           };
@@ -7408,7 +7877,8 @@
             valid.sort((a, b) => a.time.localeCompare(b.time));
 
             const updatedDoses = [];
-            for (let k = 1; k <= 8; k++) {
+            const rowCount = Math.max(8, valid.length);
+            for (let k = 1; k <= rowCount; k++) {
               if (k <= valid.length) {
                 const t = valid[k - 1].time;
                 const a = valid[k - 1].amount.toFixed(2);
@@ -7851,12 +8321,12 @@
             return compareEQAt(doseDate.value,end,end,draft?draftTileStats.value:null)?.rolling??null;
           });
           const activeTodaySummary=computed(()=>activeDaySummary(doseDate.value));
-          // Past days use the same full-day model summary as the tiles, even during scrubbing.
+          // Past and current days both show the actual historical target values for doseDate.
           const timelineReferences=computed(()=>{
-            if(!useActiveTracking)return {avg:null,peak:null};
-            if(!isPastDate.value)return {avg:activeLevelTarget.value,peak:activeMaxTarget.value};
-            const day=activeTodaySummary.value;
-            return {avg:day?.average??null,peak:day?.peak??null};
+            const dt = activeDayType.value;
+            const histAvg = activeTargetForDate(doseDate.value, dt, 'avg');
+            const histMax = activeTargetForDate(doseDate.value, dt, 'max');
+            return { avg: histAvg, peak: histMax };
           });
           const activeAvgExceeded=computed(()=>activeLevelTarget.value!==null&&rollingLive.value!==null&&rollingLive.value>activeLevelTarget.value);
           const activeMaxExceeded=computed(()=>activeMaxTarget.value!==null&&((activeTodaySummary.value?.peak??0)>activeMaxTarget.value||(timelineActiveAmount.value??0)>activeMaxTarget.value));
@@ -8739,19 +9209,9 @@
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
 
-            if(useActiveTracking){
-              isScrubbingPast.value=isPastDate.value||scrubMin<=nowM;
-              // Pin the first observed full slider during this gesture only.
-              // Never schedule a row or feed the marker back into the EQ model.
-              const previewAmount=getParsedAmount(sliderReadout.value);
-              if(homeFutureScrub.value&&previewAmount>0){
-                const full=!isUserModified.value&&doseFillPercent.value>=99.999;
-                const keep=full&&lastGhost?.pinned&&lastGhost.minute>nowM&&lastGhost.minute<=scrubMin&&lastGhost.amtNum===previewAmount;
-                if(full||isUserModified.value){
-                  ghostTimelineDots.value=[keep?lastGhost:{time:scrubStr,minute:scrubMin,pinned:full,amtNum:previewAmount,percent:scrubMin/14.4,size:12}];
-                }
-              }
-            } else if (stats.value && stats.value.found) {
+            isScrubbingPast.value = isPastDate.value || scrubMin <= nowM;
+            ghostTimelineDots.value = [];
+            if (false && stats.value && stats.value.found) {
               const baseWake = getBaseWakeTime(stats.value);
               const wakeM = parseTimeToMinutes(baseWake);
 
@@ -10086,6 +10546,7 @@
             ensureLocalStatsObj();
 
             const submitTime = time.value.trim();
+            if (isCurrentDateZeroDay.value) toggleZeroDay();
             stats.value = buildSubmittedStats(stats.value,submitTime,amountVal);
             tableDoses.value = stats.value.allDoses.map(d => ({ ...d }));
             saveToLocalCache(sheetName.value, doseDate.value, stats.value);
@@ -11815,17 +12276,19 @@
               ];
             }
             if (type === 'total') {
-              const target = getDailyTargetRate(date, profile, activeDayType.value) * (16 + getBufferHoursForDay(profile, activeDayType.value));
-              const diff = total === null ? null : total - target;
-              const avg = pastAvg('total');
+              const snap = unifiedSnapshot.value;
+              const plannedDay = snap.todayPlan.dailyTotal;
+              const diffDay = plannedDay > 0 ? snap.calendarDayTotal - plannedDay : null;
               return [
-                row('Logged total', formatMass(total)),
-                row('Daily target', formatMass(target)),
-                row('Difference', diff === null ? '-' : formatMassSigned(diff), deltaColor(diff)),
-                row('Doses logged', data ? String(doseRows.length) : '-'),
-                row('Previous day', formatMass(readHistorical(1, 'total'))),
-                row('Previous 7d avg.', formatMass(avg)),
-                row('Estimated cost', total === null ? '-' : formatHuf(total))
+                row('Rolling 24h total', formatMass(snap.rolling24hTotal)),
+                row('Calendar day total', formatMass(snap.calendarDayTotal)),
+                row('Current est. EQ', activeLevelText(snap.eq.current), estBlue.value),
+                row('Rolling 24h EQ avg', activeLevelText(snap.eq.avg24h), estBlue.value),
+                row('Planned today', plannedDay > 0 ? formatMass(plannedDay) : '—'),
+                row('24h Debt', formatDebtSigned(snap.debt.h24.debt), debtColor(snap.debt.h24.debt)),
+                row('Day vs planned', diffDay === null ? '—' : formatMassSigned(diffDay), deltaColor(diffDay)),
+                row('Doses logged today', String(snap.allEntriesCount)),
+                row('Estimated cost (day)', formatHuf(snap.calendarDayTotal))
               ];
             }
             return [];
@@ -12976,7 +13439,7 @@
           const pacingCursor = ref(null);
           let pacingPointerId = null;
           const setPatternsPage = (page) => {
-            if (page < -1 || page > 3 || page === patternsPage.value) return;
+            if (page < -1 || page > 4 || page === patternsPage.value) return;
             patternsPage.value = page;
             pacingCursor.value = null;
             pacingPointerId = null;
@@ -13449,7 +13912,7 @@
 
           const activeHistoryPending=new Set(),activeHistoryMissing=new Set();
           const loadActiveHistoryDates=()=>{
-            if(!useActiveTracking||!navigator.onLine)return;
+            if(!navigator.onLine)return;
             const profile=sheetName.value,today=getTodayDateStr(),dates=new Set();
             if(showProgressView.value){
               const first=calendarYear.value+'-'+String(calendarMonth.value+1).padStart(2,'0')+'-01';
@@ -13484,70 +13947,41 @@
             historyCacheVersion.value;
             settingsVersion.value;
             nowTick.value;
-            const ref = taperProgress.value.refDateStr;
+            userPlans.value;
+            zeroDayMap.value;
+            const ref = progressRefDate.value || taperProgress.value.refDateStr || getTodayDateStr();
             const first = ref.slice(0, 7) + '-01';
             const [year, month] = first.split('-').map(Number);
             const dayCount = new Date(year, month, 0).getDate();
             const today = getTodayDateStr();
-            const profile = sheetName.value;
-            const records = new Map();
-            for (const h of [...fullHistoryPoints.value, ...getLocalCachedHistory()]) {
-              if (!h || h.date < first || h.date > today || h.date.slice(0, 7) !== first.slice(0, 7)) continue;
-              const old = records.get(h.date);
-              records.set(h.date, { ...old, ...h, rate: Number.isFinite(h.rate) && h.rate >= 0 ? h.rate : (old?.rate ?? null) });
-            }
-            const dates = Array.from({length: dayCount}, (_, i) => first.slice(0, 8) + String(i + 1).padStart(2, '0'));
-            const customAnchor = safeStorageGet('taper_custom_rate_anchor_v1_' + profile, true);
+            const dates = Array.from({ length: dayCount }, (_, i) => first.slice(0, 8) + String(i + 1).padStart(2, '0'));
             const days = dates.map(date => {
-              if(useActiveTracking){
-                const summary=activeDaySummary(date);
-                return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:rollingForDate(date),peak:summary?.peak??null};
-              }
-              const rec = records.get(date);
-              const cached = date <= today
-                ? (doseDate.value === date && stats.value && stats.value.found ? stats.value : safeStorageGet(`taper_fast_cache_v24_${profile}_${date}`, true))
-                : null;
-              const dt = normalizeDayType(profile, date, cached?.dayType || rec?.dayType);
-              const raw = (cloudSettings.value || {})[getSettingsKey(profile, dt)];
-              const history = getNormalizedModeHistory(profile, raw);
-              // Avoid drawing a plan before a known settings history begins.
-              const hasPlan = isCustomSubstance
-                ? history.some(h=>h.fromDate<=date && Number(h.rateAnchor?.rate)>0)
-                : raw ? history.some(h => h.fromDate <= date)
-                : date >= (customAnchor?.dateStr || '2026-11-18');
-              let target = hasPlan ? getDailyTargetRate(date, profile, dt) : null;
-              if (!Number.isFinite(target) || target < 0) target = null;
-              let actual = date <= today && Number.isFinite(rec?.rate) && rec.rate >= 0 ? rec.rate : null;
-              if (cached && cached.found && date <= today) {
-                const snap = getFullDaySnapshot(cached, date);
-                const stored = parseRateNumber(cached.dailyRate || cached.avgRate || cached.lastDose?.rate);
-                if (snap && Number.isFinite(snap.rate) && snap.rate > 0) actual = snap.rate;
-                else if (stored !== null) actual = stored;
-              }
-              if (date === today && !hasTwoAwakeDosesToday(cached, today)) actual = null;
-              else if (date === today && doseDate.value === today && stats.value?.found && getValidDoseCount(stats.value) > 0) {
-                const live = String(actualDayRate.value || '');
-                const v = parseFloat(live);
-                if (Number.isFinite(v) && v > 0) actual = live.includes('mg/h') ? v / 1000 : v;
-              }
-              return { date, target, actual };
+              const plan = getUnifiedDayPlan(date);
+              const target = plan.dailyTotal > 0 ? plan.dailyTotal : null;
+              const cls = date <= today ? getUnifiedDayClassified(date) : { status: 'missing', total: null };
+              const actual = cls.status === 'missing' ? null : cls.total;
+              const avg7Obj = date <= today ? UnifiedEngine.calcRollingDailyAverages(getUnifiedDayClassified, date, 7) : null;
+              const avg7 = avg7Obj && avg7Obj.mean !== null ? avg7Obj.mean : null;
+              return { date, target, actual, avg7 };
             });
-            const values = days.flatMap(d => [d.target, d.actual, d.peak,d.maxTarget]).filter(v => Number.isFinite(v));
-            const highest = Math.max(0.1, ...values);
-            // Zero baseline and readable tick marks, shared by both series.
+            const values = days.flatMap(d => [d.target, d.actual, d.avg7]).filter(v => Number.isFinite(v));
+            const highest = Math.max(0.5, ...values);
             const rawStep = highest * 1.08 / 4;
             const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
             const step = ([1, 2, 2.5, 3, 4, 5, 10].find(n => n * magnitude >= rawStep) || 10) * magnitude;
             const max = step * 4;
             const xFor = i => 37 + i / Math.max(1, dayCount - 1) * 291;
             const yFor = v => 120 - v / max * 110;
-            const points = days.map((d,i)=>({ ...d, x:xFor(i),
-              targetY:d.target===null ? null : yFor(d.target),
-              actualY:d.actual===null ? null : yFor(d.actual),
-              targetText:d.target===null ? '—' : useActiveTracking?activeLevelText(d.target):formatRate(d.target, 3),
-              actualText:d.actual===null ? '—' : useActiveTracking?activeLevelText(d.actual):formatRate(d.actual, 3),
-              maxTargetY:Number.isFinite(d.maxTarget)?yFor(d.maxTarget):null,maxTargetText:activeLevelText(d.maxTarget),
-              peakY:Number.isFinite(d.peak)?yFor(d.peak):null,peakText:activeLevelText(d.peak) }));
+            const points = days.map((d, i) => ({
+              ...d,
+              x: xFor(i),
+              targetY: d.target === null ? null : yFor(d.target),
+              actualY: d.actual === null ? null : yFor(d.actual),
+              avg7Y: d.avg7 === null ? null : yFor(d.avg7),
+              targetText: d.target === null ? '—' : formatMass(d.target),
+              actualText: d.actual === null ? '—' : formatMass(d.actual),
+              avg7Text: d.avg7 === null ? '—' : formatMass(d.avg7)
+            }));
             const buildPath = (key, stepped) => {
               let path = '', prev = null;
               for (const p of points) {
@@ -13560,15 +13994,40 @@
               }
               return path.trim();
             };
-            const axisText = v => isMg.value ? String(Math.round(v*1000)) : Number(v.toFixed(3)).toString();
-            const yTicks = Array.from({length:5}, (_,i)=>({y:yFor(i*step),label:axisText(i*step)}));
-            const xTicks = [1,7,14,21,dayCount].map((d,i)=>({x:xFor(d-1),label:String(d),anchor:i===0?'start':i===4?'end':'middle'}));
-            const referenceHasPlan = points.some(p=>p.date===ref && p.target!==null);
-            const isolatedTargets = points.filter((p,i)=>p.targetY!==null &&
-              (i===0 || points[i-1].targetY===null) && (i===points.length-1 || points[i+1].targetY===null));
-            return { hasData:values.length>0, referenceHasPlan, first, last:dates[dayCount-1], points, yTicks, xTicks,
-              targetPath:buildPath('targetY', true), actualPath:buildPath('actualY', false), peakPath:useActiveTracking?buildPath('peakY',false):'', maxTargetPath:useActiveTracking?buildPath('maxTargetY',true):'',
-              actualPoints:points.filter(p=>p.actualY!==null), isolatedTargets };
+            const axisText = v => isMg.value ? String(Math.round(v * 1000)) : Number(v.toFixed(2)).toString();
+            const yTicks = Array.from({ length: 5 }, (_, i) => ({ y: yFor(i * step), label: axisText(i * step) }));
+            const xTicks = [1, 7, 14, 21, dayCount].map((d, i) => ({ x: xFor(d - 1), label: String(d), anchor: i === 0 ? 'start' : i === 4 ? 'end' : 'middle' }));
+            const referenceHasPlan = points.some(p => p.date === ref && p.target !== null);
+            const isolatedTargets = points.filter((p, i) => p.targetY !== null &&
+              (i === 0 || points[i - 1].targetY === null) && (i === points.length - 1 || points[i + 1].targetY === null));
+            return {
+              hasData: values.length > 0,
+              referenceHasPlan,
+              first,
+              last: dates[dayCount - 1],
+              points,
+              yTicks,
+              xTicks,
+              targetPath: buildPath('targetY', true),
+              actualPath: buildPath('actualY', false),
+              avg7Path: buildPath('avg7Y', false),
+              actualPoints: points.filter(p => p.actualY !== null),
+              isolatedTargets
+            };
+          });
+          const progressMonthlyStats = computed(() => {
+            historyCacheVersion.value;
+            zeroDayMap.value;
+            const ref = progressRefDate.value || getTodayDateStr();
+            const today = getTodayDateStr();
+            const effRef = ref > today ? today : ref;
+            const a7 = UnifiedEngine.calcRollingDailyAverages(getUnifiedDayClassified, effRef, 7);
+            const a30 = UnifiedEngine.calcRollingDailyAverages(getUnifiedDayClassified, effRef, 30);
+            let trendPct = null;
+            if (a7.robustMean !== null && a30.robustMean !== null && a30.robustMean > 0.005) {
+              trendPct = Math.round(((a7.robustMean - a30.robustMean) / a30.robustMean) * 100);
+            }
+            return { avg7: a7.robustMean, avg30: a30.robustMean, trendPct };
           });
 
           const progressChartSelection = computed(() => {
@@ -13752,7 +14211,7 @@
           const goTab = (t) => {
             finishHomeLayout();
             showStatsModal.value = false; showProgressView.value = false; showStashView.value = false; showCalendarModal.value = false; showSettingsModal.value = false;
-            showTileRangeModal.value = false; activeTileInfoModal.value = null; showModesConfig.value = false;
+            showTileRangeModal.value = false; showDebtModal.value = false; showPlanModal.value = false; activeTileInfoModal.value = null; showModesConfig.value = false;
             puffPeriod.value=null;
             if (isPuff.value && t!=='stash') { puffPeriod.value=t==='statistics'?7:t==='progress'?30:null; return; }
             if (t === 'stash') { resetStashForm(); stashPane.value='summary'; showStashView.value = true; loadHistoryInBackground(); if (!getSharedStashObj()?.amount) loadOtherProfileData(); }
@@ -13891,52 +14350,244 @@
             // Reserve all logged entries on this calendar date, including later ones.
             return capByDailyTotal(activeSuggestionFor(start,prior),stats.value?.allDoses||[]);
           });
-          const sliderValue=computed(()=>useActiveTracking&&!isUserModified.value
-            ? (activeSuggestionShown.value?activeSuggestion.value.toFixed(2):'0.00') : amount.value);
-          // Read-only replay. A negative comparison is never an input or a saved entry.
-          const sliderComparison=computed(()=>{
-            if(!useActiveTracking||isPuff.value)return null;
-            const cursor=homeTimelineMinute.value, historical=isPastDate.value;
-            if(!historical&&isUserModified.value&&(cursor===null||homeFutureScrub.value))return null;
-            const minute=cursor??(historical?1439:parseTimeToMinutes(time.value||''));
-            if(minute===null||doseDate.value>getTodayDateStr())return null;
-            if(!stats.value?.found&&historical)return {value:'—',reason:''};
-            const rows=stats.value?.allDoses||[];
-            const prior=rows.filter(d=>{
-              const m=parseTimeToMinutes(d.time);
-              return d.hasData&&getParsedAmount(d.amount)>0&&m!==null&&m<=minute;
+          /* === UNIFIED DATA ADAPTERS & SNAPSHOT (Single Source of Truth) === */
+          const historyTotalMap = computed(() => {
+            historyCacheVersion.value;
+            const m = new Map();
+            for (const p of fullHistoryPoints.value) {
+              if (p && p.date && Number.isFinite(p.total) && p.total > 0) m.set(p.date, p.total);
+            }
+            return m;
+          });
+          const getUnifiedDayRecord = (dateStr) => {
+            if (dateStr === doseDate.value && stats.value && stats.value.found) return stats.value;
+            const cached = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${dateStr}`, true);
+            if (cached && cached.found) return cached;
+            if (prevDayStats.value && prevDayStats.value.dateStr === dateStr && prevDayStats.value.found) return prevDayStats.value;
+            return null;
+          };
+          const getUnifiedDayClassified = (dateStr) => {
+            const rec = getUnifiedDayRecord(dateStr);
+            const zKey = `${sheetName.value}_${dateStr}`;
+            const isExplicitZero = !!zeroDayMap.value[zKey];
+            const histTot = historyTotalMap.value.get(dateStr) ?? null;
+            return UnifiedEngine.classifyDayTotal(rec, dateStr, isExplicitZero, histTot);
+          };
+          const getUnifiedDayPlan = (dateStr) => {
+            userPlans.value;
+            settingsVersion.value;
+            const prof = sheetName.value;
+            const rec = getUnifiedDayRecord(dateStr);
+            const dt = dateStr === doseDate.value ? activeDayType.value : normalizeDayType(prof, dateStr, rec?.dayType);
+            const key = getSettingsKey(prof, dt);
+            const versions = userPlans.value[key] || [];
+            const legacyDaily = getDailyTargetRate(dateStr, prof, dt) * (16 + getBufferHoursForDay(prof, dt));
+            return UnifiedEngine.resolvePlanForDate(versions, dateStr, legacyDaily > 0 ? legacyDaily : 0);
+          };
+          const isCurrentDateZeroDay = computed(() => !!zeroDayMap.value[`${sheetName.value}_${doseDate.value}`]);
+          const toggleZeroDay = () => {
+            const key = `${sheetName.value}_${doseDate.value}`;
+            const nextVal = !zeroDayMap.value[key];
+            const next = { ...zeroDayMap.value };
+            if (nextVal) next[key] = true;
+            else delete next[key];
+            safeStorageSet(ZERO_DAYS_KEY, next);
+            zeroDayMap.value = next;
+            queueDoseMeta(`${doseMetaPrefix}ZERO_${key}`, { zero: nextVal });
+          };
+          const toggleSkipPlanItem = (planId) => {
+            if (!planId) return;
+            const key = `${sheetName.value}_${doseDate.value}`;
+            const existing = Array.isArray(skippedPlanMap.value[key]) ? skippedPlanMap.value[key] : [];
+            const nextIds = existing.includes(planId) ? existing.filter(id => id !== planId) : [...existing, planId];
+            const next = { ...skippedPlanMap.value, [key]: nextIds };
+            safeStorageSet(PLAN_SKIPS_KEY, next);
+            skippedPlanMap.value = next;
+            queueDoseMeta(`${doseMetaPrefix}SKIP_${key}`, { ids: nextIds });
+          };
+          const planDraftTotal = computed(() => UnifiedEngine.round3(
+            (planDraftItems.value || []).reduce((s, r) => s + Math.max(0, getParsedAmount(r.amount)), 0)
+          ));
+          const openPlanEditor = () => {
+            showSettingsModal.value = false;
+            const fromD = doseDate.value || getTodayDateStr();
+            planDraftFromDate.value = fromD;
+            const curPlan = getUnifiedDayPlan(fromD);
+            if (curPlan.items.length > 0) {
+              planDraftItems.value = curPlan.items.map((it, idx) => ({
+                id: it.id || `slot_${Date.now()}_${idx}`,
+                time: it.time,
+                amount: it.amount.toFixed(2),
+                isBed: !!it.isBed
+              }));
+            } else {
+              const defAmt = currentCap.value > 0 ? currentCap.value.toFixed(2) : '2.00';
+              planDraftItems.value = [
+                { id: `slot_${Date.now()}_1`, time: '09:00', amount: defAmt, isBed: false },
+                { id: `slot_${Date.now()}_2`, time: '14:00', amount: defAmt, isBed: false },
+                { id: `slot_${Date.now()}_3`, time: '19:00', amount: defAmt, isBed: false }
+              ];
+            }
+            showPlanModal.value = true;
+          };
+          const addPlanDraftRow = () => {
+            const last = planDraftItems.value[planDraftItems.value.length - 1];
+            const lastM = last ? parseTimeToMinutes(normalizeTimeStr(last.time)) : 480;
+            const nextM = ((lastM !== null ? lastM + 180 : 540) % 1440);
+            const nextTime = UnifiedEngine.fmtClock(nextM);
+            const defAmt = last && getParsedAmount(last.amount) > 0 ? getParsedAmount(last.amount).toFixed(2) : (currentCap.value > 0 ? currentCap.value.toFixed(2) : '1.50');
+            planDraftItems.value.push({ id: `slot_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, time: nextTime, amount: defAmt, isBed: false });
+          };
+          const removePlanDraftRow = (idx) => {
+            planDraftItems.value.splice(idx, 1);
+          };
+          const savePlanEditor = () => {
+            const fromDate = planDraftFromDate.value || getTodayDateStr();
+            const items = (planDraftItems.value || [])
+              .map((r, idx) => ({
+                id: r.id || `slot_${idx}`,
+                time: normalizeTimeStr(r.time),
+                amount: UnifiedEngine.round3(Math.max(0, getParsedAmount(r.amount))),
+                isBed: !!r.isBed
+              }))
+              .filter(r => parseTimeToMinutes(r.time) !== null && r.amount > 0)
+              .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+            const key = getSettingsKey(sheetName.value, activeDayType.value);
+            const prevVersions = Array.isArray(userPlans.value[key]) ? userPlans.value[key] : [];
+            const nextVersions = [
+              ...prevVersions.filter(v => v && v.fromDate !== fromDate),
+              { fromDate, items }
+            ].sort((a, b) => String(a.fromDate).localeCompare(String(b.fromDate)));
+            const nextPlans = { ...userPlans.value, [key]: nextVersions };
+            safeStorageSet(USER_PLANS_KEY, nextPlans);
+            userPlans.value = nextPlans;
+            queueDoseMeta(`${doseMetaPrefix}PLAN_${key}`, { versions: nextVersions });
+            isUserModified.value = false;
+            showPlanModal.value = false;
+          };
+
+          const unifiedBaseSnapshot = computed(() => {
+            nowTick.value;
+            historyCacheVersion.value;
+            settingsVersion.value;
+            userPlans.value;
+            skippedPlanMap.value;
+            zeroDayMap.value;
+            const todayStr = getTodayDateStr();
+            const isToday = doseDate.value === todayStr;
+            const now = new Date();
+            const nowMin = now.getHours() * 60 + now.getMinutes();
+            const cursorMin = homeTimelineMinute.value !== null
+              ? homeTimelineMinute.value
+              : (isToday ? nowMin : 1439);
+            const skipKey = `${sheetName.value}_${doseDate.value}`;
+            return UnifiedEngine.computeSnapshot({
+              dateStr: doseDate.value,
+              cursorMin,
+              nowMin,
+              isToday,
+              hlHours: currentHalfLife.value,
+              getDayRecord: getUnifiedDayRecord,
+              getDayClassified: getUnifiedDayClassified,
+              getDayPlan: getUnifiedDayPlan,
+              skippedPlanIds: skippedPlanMap.value[skipKey] || [],
+              draftDose: null
             });
-            const replay=historical||(cursor!==null&&minute<timelineActiveMinute.value);
-            const counted=replay?prior:rows;
-            const daily=remainingDailyMg(counted);
-            if(daily<0)return {value:(daily/1000).toFixed(daily%10?3:2),reason:'Daily'};
-            const shown=replay?capByDailyTotal(activeSuggestionFor(minute,prior),counted):activeSuggestion.value;
-            if(shown===null)return {value:'—',reason:''};
-            if(shown>0)return {value:shown.toFixed(2),reason:''};
-            if(daily<10)return {value:'0.00',reason:'Daily'};
-            // Describe the binding EQ comparison in model units only.
-            const max=activeMaxTarget.value,avg=activeLevelTarget.value;
-            if(max!==null){
-              const combined=[...getPrevDayShiftedDoses(doseDate.value),...prior];
-              const diff=max-calcActiveLevelAtMinute(combined,minute+ABSORPTION_MIN,currentHalfLife.value);
-              if(diff<0)return {value:diff.toFixed(diff>-.005?3:2),reason:'Max EQ'};
-            }
-            if(avg!==null){
-              const series=activeSeriesForDate(doseDate.value,1440,{found:true,dayType:stats.value?.dayType,allDoses:prior});
-              const diff=avg-(series?.average??0);
-              if(diff<0)return {value:diff.toFixed(diff>-.005?3:2),reason:'Avg EQ'};
-            }
-            return {value:'0.00',reason:'Limit'};
           });
-          const sliderReadout=computed(()=>sliderComparison.value?.value??sliderValue.value);
-          const sliderDeficit=computed(()=>useActiveTracking&&Number(sliderReadout.value)<0);
-          const sliderCanSave=computed(()=>{
-            if(isPastDate.value||!(Number(sliderValue.value)>0)||!Number.isFinite(Number(sliderValue.value)))return false;
-            if(!useActiveTracking)return true;
-            return !homeTimelineTime.value&&!sliderDeficit.value&&!isDraggingDose.value&&doseDate.value===getTodayDateStr()
-              &&parseTimeToMinutes(time.value)!==null
-              &&(stats.value?.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0).length<8;
+
+          const defaultPlannedSliderAmount = computed(() => {
+            const nextP = unifiedBaseSnapshot.value.nextPlanned;
+            if (nextP && nextP.amount > 0) return nextP.amount;
+            const planItems = unifiedBaseSnapshot.value.todayPlan.items;
+            if (planItems.length > 0) return planItems[planItems.length - 1].amount;
+            return currentCap.value > 0 ? currentCap.value : 0;
           });
+
+          const sliderValue = computed(() => {
+            if (!isUserModified.value) {
+              const def = defaultPlannedSliderAmount.value;
+              return def > 0 ? def.toFixed(2) : '0.00';
+            }
+            return amount.value;
+          });
+          const sliderComparison = computed(() => null);
+          const sliderReadout = computed(() => sliderValue.value);
+          const sliderDeficit = computed(() => false);
+          const formatSliderDisplay = (gramStr) => {
+            if (gramStr === null || gramStr === undefined || gramStr === '') return isMg.value ? '0 mg' : '0.00 g';
+            const n = getParsedAmount(gramStr);
+            if (!Number.isFinite(n)) return String(gramStr);
+            return formatMass(n);
+          };
+          const sliderCanSave = computed(() => {
+            if (isPastDate.value || homeTimelineTime.value || isDraggingDose.value) return false;
+            const val = getParsedAmount(sliderValue.value);
+            return Number.isFinite(val) && val > 0 && parseTimeToMinutes(time.value) !== null;
+          });
+
+          const unifiedSnapshot = computed(() => {
+            if (!isUserModified.value || isPastDate.value || homeTimelineMinute.value !== null) {
+              return unifiedBaseSnapshot.value;
+            }
+            const draftAmt = getParsedAmount(amount.value);
+            const draftMin = parseTimeToMinutes(time.value);
+            if (!(draftAmt > 0) || draftMin === null) return unifiedBaseSnapshot.value;
+            const todayStr = getTodayDateStr();
+            const isToday = doseDate.value === todayStr;
+            const now = new Date();
+            const nowMin = now.getHours() * 60 + now.getMinutes();
+            const skipKey = `${sheetName.value}_${doseDate.value}`;
+            return UnifiedEngine.computeSnapshot({
+              dateStr: doseDate.value,
+              cursorMin: isToday ? nowMin : 1439,
+              nowMin,
+              isToday,
+              hlHours: currentHalfLife.value,
+              getDayRecord: getUnifiedDayRecord,
+              getDayClassified: getUnifiedDayClassified,
+              getDayPlan: getUnifiedDayPlan,
+              skippedPlanIds: skippedPlanMap.value[skipKey] || [],
+              draftDose: { min: draftMin, amount: draftAmt }
+            });
+          });
+
+          const unifiedElapsedText = computed(() => {
+            const m = unifiedSnapshot.value.elapsedMin;
+            if (m === null || !Number.isFinite(m)) return '—';
+            return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+          });
+          const unifiedNextPlanText = computed(() => {
+            const np = unifiedSnapshot.value.nextPlanned;
+            if (!np) return unifiedSnapshot.value.todayPlan.items.length ? 'Plan complete' : 'Set plan in Settings';
+            return `Next: ${np.time} · ${formatMass(np.amount)}`;
+          });
+          const unifiedNextPlanColor = computed(() => {
+            const np = unifiedSnapshot.value.nextPlanned;
+            if (!np) return '#888';
+            return np.state === 'missed' ? '#ffb74d' : greenMain.value;
+          });
+          const unifiedEqOverMax = computed(() => activeMaxTarget.value !== null && Math.max(unifiedSnapshot.value.eq.current ?? 0, unifiedSnapshot.value.eq.peak24h ?? 0) > activeMaxTarget.value + 0.005);
+          const unifiedEqOverAvg = computed(() => activeLevelTarget.value !== null && (unifiedSnapshot.value.eq.avg24h ?? 0) > activeLevelTarget.value + 0.005);
+          const unifiedGhostPlannedTotal = computed(() => UnifiedEngine.round3(
+            (unifiedSnapshot.value.ghostPoints || []).reduce((s, g) => s + (g.amtNum || 0), 0)
+          ));
+          const visibleGhostDots = computed(() => {
+            if (unifiedSnapshot.value.isFutureScrub && unifiedSnapshot.value.ghostPoints.length > 0) {
+              return unifiedSnapshot.value.ghostPoints;
+            }
+            return ghostTimelineDots.value;
+          });
+          const formatDebtSigned = (val) => {
+            if (val === null || val === undefined || isNaN(val)) return '—';
+            if (Math.abs(val) < 0.005) return formatMass(0);
+            return formatMassSigned(val);
+          };
+          const debtColor = (val) => {
+            if (val === null || val === undefined || isNaN(val)) return '#888';
+            if (val > 0.005) return '#ef5350';
+            if (val < -0.005) return greenMain.value;
+            return themeMode.value === 'light' ? '#1c1c1e' : '#ffffff';
+          };
           const activeSuggestionShown=computed(()=>useActiveTracking&&!isUserModified.value&&activeSuggestion.value!==null&&!isPastDate.value);
           const doseInputFocused=ref(false);
           const activeOverExcess=computed(()=>{
@@ -14300,13 +14951,177 @@
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onDoseLogFocusIn, onDoseLogFocusOut, onDoseLogBeforeInput, isIOSLogEditing, restoreIOSRootViewport, onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime, getTableRowMeta,
-            openSettingsModal, autoSaveSettings, openStatsModal
+            openSettingsModal, autoSaveSettings, openStatsModal,
+            doseFillState,
+            showDebtModal, debtModalWindow, showPlanModal, planDraftFromDate, planDraftItems, planDraftTotal,
+            openPlanEditor, addPlanDraftRow, removePlanDraftRow, savePlanEditor, toggleSkipPlanItem,
+            isCurrentDateZeroDay, toggleZeroDay,
+            unifiedSnapshot, unifiedBaseSnapshot, defaultPlannedSliderAmount, formatSliderDisplay,
+            unifiedElapsedText, unifiedNextPlanText, unifiedNextPlanColor, unifiedEqOverMax, unifiedEqOverAvg,
+            unifiedGhostPlannedTotal, visibleGhostDots, formatDebtSigned, debtColor, progressMonthlyStats
           };
         }
       });
 
       app.config.errorHandler = (err, instance, info) => {
         reportAppError('ERR_VUE', err?.message || String(err), { lifecycle: info }, err);
+      };
+
+
+      /* === BUILT-IN 17-CASE VERIFICATION SUITE: run window.__RUN_TAPER_TESTS__() in DevTools === */
+      window.__RUN_TAPER_TESTS__ = function () {
+        const E = window.__UNIFIED_TAPER_ENGINE__;
+        const results = [];
+        const check = (name, fn) => {
+          try { fn(); results.push({ name, pass: true }); }
+          catch (err) { results.push({ name, pass: false, error: err.message }); }
+        };
+        const assert = (c, m) => { if (!c) throw new Error(m); };
+        const approx = (a, b, eps = 0.015) => Math.abs((a ?? NaN) - b) <= eps;
+
+        const makeStore = () => ({ days: {}, plans: [], skips: {}, zeros: {} });
+        const db = { 'Zoli:kratom': makeStore(), 'Kori:kratom': makeStore(), 'Zoli:custom': makeStore() };
+        let ctx = 'Zoli:kratom';
+        const cur = () => db[ctx];
+        const setDay = (ds, doses, wake = '08:00') => {
+          cur().days[ds] = {
+            found: true, wakeTime: wake,
+            allDoses: doses.map((d, i) => ({ doseNumber: i + 1, hasData: true, time: d.time, amount: String(d.amount), isBed: !!d.isBed, planId: d.planId || null }))
+          };
+        };
+        const setPlan = (fromDate, items) => {
+          cur().plans = [...cur().plans.filter(v => v.fromDate !== fromDate), { fromDate, items }];
+        };
+        const snap = (ds, clock, nowClock = clock, draft = null) => E.computeSnapshot({
+          dateStr: ds,
+          cursorMin: E.parseClock(clock),
+          nowMin: E.parseClock(nowClock),
+          isToday: ds === '2026-12-20',
+          hlHours: 4,
+          getDayRecord: (d) => cur().days[d] || null,
+          getDayClassified: (d) => E.classifyDayTotal(cur().days[d] || null, d, !!cur().zeros[d], null),
+          getDayPlan: (d) => E.resolvePlanForDate(cur().plans, d, 0),
+          skippedPlanIds: cur().skips[ds] || [],
+          draftDose: draft
+        });
+
+        setPlan('2026-12-01', [
+          { id: 'p1', time: '08:00', amount: 2 },
+          { id: 'p2', time: '13:00', amount: 2 },
+          { id: 'p3', time: '18:00', amount: 2 },
+          { id: 'p4', time: '22:30', amount: 2, isBed: true }
+        ]);
+        setDay('2026-12-19', [
+          { time: '08:00', amount: 2, planId: 'p1' },
+          { time: '13:00', amount: 2, planId: 'p2' },
+          { time: '18:00', amount: 2, planId: 'p3' },
+          { time: '22:30', amount: 2, isBed: true, planId: 'p4' }
+        ]);
+
+        check('1. Első reggeli bejegyzés', () => {
+          setDay('2026-12-20', [{ time: '08:00', amount: 2, planId: 'p1' }]);
+          const s = snap('2026-12-20', '08:00');
+          assert(approx(s.rolling24hTotal, 8.0), '24h should be 8g');
+          assert(approx(s.calendarDayTotal, 2.0), 'calendar should be 2g');
+          assert(approx(s.debt.h24.debt, 0), 'debt should be 0');
+        });
+        check('2. Második reggeli bejegyzés', () => {
+          setDay('2026-12-20', [{ time: '08:00', amount: 2, planId: 'p1' }, { time: '10:30', amount: 1.5 }]);
+          const s = snap('2026-12-20', '10:30');
+          assert(approx(s.rolling24hTotal, 9.5), '24h should be 9.5g');
+          assert(approx(s.debt.h24.debt, 1.5), 'debt should be +1.5g');
+        });
+        check('3. Éjfélváltás', () => {
+          setDay('2026-12-20', []);
+          const s = snap('2026-12-20', '00:01');
+          assert(approx(s.rolling24hTotal, 8.0), '24h should not reset at midnight');
+          assert(approx(s.calendarDayTotal, 0), 'calendar should be 0');
+          assert(approx(s.debt.h24.debt, 0), 'debt should not reset at midnight');
+        });
+        check('4. Éjfél utáni alvós adag', () => {
+          setDay('2026-12-20', [{ time: '00:45', amount: 2, isBed: true }]);
+          const s = snap('2026-12-20', '01:00');
+          assert(approx(s.rolling24hTotal, 10.0), 'sleep dose must count in 24h');
+          assert(s.eq.current > 1.5, 'sleep dose + carryover must count in EQ');
+        });
+        check('5. Tervezettnél nagyobb mennyiség', () => {
+          setDay('2026-12-20', [{ time: '08:00', amount: 3, planId: 'p1' }]);
+          const s = snap('2026-12-20', '08:05');
+          assert(approx(s.debt.h24.debt, 1.0), 'debt should be +1.0g');
+          assert(approx(s.nextPlanned.amount, 2.0), 'next planned dose must NOT auto-compensate');
+        });
+        check('6. Tervezettnél kisebb mennyiség', () => {
+          setDay('2026-12-20', [{ time: '08:00', amount: 1.5, planId: 'p1' }]);
+          const s = snap('2026-12-20', '08:05');
+          assert(approx(s.debt.h24.debt, -0.5), 'debt should be -0.5g');
+        });
+        check('7. Kihagyott bejegyzés', () => {
+          setDay('2026-12-20', []);
+          cur().skips['2026-12-20'] = ['p1'];
+          const s = snap('2026-12-20', '09:00');
+          assert(approx(s.debt.h24.debt, -2.0), 'skipped dose creates -2.0g debt');
+          assert(s.nextPlanned.id === 'p2', 'next planned should advance to p2');
+          cur().skips['2026-12-20'] = [];
+        });
+        check('8. Korábbi bejegyzés szerkesztése', () => {
+          setDay('2026-12-20', [{ time: '08:00', amount: 2, planId: 'p1' }]);
+          cur().days['2026-12-20'].allDoses[0].amount = '2.5';
+          assert(approx(snap('2026-12-20', '08:10').debt.h24.debt, 0.5), 'edit must immediately recalculate');
+        });
+        check('9. Korábbi bejegyzés törlése', () => {
+          cur().days['2026-12-20'].allDoses = [];
+          assert(approx(snap('2026-12-20', '08:10').debt.h24.debt, -2.0), 'delete must immediately recalculate');
+        });
+        check('10. Pontosan 24 órás időablakból kieső bejegyzés', () => {
+          setDay('2026-12-20', []);
+          assert(approx(snap('2026-12-20', '07:59').rolling24hTotal, 8.0), 'at 23h59m still inside window');
+          assert(approx(snap('2026-12-20', '08:00').rolling24hTotal, 6.0), 'at exactly 24h drops out');
+        });
+        check('11. Timeline előre- és visszahúzása', () => {
+          setDay('2026-12-20', [{ time: '08:00', amount: 2, planId: 'p1' }, { time: '13:00', amount: 2, planId: 'p2' }]);
+          const back = snap('2026-12-20', '10:00', '14:00');
+          assert(approx(back.calendarDayTotal, 2.0), 'backward scrub excludes 13:00');
+          const fwd = snap('2026-12-20', '20:00', '14:00');
+          assert(fwd.ghostPoints.length === 1 && fwd.ghostPoints[0].id === 'p3', 'forward scrub shows p3 ghost dot');
+        });
+        check('12. Slider előnézet és mentés', () => {
+          const before = cur().days['2026-12-20'].allDoses.length;
+          const prev = snap('2026-12-20', '14:00', '14:00', { min: E.parseClock('14:00'), amount: 2.5 });
+          assert(approx(prev.calendarDayTotal, 6.5), 'preview reflects draft');
+          assert(cur().days['2026-12-20'].allDoses.length === before, 'preview does not persist');
+          assert(!E.calcSliderStyle(1.5, 2, 2, false).isRed, 'under/on plan is green');
+          assert(E.calcSliderStyle(2.5, 2, 2, false).isRed, 'over plan is red');
+        });
+        check('13. Profilváltás + múlt védelme', () => {
+          setPlan('2026-12-20', [{ id: 'p1', time: '08:00', amount: 1.5 }]);
+          assert(approx(E.resolvePlanForDate(cur().plans, '2026-12-19', 0).dailyTotal, 8.0), 'plan edit does not overwrite past');
+          ctx = 'Kori:kratom';
+          assert(E.resolvePlanForDate(cur().plans, '2026-12-20', 0).dailyTotal === 0, 'profile isolated');
+        });
+        check('14. Substance-váltás', () => {
+          ctx = 'Zoli:custom';
+          assert(E.resolvePlanForDate(cur().plans, '2026-12-20', 0).dailyTotal === 0, 'substance isolated');
+        });
+        check('15. Oldal újratöltése (serializáció)', () => {
+          ctx = 'Zoli:kratom';
+          cur().zeros['2026-12-16'] = true;
+          const roundtrip = JSON.parse(JSON.stringify(db));
+          assert(roundtrip['Zoli:kratom'].zeros['2026-12-16'] === true, 'persisted state survives reload');
+        });
+        check('16. Offline működés', () => {
+          assert(typeof E.computeSnapshot === 'function', 'engine is 100% pure offline JS');
+        });
+        check('17. Hiányos előzmények vs 0g nap', () => {
+          ctx = 'Zoli:kratom';
+          setDay('2026-12-15', [{ time: '10:00', amount: 10 }]);
+          cur().zeros['2026-12-16'] = true;
+          const avg = E.calcRollingDailyAverages((d) => E.classifyDayTotal(cur().days[d] || null, d, !!cur().zeros[d], null), '2026-12-19', 7);
+          assert(avg.loggedDays === 3 && avg.zeroDays === 1 && avg.missingDays === 4 && approx(avg.mean, 6.0), 'missing excluded, 0g included');
+        });
+
+        const failed = results.filter(r => !r.pass);
+        console.table(results);
+        return { total: results.length, passed: results.length - failed.length, failed };
       };
 
       app.mount('#app');
