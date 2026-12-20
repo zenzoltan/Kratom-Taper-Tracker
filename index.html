@@ -14023,8 +14023,30 @@
             refillRateDraft.value = null;
             syncQuitDaysFromStep();
             autoSaveSettings('rate');
+
+            // Also calibrate Active avg and Active max to today's actual levels (rounded up slightly so today stays green).
+            const date = doseDate.value || todayStr;
+            const profile = sheetName.value;
+            const dt = activeDayType.value;
+            const effectiveDate = getEffectiveDateForMode(date, getModeSettings(profile, dt, date));
+            const avgRaw = Number.isFinite(rollingHome.value) && rollingHome.value > 0 ? rollingHome.value : activeTodaySummary.value?.average;
+            const peakRaw = activeTodaySummary.value?.peak;
+            const avgVal = Number.isFinite(avgRaw) && avgRaw > 0 ? Math.ceil(avgRaw * 100) / 100 : null;
+            const peakVal = Number.isFinite(peakRaw) && peakRaw > 0 ? Math.ceil(peakRaw * 100) / 100 : null;
+            if (avgVal !== null) {
+              activeTargetDraft.avg = null;
+              queueDoseMeta(activeGoalPrefix('avg', profile, dt) + date, { anchor: { date, effectiveDate, amount: avgVal } });
+            }
+            if (peakVal !== null) {
+              activeTargetDraft.max = null;
+              queueDoseMeta(activeGoalPrefix('max', profile, dt) + date, { anchor: { date, effectiveDate, amount: peakVal } });
+            }
+
             const finalDaily = mappedRate * dayHours;
-            calibrateFeedback.value = `${formatRate(finalDaily / 24)} (${formatMass(finalDaily)}/day · ${source})`;
+            const parts = [`${formatRate(finalDaily / 24)} (${formatMass(finalDaily)}/d)`];
+            if (avgVal !== null) parts.push(`Avg ${formatMass(avgVal)}`);
+            if (peakVal !== null) parts.push(`Max ${formatMass(peakVal)}`);
+            calibrateFeedback.value = `${parts.join(' · ')} · ${source}`;
             setTimeout(() => { if (calibrateFeedback.value) calibrateFeedback.value = ''; }, 5000);
           };
 
