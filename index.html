@@ -2785,7 +2785,7 @@
          browser chrome is absent. Use the full large viewport in standalone
          mode and reserve only enough space for the home indicator itself. */
       html.ios-layout body {
-        --nav-bottom-inset: max(6px, calc(env(safe-area-inset-bottom, 0px) - 24px));
+        --nav-bottom-inset: max(16px, calc(env(safe-area-inset-bottom, 0px) - 14px));
         --main-nav-height: calc(39px + var(--nav-bottom-inset));
         padding-bottom: 0;
       }
