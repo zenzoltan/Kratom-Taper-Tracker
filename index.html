@@ -3206,6 +3206,10 @@
             >
               <span class="timeline-next-max-label">{{ timelineNextMaxPosition.time }}</span>
             </div>
+            <div v-if="visibleInspectedGhost" class="timeline-zero-line" :style="{left:visibleInspectedGhost.percent+'%'}" aria-hidden="true"></div>
+            <div v-if="visibleInspectedGhost" class="timeline-dot ghost" :style="{left:visibleInspectedGhost.percent+'%',width:visibleInspectedGhost.size+'px',height:visibleInspectedGhost.size+'px'}" :title="'Previously inspected preview '+visibleInspectedGhost.time">
+              <span class="timeline-ghost-label">Preview {{ visibleInspectedGhost.time }}</span>
+            </div>
             <div v-for="marker in ghostTimelineDots.filter(d => d.pinned)" :key="'pinned-line-'+marker.time"
               class="timeline-zero-line" :style="{left:marker.percent+'%'}" aria-hidden="true"></div>
             <div v-if="timelineScrubPercent !== null" class="timeline-wake-line" :style="{ left: timelineScrubPercent + '%' }"></div>
@@ -6225,6 +6229,14 @@
           const timelineScrubTime = ref(null);
           const isScrubbingPast = ref(false);
           const ghostTimelineDots = ref([]);
+          // A display-only bookmark of the already inspected preview, not a planned dose.
+          const inspectedTimelineGhost = ref(null);
+          const visibleInspectedGhost=computed(()=>{
+            nowTick.value;
+            const dot=inspectedTimelineGhost.value,now=new Date();
+            return dot && !timelineScrubTime.value && !isUserModified.value && doseDate.value===getTodayDateStr() && dot.minute>now.getHours()*60+now.getMinutes() ? dot : null;
+          });
+          Vue.watch([doseDate,sheetName,activeDayType,stats,settingsVersion,historyCacheVersion],()=>{inspectedTimelineGhost.value=null;},{deep:true,flush:'sync'});
           let isScrubbingTimeline = false;
           let timelineManualDraft=null;
 
@@ -8910,7 +8922,7 @@
 
           const onTimelinePointerDown = (e) => {
             if(homeReordering.value||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
-            if(useActiveTracking)ghostTimelineDots.value=[];
+            if(useActiveTracking){ghostTimelineDots.value=[];inspectedTimelineGhost.value=null;}
             timelineManualDraft=isUserModified.value?amount.value:null;
             isScrubbingTimeline = true;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
@@ -8924,6 +8936,8 @@
 
           const onTimelinePointerUp = (e) => {
             if (!isScrubbingTimeline) return;
+            const inspected=useActiveTracking&&!isUserModified.value?ghostTimelineDots.value.find(d=>d.pinned):null;
+            if(inspected)inspectedTimelineGhost.value={...inspected};
             isScrubbingTimeline = false;
             isScrubbingPast.value = false;
             selectedTimelineDot.value = null;
@@ -14430,7 +14444,7 @@
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
-            timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, timelineHourLabels,
+            timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, visibleInspectedGhost, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
             eodProjectionText, eodProjectionColor, shiftDate, formattedDoseDate,
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
