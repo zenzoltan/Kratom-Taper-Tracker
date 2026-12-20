@@ -2992,7 +2992,11 @@
           <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')">
             <span class="stat-tile-label">{{ useActiveTracking ? 'Active level' : 'Rate' }}</span>
             <span class="stat-tile-value" :style="{ color: useActiveTracking ? estBlue : homeTiles.rateColor }">{{ useActiveTracking ? activeLevelText(timelineActiveAmount) : homeTiles.rate }}</span>
-            <span class="stat-tile-sub">Target: {{ useActiveTracking ? (activeLevelTarget===null?'7d data needed':activeLevelText(activeLevelTarget)) : formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+            <template v-if="useActiveTracking">
+              <span class="stat-tile-sub" :style="{color:activeAvgExceeded?'#ef5350':undefined}">Avg: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+              <span class="stat-tile-sub" style="margin-top:0" :style="{color:activeMaxExceeded?'#ef5350':undefined}">Max: {{ activeLevelText(activeMaxTarget) }}</span>
+            </template>
+            <span v-else class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
           <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile clickable" @click="openTileInfo('elapsed')">
             <span class="stat-tile-label">Elapsed</span>
@@ -3036,7 +3040,7 @@
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile clickable" @click="showTileRangeModal = true">
             <span class="stat-tile-label">On target</span>
             <span class="stat-tile-value" :style="{ color: useActiveTracking ? activeOnTarget.color : homeTiles.onTarget.color }">{{ useActiveTracking ? activeOnTarget.text : homeTiles.onTarget.text }}</span>
-            <span class="stat-tile-sub">{{ useActiveTracking ? 'Time below target' : 'Over: '+homeTiles.over }}</span>
+            <span class="stat-tile-sub">{{ useActiveTracking ? (activeMaxTarget!==null?'Time below max':'Time below avg.') : 'Over: '+homeTiles.over }}</span>
           </div>
           <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">  
             <div  
@@ -3119,6 +3123,7 @@
           </div>
             <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
             <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
+              <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Estimated maximum goal"/>
               <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Active reference target, not a safety limit"/>
               <path
                 :d="timelineHalfLifePath.fill"
@@ -3547,6 +3552,7 @@
                       <text x="32" :y="tick.y + 3" text-anchor="end" fill="#777" font-size="8.5">{{ tick.label }}</text>
                     </g>
                     <path v-if="progressHistoryChart.targetPath" :d="progressHistoryChart.targetPath" fill="none" :stroke="greenMain" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4,2"/>
+                    <path v-if="useActiveTracking && progressHistoryChart.maxTargetPath" :d="progressHistoryChart.maxTargetPath" fill="none" stroke="#ffb74d" stroke-width="1.5" stroke-dasharray="4,2"/>
                     <path v-if="useActiveTracking && progressHistoryChart.peakPath" :d="progressHistoryChart.peakPath" fill="none" stroke="#ffb74d" stroke-width="1.2" stroke-linejoin="round"/>
                     <path v-if="progressHistoryChart.actualPath" :d="progressHistoryChart.actualPath" fill="none" :stroke="estBlue" stroke-width="2" stroke-linejoin="round"/>
                     <circle v-for="p in progressHistoryChart.actualPoints" :key="p.date" :cx="p.x" :cy="p.actualY" r="2" :fill="estBlue"/>
@@ -3560,9 +3566,10 @@
                   </svg>
                   <div v-else class="chart-empty" style="padding: 10px 0;">{{ useActiveTracking ? 'No logged dose history for this month.' : 'No recorded rate or plan for this month.' }}</div>
                   <div class="mini-svg-meta" v-if="progressHistoryChart.hasData">
-                    <span :style="{ color: greenMain }">— Plan<span v-if="progressChartSelection">: <strong :style="{ color: greenMain }">{{ progressChartSelection.targetText }}</strong></span></span>
+                    <span :style="{ color: greenMain }">— {{ useActiveTracking ? 'Avg goal' : 'Plan' }}<span v-if="progressChartSelection">: <strong :style="{ color: greenMain }">{{ progressChartSelection.targetText }}</strong></span></span>
                     <span :style="{ color: estBlue }">— {{ useActiveTracking ? 'Avg.' : 'Actual' }}<span v-if="progressChartSelection">: <strong :style="{ color: estBlue }">{{ progressChartSelection.actualText }}</strong></span></span>
                     <span v-if="useActiveTracking" style="color:#ffb74d">— Peak<span v-if="progressChartSelection">: {{ progressChartSelection.peakText }}</span></span>
+                    <span v-if="useActiveTracking && progressHistoryChart.maxTargetPath" style="color:#ffb74d">╌ Max goal<span v-if="progressChartSelection">: {{ progressChartSelection.maxTargetText }}</span></span>
                   </div>
                 </div>
                 <div class="progress-saved-footer">
@@ -3877,6 +3884,19 @@
             </div>
           </div>
 
+          <div v-if="useActiveTracking" class="modal-inputs-row">
+            <div v-for="kind in ['avg','max']" :key="kind" class="modal-input-block">
+              <label :for="'activeTargetInput-'+kind">Active {{ kind }} ({{ unitLabel }} eq.)</label>
+              <input :id="'activeTargetInput-'+kind" type="text" class="modal-num-input" inputmode="numeric" enterkeyhint="done"
+                :value="activeTargetSettingDisplay(kind)" placeholder="—"
+                @focus="beginActiveTargetEdit(kind,$event)" @input="onActiveTargetInput(kind,$event)"
+                @blur="finishActiveTargetEdit(kind,$event)" @keydown.enter.prevent="$event.target.blur()">
+            </div>
+          </div>
+          <div v-if="useActiveTracking" class="stash-meta" style="margin:0 0 8px">
+            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off.
+            <span v-if="activeMaxTarget!==null && activeLevelTarget!==null && activeMaxTarget<activeLevelTarget" style="color:#ffb74d"> Max is below avg.</span>
+          </div>
           <div class="modal-inputs-row">
             <div class="modal-input-block">
               <label for="settingsPriceFtInput">Price ({{ settingsForm.currency }})</label>
@@ -4057,7 +4077,9 @@
             <button type="button" class="range-tab" :class="{ active: tileRange === 90 }" @click="setTileRange(90, false)">90d</button>
           </div>
           <div v-if="useActiveTracking" class="tile-info-list" style="margin-bottom:0">
-            <div class="tile-info-row"><span class="tile-info-lbl">Time below reference ({{ tileRange }}d)</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeRangeSummary.text }}</span></div>
+            <div class="tile-info-row"><span class="tile-info-lbl">Time below goal ({{ tileRange }}d)</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeRangeSummary.text }}</span></div>
+            <div class="tile-info-row"><span class="tile-info-lbl">Days over avg. goal</span><span class="tile-info-val">{{ activeRangeSummary.avgOver }} / {{ activeRangeSummary.avgDays }}</span></div>
+            <div class="tile-info-row"><span class="tile-info-lbl">Days over max. goal</span><span class="tile-info-val">{{ activeRangeSummary.maxOver }} / {{ activeRangeSummary.maxDays }}</span></div>
             <div class="tile-info-row"><span class="tile-info-lbl">Time with reference data</span><span class="tile-info-val">{{ Math.round(activeRangeSummary.minutes/60) }} h</span></div>
             <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
             <div class="stash-meta">A reference for trends, not a measured blood level.</div>
@@ -4102,13 +4124,12 @@
           <template v-if="useActiveTracking && activeTileInfoModal === 'rate'">
             <div class="tile-info-list">
               <div class="tile-info-row"><span class="tile-info-lbl">Active now / end of day</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(timelineActiveAmount) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Reference target</span><span class="tile-info-val">{{ activeLevelText(activeLevelTarget) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Day average</span><span class="tile-info-val">{{ activeLevelText(activeTodaySummary?.average) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Day peak</span><span class="tile-info-val">{{ activeLevelText(activeTodaySummary?.peak) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Day average / goal</span><span class="tile-info-val" :style="{color:activeAvgExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.average) }} / {{ activeLevelText(activeLevelTarget) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Day peak / goal</span><span class="tile-info-val" :style="{color:activeMaxExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.peak) }} / {{ activeLevelText(activeMaxTarget) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Previous 7d avg.</span><span class="tile-info-val">{{ activeLevelText(activePrevious7) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
             </div>
-            <div class="stash-meta">{{ activeTrackingBaseline ? 'Reference starts from seven logged days, then follows your max-dose taper.' : 'Seven previous logged days are needed to set the reference.' }} Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
+            <div class="stash-meta">Set average and maximum goals in Settings. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
           </template>
           <template v-else-if="activeTileInfoModal === 'elapsed'">
             <div class="tile-info-list" style="margin-bottom: 0;">
@@ -7566,15 +7587,82 @@
             const key='taper_active_baseline_v1_'+sheetName.value;
             if(!safeStorageGet(key,true)&&safeStorageSet(key,b))activeBaselineVersion.value++;
           };
-          const activeTargetForDate = (date,mode=null) => {
+          // Each goal has an independent dated anchor; editing dose, sleep or
+          // the other goal cannot reset its progress.
+          const activeGoalPrefix=(kind,profile,dt)=>doseMetaPrefix+'ACTIVE_'+kind.toUpperCase()+'_'+getSettingsKey(profile,dt)+'_';
+          const activeGoalAnchor=(kind,date,profile,dt)=>{
+            const prefix=activeGoalPrefix(kind,profile,dt);
+            const keys=Object.keys(cloudSettings.value||{}).filter(k=>k.startsWith(prefix)&&validMetaDate(k.slice(prefix.length))&&k.slice(prefix.length)<=date).sort();
+            const a=cloudSettings.value[keys.at(-1)]?.anchor;
+            return a&&validMetaDate(a.date)&&(a.amount===null||(Number.isFinite(a.amount)&&a.amount>=0))?a:null;
+          };
+          const activeGoalValue=(anchor,date,profile,dt)=>{
+            const dayNumber=d=>Math.round(Date.parse(d+'T00:00:00Z')/86400000);
+            const dayString=n=>new Date(n*86400000).toISOString().slice(0,10);
+            const start=dayNumber(anchor.date)+1,end=dayNumber(date)+1;
+            let amount=anchor.amount,phase=0;
+            // Apply each historical schedule only to its own elapsed days.
+            // Pauses do not accumulate missed reductions on release.
+            const raw=cloudSettings.value[getSettingsKey(profile,dt)];
+            const history=getNormalizedModeHistory(profile,raw);
+            const boundaries=[start,end];
+            for(const h of [raw,...history].filter(Boolean)){
+              for(const n of [dayNumber(h.fromDate),dayNumber(h.holdDate)+1,dayNumber(h.holdUntil)+1])
+                if(n>start&&n<end)boundaries.push(n);
+            }
+            const sorted=[...new Set(boundaries)].sort((a,b)=>a-b);
+            for(let i=1;i<sorted.length&&end>start;i++){
+              const d=dayString(sorted[i-1]),mode=getModeSettings(profile,dt,d);
+              if(getEffectiveDateForMode(d,mode)!==d)continue;
+              const interval=getStepDays(profile,dt,d);
+              phase+=sorted[i]-sorted[i-1];
+              const steps=Math.floor(phase/interval);
+              phase%=interval;
+              amount=getDropMode(profile,dt,d)==='pct'
+                ? amount*Math.pow(1-getStepDropPct(profile,dt,d)/100,steps)
+                : Math.max(0,amount-steps*getStepDrop(profile,dt,d));
+            }
+            return Math.max(0,Math.round(amount*1000)/1000);
+          };
+          const activeTargetForDate = (date,mode=null,kind='avg') => {
+            if(!useActiveTracking)return null;
+            const profile=sheetName.value,dt=mode||normalizeDayType(profile,date,activeDayData(date)?.dayType);
+            const anchor=activeGoalAnchor(kind,date,profile,dt);
+            if(anchor&&anchor.amount!==null)return activeGoalValue(anchor,date,profile,dt);
+            if(kind==='max')return null;
             const b=activeTrackingBaseline.value;
             if(!b||date<b.date)return null;
-            const dt=mode||normalizeDayType(sheetName.value,date,activeDayData(date)?.dayType);
-            const base=b.caps?.[dt]??getDoseCap(b.date,sheetName.value,dt);
-            const cap=getDoseCap(date,sheetName.value,dt);
-            return base>0&&Number.isFinite(cap)?b.average*Math.max(0,Math.min(1,cap/base)):null;
+            return activeGoalValue({date:b.date,amount:b.average},date,profile,dt);
           };
           const activeLevelTarget=computed(()=>activeTargetForDate(doseDate.value,activeDayType.value));
+          const activeMaxTarget=computed(()=>activeTargetForDate(doseDate.value,activeDayType.value,'max'));
+          const activeTargetDraft=reactive({avg:null,max:null});
+          const activeTargetSettingDisplay=kind=>{
+            const value=kind==='avg'?activeLevelTarget.value:activeMaxTarget.value;
+            return activeTargetDraft[kind]!==null?activeTargetDraft[kind]:value===null?'':formatDisplayAmountStr(value.toFixed(isMg.value?3:2));
+          };
+          const beginActiveTargetEdit=(kind,e)=>{
+            activeTargetDraft[kind]=activeTargetSettingDisplay(kind);
+            e?.target?.select?.();
+          };
+          const onActiveTargetInput=(kind,e)=>{activeTargetDraft[kind]=e.target.value;};
+          const finishActiveTargetEdit=(kind,e)=>{
+            const raw=activeTargetDraft[kind];
+            activeTargetDraft[kind]=null;
+            if(raw===null)return;
+            const date=doseDate.value||getTodayDateStr(),profile=sheetName.value,dt=activeDayType.value;
+            const current=activeTargetSettingDisplay(kind);
+            if(raw===current)return;
+            const val=String(raw).trim();
+            if(val&&!/^\d+(?:[.,]\d*)?$/.test(val))return;
+            const parsed=val?(!isMg.value&&/[.,]/.test(val)?val.replace(',','.'):parseUserMassInputToGramStr(val)):'';
+            const amount=val?Number(parsed):null;
+            if(val&&(!parsed||!Number.isFinite(amount)||amount<0))return;
+            const previous=kind==='avg'?activeLevelTarget.value:activeMaxTarget.value;
+            if(amount!==null&&previous!==null&&Math.abs(amount-previous)<0.000001)return;
+            const effectiveDate=getEffectiveDateForMode(date,getModeSettings(profile,dt,date));
+            queueDoseMeta(activeGoalPrefix(kind,profile,dt)+date,{anchor:{date,effectiveDate,amount}});
+          };
           const activeDailyGramTarget=computed(()=>getDailyTargetRate(doseDate.value,sheetName.value,activeDayType.value)*(16+getBufferHoursForDay(sheetName.value,activeDayType.value)));
           const activeDailyRemaining = (data=stats.value) => !useActiveTracking||getOvernightCarryContext(data)?Infinity:activeDailyGramTarget.value-(data?.allDoses||[]).filter(d=>d.hasData&&parseTimeToMinutes(d.time)!==null&&getParsedAmount(d.amount)>0).reduce((sum,d)=>sum+getParsedAmount(d.amount),0);
           const activeLevelText = n => Number.isFinite(n)?'≈'+formatMass(n):'—';
@@ -7586,6 +7674,8 @@
             return activeLevelText(calcActiveLevelAtMinute(model.combined,m,model.hl));
           };
           const activeTodaySummary=computed(()=>activeDaySummary(doseDate.value));
+          const activeAvgExceeded=computed(()=>activeLevelTarget.value!==null&&activeTodaySummary.value!==null&&activeTodaySummary.value.average>activeLevelTarget.value);
+          const activeMaxExceeded=computed(()=>activeMaxTarget.value!==null&&((activeTodaySummary.value?.peak??0)>activeMaxTarget.value||(timelineActiveAmount.value??0)>activeMaxTarget.value));
           const activePrevious7=computed(()=>{
             const ds=Array.from({length:7},(_,i)=>activeDaySummary(getDateStrOffset(i+1,doseDate.value))).filter(Boolean);
             return ds.length?ds.reduce((s,d)=>s+d.average,0)/ds.length:null;
@@ -7604,18 +7694,20 @@
             return below;
           };
           const activeTargetRange = (days,refDate=getTodayDateStr())=>{
-            let minutes=0,below=0;
+            let minutes=0,below=0,avgDays=0,avgOver=0,maxDays=0,maxOver=0;
             for(let i=0;i<days;i++){
-              const date=getDateStrOffset(i,refDate),d=activeDaySummary(date),target=activeTargetForDate(date);
-              const b=activeTimeBelow(d,target);
+              const date=getDateStrOffset(i,refDate),d=activeDaySummary(date),avg=activeTargetForDate(date),max=activeTargetForDate(date,null,'max');
+              if(d&&avg!==null){avgDays++;if(d.average>avg)avgOver++;}
+              if(d&&max!==null){maxDays++;if(d.peak>max)maxOver++;}
+              const b=activeTimeBelow(d,max??avg);
               if(b!==null){minutes+=d.minutes;below+=b;}
             }
             const pct=minutes?Math.round(below/minutes*100):null;
-            return {text:pct===null?'—':pct+'%',color:pct===null?'#888':estBlue.value,minutes,below};
+            return {text:pct===null?'—':pct+'%',color:pct===null?'#888':estBlue.value,minutes,below,avgDays,avgOver,maxDays,maxOver};
           };
           const activeOnTarget=computed(()=>{
-            const d=activeTodaySummary.value,b=activeTimeBelow(d,activeLevelTarget.value);
-            return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:estBlue.value};
+            const d=activeTodaySummary.value,b=activeTimeBelow(d,activeMaxTarget.value??activeLevelTarget.value);
+            return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:activeAvgExceeded.value||activeMaxExceeded.value?'#ef5350':estBlue.value};
           });
           const activeRangeSummary=computed(()=>activeTargetRange(tileRange.value,doseDate.value));
           const activeProgress30d=computed(()=>activeTargetRange(30,progressRefDate.value||getTodayDateStr()));
@@ -7662,7 +7754,7 @@
                 if (peakLvl > maxLvl) maxLvl = peakLvl;
               }
             }
-            if(useActiveTracking && activeLevelTarget.value!==null)maxLvl=Math.max(maxLvl,activeLevelTarget.value);
+            if(useActiveTracking)maxLvl=Math.max(maxLvl,activeLevelTarget.value??0,activeMaxTarget.value??0);
             if (maxLvl <= 0.01 || samples.length < 2) return null;
             const pts = samples.map(s => {
               const y = 16 - (s.lvl / maxLvl) * 14.5;
@@ -7672,7 +7764,8 @@
             return {
               fill: `M ${xStart},16 L ${pts.join(' L ')} L 100,16 Z`,
               stroke: `M ${pts.join(' L ')}`,
-              targetY:useActiveTracking&&activeLevelTarget.value!==null?16-activeLevelTarget.value/maxLvl*14.5:null
+              targetY:useActiveTracking&&activeLevelTarget.value!==null?16-activeLevelTarget.value/maxLvl*14.5:null,
+              maxTargetY:useActiveTracking&&activeMaxTarget.value!==null?16-activeMaxTarget.value/maxLvl*14.5:null
             };
           });
 
@@ -8357,7 +8450,7 @@
               }
             }
 
-            if(useActiveTracking&&activeLevelTarget.value!==null)hlMaxLvl=Math.max(hlMaxLvl,activeLevelTarget.value);
+            if(useActiveTracking)hlMaxLvl=Math.max(hlMaxLvl,activeLevelTarget.value??0,activeMaxTarget.value??0);
             const rawDots = [];
             validDoses.forEach((d, index) => {
               const dM = parseTimeToMinutes(d.time);
@@ -10849,6 +10942,7 @@
 
             settingsForm.notifications = getNotificationsEnabledForMode(sheetName.value, activeDayType.value);
             finishBedDoseEdit();
+            activeTargetDraft.avg=activeTargetDraft.max=null;
             showSettingsModal.value = true;
           };
 
@@ -13167,7 +13261,7 @@
             const days = dates.map(date => {
               if(useActiveTracking){
                 const summary=activeDaySummary(date);
-                return {date,target:activeTargetForDate(date),actual:summary?.average??null,peak:summary?.peak??null};
+                return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:summary?.average??null,peak:summary?.peak??null};
               }
               const rec = records.get(date);
               const cached = date <= today
@@ -13198,7 +13292,7 @@
               }
               return { date, target, actual };
             });
-            const values = days.flatMap(d => [d.target, d.actual, d.peak]).filter(v => Number.isFinite(v));
+            const values = days.flatMap(d => [d.target, d.actual, d.peak,d.maxTarget]).filter(v => Number.isFinite(v));
             const highest = Math.max(0.1, ...values);
             // Zero baseline and readable tick marks, shared by both series.
             const rawStep = highest * 1.08 / 4;
@@ -13212,6 +13306,7 @@
               actualY:d.actual===null ? null : yFor(d.actual),
               targetText:d.target===null ? '—' : useActiveTracking?activeLevelText(d.target):formatRate(d.target, 3),
               actualText:d.actual===null ? '—' : useActiveTracking?activeLevelText(d.actual):formatRate(d.actual, 3),
+              maxTargetY:Number.isFinite(d.maxTarget)?yFor(d.maxTarget):null,maxTargetText:activeLevelText(d.maxTarget),
               peakY:Number.isFinite(d.peak)?yFor(d.peak):null,peakText:activeLevelText(d.peak) }));
             const buildPath = (key, stepped) => {
               let path = '', prev = null;
@@ -13232,7 +13327,7 @@
             const isolatedTargets = points.filter((p,i)=>p.targetY!==null &&
               (i===0 || points[i-1].targetY===null) && (i===points.length-1 || points[i+1].targetY===null));
             return { hasData:values.length>0, referenceHasPlan, first, last:dates[dayCount-1], points, yTicks, xTicks,
-              targetPath:buildPath('targetY', true), actualPath:buildPath('actualY', false), peakPath:useActiveTracking?buildPath('peakY',false):'',
+              targetPath:buildPath('targetY', true), actualPath:buildPath('actualY', false), peakPath:useActiveTracking?buildPath('peakY',false):'', maxTargetPath:useActiveTracking?buildPath('maxTargetY',true):'',
               actualPoints:points.filter(p=>p.actualY!==null), isolatedTargets };
           });
 
@@ -13697,7 +13792,7 @@
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
