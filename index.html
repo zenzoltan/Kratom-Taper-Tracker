@@ -3186,6 +3186,15 @@
                 :stroke-width="themeMode === 'light' ? '1.15' : '0.8'"
                 vector-effect="non-scaling-stroke"
               />
+              <path
+                v-if="timelineHalfLifePath.projStroke"
+                :d="timelineHalfLifePath.projStroke"
+                fill="none"
+                :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'"
+                stroke-width="1"
+                stroke-dasharray="3,2"
+                vector-effect="non-scaling-stroke"
+              />
             </svg>
             <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
             <div v-if="timelineZeroDebtPosition" class="timeline-zero-line" :style="timelineZeroDebtPosition"></div>
@@ -7960,8 +7969,20 @@
             const change=b&&avg!==null&&ref>=b.date?Math.round((1-avg/b.average)*100):null;
             return {start:b&&ref>=b.date?b.average:null,avg,peak,target,change,count:days.length};
           });
+          const timelineDraft=computed(()=>{
+            nowTick.value;
+            if(!useActiveTracking||isPuff.value||isPastDate.value||doseDate.value!==getTodayDateStr())return null;
+            const scrub=homeTimelineMinute.value;
+            if(scrub!==null&&!homeFutureScrub.value)return null;
+            const start=scrub!==null?scrub:parseTimeToMinutes(String(time.value||'').trim());
+            if(start===null||start>1440)return null;
+            const amt=isUserModified.value?Math.max(0,getParsedAmount(amount.value)):(activeSuggestion.value||0);
+            if(!(amt>0))return null;
+            return {_mins:start,time:String(Math.floor(start/60)).padStart(2,'0')+':'+String(start%60).padStart(2,'0'),amount:String(amt)};
+          });
           const timelineHalfLifePath = computed(() => {
-            const model=timelineActiveModel.value;
+            const draft=timelineDraft.value;
+            const model=timelineActiveModel.value||((draft&&currentHalfLife.value>0)?{hl:currentHalfLife.value,combined:[],startMin:draft._mins,hasCarryover:false,prevShifted:[]}:null);
             if(!model)return null;
             const {hl,combined,startMin,hasCarryover,prevShifted}=model;
             const minuteSet = new Set();
@@ -7988,6 +8009,13 @@
               if (lvl > maxLvl) maxLvl = lvl;
               samples.push({ x: (m / 1440) * 100, lvl });
             }
+            let projSamples=null;
+            if(draft){
+              const rows=[...combined,draft],ps=new Set();
+              for(let m=0;m<=1440;m+=15)if(m>=draft._mins)ps.add(m);
+              for(const off of [0,5,10,15,20,ABSORPTION_MIN]){const t=draft._mins+off;if(t<=1440)ps.add(t);}
+              projSamples=Array.from(ps).sort((a,b)=>a-b).map(m=>{const lvl=calcActiveLevelAtMinute(rows,m,hl);if(lvl>maxLvl)maxLvl=lvl;return {x:(m/1440)*100,lvl};});
+            }
             if (hasCarryover) {
               for (const d of prevShifted) {
                 const peakLvl = calcActiveLevelAtMinute(prevShifted, d._mins + ABSORPTION_MIN, hl);
@@ -7996,19 +8024,18 @@
             }
             if(useActiveTracking)maxLvl=Math.max(maxLvl,timelineReferences.value.avg??0,timelineReferences.value.peak??0);
             if (maxLvl <= 0.01 || samples.length < 2) return null;
-            const pts = samples.map(s => {
-              const y = 16 - (s.lvl / maxLvl) * 14.5;
-              return `${s.x.toFixed(1)},${y.toFixed(1)}`;
-            });
+            const toPt = s => `${s.x.toFixed(1)},${(16 - (s.lvl / maxLvl) * 14.5).toFixed(1)}`;
+            const pts = samples.map(toPt);
             const xStart = ((startMin / 1440) * 100).toFixed(1);
+            const hasBase = combined.length > 0 || hasCarryover;
             return {
-              fill: `M ${xStart},16 L ${pts.join(' L ')} L 100,16 Z`,
-              stroke: `M ${pts.join(' L ')}`,
+              fill: hasBase ? `M ${xStart},16 L ${pts.join(' L ')} L 100,16 Z` : '',
+              stroke: hasBase ? `M ${pts.join(' L ')}` : '',
+              projStroke: projSamples ? `M ${projSamples.map(toPt).join(' L ')}` : null,
               targetY:timelineReferences.value.avg!==null?16-timelineReferences.value.avg/maxLvl*14.5:null,
               maxTargetY:timelineReferences.value.peak!==null?16-timelineReferences.value.peak/maxLvl*14.5:null
             };
           });
-
           const cleanCounter = computed(() => {
             nowTick.value;
             settingsVersion.value;
