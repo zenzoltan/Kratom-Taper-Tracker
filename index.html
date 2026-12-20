@@ -7408,7 +7408,9 @@
               ? Math.max(0, rawDx - DOSE_DRAG_DEADZONE_PX)
               : Math.min(0, rawDx + DOSE_DRAG_DEADZONE_PX);
             const deltaRatio = (effectiveDx / rect.width) * DOSE_SLIDER_SENSITIVITY;
-            const rawVal = Math.min(currentCap.value, Math.max(0, doseDragStartVal + deltaRatio * currentCap.value));
+            // Manual log entries may exceed the configured target; keep the target as the drag scale.
+            const dragScale = currentCap.value > 0 ? currentCap.value : 1;
+            const rawVal = Math.max(0, doseDragStartVal + deltaRatio * dragScale);
             const val = Math.round(rawVal * 100) / 100;
             isUserModified.value = true;
             amount.value = val.toFixed(2);
@@ -7420,7 +7422,7 @@
             clearDoseResetTimer();
             isDraggingDose.value = true;
             doseDragStartX = e.clientX;
-            doseDragStartVal = useActiveTracking&&!isUserModified.value?(activeSuggestionShown.value?Math.min(currentCap.value,activeSuggestion.value):0):Math.min(currentCap.value, Math.max(0, getParsedAmount(amount.value)));
+            doseDragStartVal = Math.max(0, getParsedAmount(sliderValue.value));
             doseDidDrag = false;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
           };
