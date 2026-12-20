@@ -11,6 +11,15 @@
     <script>
       (function () {
         try {
+          const ios=/iPad|iPhone|iPod/i.test(navigator.userAgent||'') ||
+            (/Mac/i.test(navigator.platform||'') && Number(navigator.maxTouchPoints)>1);
+          if(ios){
+            document.documentElement.classList.add('ios-layout');
+            if(navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches)
+              document.documentElement.classList.add('ios-standalone');
+          }
+        } catch (_) {}
+        try {
           if (localStorage.getItem('taper_theme_v1') === 'light') {
             document.documentElement.classList.add('light-mode');
             var m = document.querySelector('meta[name="theme-color"]');
@@ -2772,27 +2781,30 @@
       html.light-mode .bottom-nav-btn { color: #6e6e73; }
       html.light-mode .bottom-nav-btn.active { color: #141416; }
       body { padding-bottom: var(--bottom-nav-height); }
-      /* iOS WebKit can leave fixed bars at the old keyboard viewport offset.
-         Keep the navigation in the full-height app layout instead, with one
-         bottom inset for the home indicator (rather than two reservations). */
-      @supports (-webkit-touch-callout: none) {
-        body {
-          --nav-bottom-inset: max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px));
-          --main-nav-height: calc(39px + var(--nav-bottom-inset));
-          padding-bottom: 0;
-        }
-        #app > .bottom-nav {
-          position: relative;
-          left: auto;
-          bottom: auto;
-          transform: none;
-          align-self: center;
-          flex: 0 0 var(--main-nav-height);
-          width: calc(100% + 28px);
-          margin-top: calc(-1 * clamp(6px, 1.3dvh, 12px));
-          padding-bottom: var(--nav-bottom-inset);
-        }
+      /* Installed iOS apps can report a shortened dynamic viewport even when
+         browser chrome is absent. Use the full large viewport in standalone
+         mode and reserve only enough space for the home indicator itself. */
+      html.ios-layout body {
+        --nav-bottom-inset: max(6px, calc(env(safe-area-inset-bottom, 0px) - 24px));
+        --main-nav-height: calc(39px + var(--nav-bottom-inset));
+        padding-bottom: 0;
       }
+      html.ios-standalone body {
+        height: 100vh;
+        height: max(100lvh, var(--ios-app-height, 0px));
+      }
+      html.ios-layout #app > .bottom-nav {
+        position: relative;
+        left: auto;
+        bottom: auto;
+        transform: none;
+        align-self: center;
+        flex: 0 0 var(--main-nav-height);
+        width: calc(100% + 28px);
+        margin-top: calc(-1 * clamp(6px, 1.3dvh, 12px));
+        padding: 0 0 var(--nav-bottom-inset);
+      }
+      html.ios-layout .bottom-nav-btn { padding: 0; justify-content: center; }
       .modal-overlay { padding-bottom: calc(var(--bottom-nav-height) + 13px); }
       .modal-box { max-height: calc(92dvh - var(--bottom-nav-height) - 13px); }
       .stash-page.stash-summary { overflow:hidden; overscroll-behavior:none; }
@@ -9511,6 +9523,14 @@
             applyRowsSnapshot(snapshot);
           };
 
+          const focusDoseLogField = (id,select=false,preventScroll=true) => {
+            const el=document.getElementById(id);
+            if(!el)return false;
+            try{if(isIOSLogEditing && preventScroll)el.focus({preventScroll:true});else el.focus();}catch(_){el.focus();}
+            if(select&&el.value)try{el.select();}catch(_){}
+            return true;
+          };
+          const isNativeDelete = e => String(e.inputType||'').startsWith('delete');
           const stepDeleteTableAmount = (item) => {
             const val = String(item.amount || '').trim();
             if (!val) {
@@ -9551,17 +9571,21 @@
             const digits = buildSmartTimeDigits(e.target.value);
             item.time = digits.length >= 3 ? `${digits.substring(0, 2)}:${digits.substring(2, 4)}` : digits;
             e.target.value = item.time;
-            if (!isIOSLogEditing && digits.length >= 4) {
-              const aEl = document.getElementById('t_amount_' + item.doseNumber);
-              if (aEl) {
-                aEl.focus();
-                aEl.select();
-              }
+            if (isIOSLogEditing && isNativeDelete(e) && !item.time && item.doseNumber>1) {
+              focusDoseLogField('t_amount_'+(item.doseNumber-1),true);
+            } else if (digits.length >= 4 && !isNativeDelete(e)) {
+              focusDoseLogField('t_amount_'+item.doseNumber,true);
             }
           };
 
           const handleTableTimeBeforeInput = (e, item) => {
-            if (isIOSLogEditing || e.cancelable===false) return;
+            if (e.cancelable===false) return;
+            if (isIOSLogEditing) {
+              if(isNativeDelete(e)&&!String(e.target.value||'')&&item.doseNumber>1){
+                e.preventDefault();focusDoseLogField('t_amount_'+(item.doseNumber-1),true);
+              }
+              return;
+            }
             if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
               e.preventDefault();
               stepDeleteTableTime(item, e.target);
@@ -9581,7 +9605,9 @@
               e.target.blur();
               return;
             }
-            if (!isIOSLogEditing && (e.key === 'Backspace' || e.key === 'Delete')) {
+            if (isIOSLogEditing && (e.key==='Backspace'||e.key==='Delete') && !String(e.target.value||'') && item.doseNumber>1) {
+              e.preventDefault();focusDoseLogField('t_amount_'+(item.doseNumber-1),true);
+            } else if (!isIOSLogEditing && (e.key === 'Backspace' || e.key === 'Delete')) {
               e.preventDefault();
               stepDeleteTableTime(item, e.target);
             }
@@ -9605,6 +9631,11 @@
           };
 
           const onTableAmountInput = (e, item) => {
+            if(isIOSLogEditing && isNativeDelete(e) && !String(e.target.value||'')){
+              item.amount='';
+              focusDoseLogField('t_time_'+item.doseNumber,true);
+              return;
+            }
             if (isMg.value) {
               const digits = String(e.target.value || '').replace(/[^0-9]/g, '');
               e.target.value = digits;
@@ -9616,14 +9647,10 @@
             e.target.value = formatted;
 
             const currentNum = Number(item.doseNumber);
-            if (!isIOSLogEditing && /^\d+\.\d{2}$/.test(formatted) && item.time && item.time.trim() !== '' && currentNum < 8) {
+            if (!isNativeDelete(e) && /^\d+\.\d{2}$/.test(formatted) && item.time && item.time.trim() !== '' && currentNum < 8) {
               const nextId = 't_time_' + (currentNum + 1);
               const focusNext = () => {
-                const el = document.getElementById(nextId);
-                if (el) {
-                  el.focus();
-                  if (el.value) el.select();
-                }
+                focusDoseLogField(nextId,true,false);
               };
               if (document.getElementById(nextId)) {
                 focusNext();
@@ -9634,7 +9661,14 @@
           };
 
           const handleTableAmountBeforeInput = (e, item) => {
-            if (isIOSLogEditing || isMg.value || e.cancelable===false) return;
+            if (e.cancelable===false) return;
+            if (isIOSLogEditing) {
+              if(isNativeDelete(e)&&!String(e.target.value||'')){
+                e.preventDefault();focusDoseLogField('t_time_'+item.doseNumber,true);
+              }
+              return;
+            }
+            if (isMg.value) return;
             if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
               e.preventDefault();
               stepDeleteTableAmount(item);
@@ -9820,7 +9854,9 @@
               e.target.blur();
               return;
             }
-            if (!isIOSLogEditing && !isMg.value && (e.key === 'Backspace' || e.key === 'Delete')) {
+            if (isIOSLogEditing && (e.key==='Backspace'||e.key==='Delete') && !String(e.target.value||'')) {
+              e.preventDefault();focusDoseLogField('t_time_'+item.doseNumber,true);
+            } else if (!isIOSLogEditing && !isMg.value && (e.key === 'Backspace' || e.key === 'Delete')) {
               e.preventDefault();
               stepDeleteTableAmount(item);
             }
@@ -13038,6 +13074,10 @@
             if(active?.matches?.('input,textarea,select,[contenteditable="true"]'))return false;
             const vv=window.visualViewport;
             if(vv && (vv.scale>1.01 || window.innerHeight-vv.height>100))return false;
+            if(navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches){
+              const h=Number(window.innerHeight);
+              if(h>0)document.documentElement.style?.setProperty('--ios-app-height',h+'px');
+            }
             if((window.scrollY||0)!==0 || (window.scrollX||0)!==0 || (vv?.offsetTop||0)>1){
               // Only correct the document offset; the independently scrollable
               // dose list keeps its own scrollTop and the keyboard can still open.
