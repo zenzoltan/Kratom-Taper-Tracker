@@ -2972,6 +2972,9 @@
                 <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
                 <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
               </button>
+              <button type="button" class="substance-tab substance-nav-add" @click="openSubstances" aria-label="Add substance" title="Add substance">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
             </div>
           </nav>
         </div>
@@ -2986,15 +2989,11 @@
         </div>
 
         <!-- Statistics Tile Grid (Merged) -->
-        <div v-if="!isPuff" class="stats-grid" :class="{ 'home-reordering': homeReordering }"
-          :aria-label="homeReordering ? 'Reorder home tiles' : (homeTiles.preview ? 'Preview after adding dose (not saved)' : 'Statistics')"
-          @pointerdown.capture="onHomePointerDown" @pointermove.capture="onHomePointerMove"
-          @pointerup.capture="onHomePointerUp" @pointercancel.capture="onHomePointerCancel"
-          @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
-          @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
+        <div v-if="!isPuff" class="stats-grid"
+          :aria-label="homeTiles.preview ? 'Preview after adding dose (not saved)' : 'Statistics'">
           <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')">
             <span class="stat-tile-label">{{ useActiveTracking ? (homeDoseActivePreview?'Active preview':'Active level') : 'Rate' }}</span>
-            <span class="stat-tile-value" :style="{ color: useActiveTracking ? estBlue : homeTiles.rateColor }">{{ useActiveTracking ? activeLevelText(homeTimelineActiveAmount) : homeTiles.rate }}</span>
+            <span class="stat-tile-value" :style="{ color: useActiveTracking ? (homeActiveMaxExceeded ? '#ef5350' : greenMain) : homeTiles.rateColor }">{{ useActiveTracking ? activeLevelText(homeTimelineActiveAmount) : homeTiles.rate }}</span>
             <template v-if="useActiveTracking">
               <span class="stat-tile-sub" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Peak: {{ activeLevelText(homeActivePeak) }}</span>
               <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Max goal: {{ activeLevelText(activeMaxTarget) }}</span>
@@ -3029,16 +3028,15 @@
           </div>
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
             <span class="stat-tile-label">Total</span>
-            <div class="stat-total-values" :class="{'has-active-level':homeTimelineActiveAmount !== null}">
+            <div class="stat-total-values">
               <span class="stat-tile-value">{{ rolling24Shown ? formatMass(rolling24h) : (homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total)) }}</span>
-              <span v-if="homeTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(homeTimelineActiveAmount)">≈{{ formatMass(homeTimelineActiveAmount) }}</span>
             </div>
             <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : dailyLimitReached && !homeTimelineTime ? '#ffb74d' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Day: '+formatMass(calendarDayTotal)+' / '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
             <template v-if="useActiveTracking">
               <span class="stat-tile-label">{{ homeDoseActivePreview?'24h preview':'Active avg. 24h' }}</span>
-              <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':estBlue}">{{ activeLevelText(rollingHome) }}</span>
+              <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':greenMain}">{{ activeLevelText(rollingHome) }}</span>
               <span class="stat-tile-sub" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">Avg goal: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
               <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">{{ consAvgText }}</span>
             </template>
@@ -3289,7 +3287,7 @@
                   @keydown="handleTableAmountKeydown($event, item)"
                   @blur="onTableAmountBlur(item)"
                 >
-                <span class="dose-pill-rate" :style="{ color: useActiveTracking ? estBlue : getTableRowMeta(item, rIdx).rateColor }">{{ useActiveTracking ? activeRowText(item) : getTableRowMeta(item, rIdx).rateText }}</span>
+                <span class="dose-pill-rate" :style="{ color: useActiveTracking ? (!isBedDose(item) && getTableRowMeta(item, rIdx).isOver ? '#ef5350' : greenMain) : getTableRowMeta(item, rIdx).rateColor }">{{ useActiveTracking ? activeRowText(item) : getTableRowMeta(item, rIdx).rateText }}</span>
               </div>
             </div>
             <div class="card-footer-actions">
@@ -3319,12 +3317,8 @@
           </div>
         </div>
 
-        <div v-if="isPuff" class="stats-grid puff-panel" :class="{ 'home-reordering': homeReordering }"
-          :aria-label="homeReordering ? 'Reorder home tiles' : 'Puff tracking'"
-          @pointerdown.capture="onHomePointerDown" @pointermove.capture="onHomePointerMove"
-          @pointerup.capture="onHomePointerUp" @pointercancel.capture="onHomePointerCancel"
-          @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
-          @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
+        <div v-if="isPuff" class="stats-grid puff-panel"
+          aria-label="Puff tracking">
           <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">            <form class="dose-input-wrap puff-dose-tile" :class="{ 'dose-fill-strong':puffBudgetFill.highContrast, 'dose-fill-complete':puffBudgetFill.highContrast && puffBudgetFill.width>=96 }" @submit.prevent="savePuffEntry" @pointerdown="onPuffDoseDown" @pointermove="onPuffDoseMove" @pointerup="onPuffDoseEnd" @pointercancel="onPuffDoseEnd" @lostpointercapture="onPuffDoseEnd" @click.capture="onPuffDoseClick">
               <div v-if="puffTarget || puffLiveBudget" class="dose-progress-fill" :class="{dragging:puffIsDragging}" :style="{width:puffBudgetFill.width+'%',backgroundColor:puffBudgetFill.color}"></div>
               <button type="button" class="dose-btn-left" @pointerdown.stop @click="resetPuffEntry" title="Reset entry" aria-label="Reset entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button>
@@ -3412,12 +3406,6 @@
                 </button>
               </div>
             </div></div>
-        </div>
-
-        <div v-if="homeReordering" class="home-layout-actions">
-          <span>Drag to rearrange</span>
-          <button type="button" @click="resetHomeLayout">Reset</button>
-          <button type="button" @click="finishHomeLayout">Done</button>
         </div>
 
       </div>
@@ -3959,6 +3947,21 @@
           </div>
 
           <div v-if="useActiveTracking" class="modal-inputs-row">
+            <div class="modal-input-block">
+              <label for="settingsRefillRateInput">Refill R ({{ rateUnitLabel }})</label>
+              <input
+                type="text"
+                id="settingsRefillRateInput"
+                class="modal-num-input"
+                inputmode="decimal"
+                enterkeyhint="done"
+                :value="refillRateSettingDisplay"
+                @focus="beginRefillRateEdit"
+                @input="onRefillRateInput($event.target.value)"
+                @blur="finishRefillRateEdit"
+                @keydown.enter.prevent="$event.target.blur()"
+              >
+            </div>
             <div v-for="kind in ['avg','max']" :key="kind" class="modal-input-block">
               <label :for="'activeTargetInput-'+kind">Active {{ kind }} ({{ unitLabel }} eq.)</label>
               <input :id="'activeTargetInput-'+kind" type="text" class="modal-num-input" inputmode="numeric" enterkeyhint="done"
@@ -3966,6 +3969,10 @@
                 @focus="beginActiveTargetEdit(kind,$event)" @input="onActiveTargetInput(kind,$event)"
                 @blur="finishActiveTargetEdit(kind,$event)" @keydown.enter.prevent="$event.target.blur()">
             </div>
+          </div>
+          <div v-if="useActiveTracking" class="settings-toggle-row">
+            <label style="margin: 0;">Calibrate R<span v-if="calibrateFeedback" style="display:block;font-size:10px;color:#81c784;text-transform:none;letter-spacing:0;margin-top:2px;">{{ calibrateFeedback }}</span></label>
+            <button type="button" class="settings-toggle-btn" @click="calibrateForToday">Calibrate for today</button>
           </div>
           <div v-if="useActiveTracking" class="stash-meta" style="margin:0 0 8px">
             Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. The daily gram limit also applies to suggestions. All logged entries for the date count, including sleep doses.
@@ -5305,7 +5312,7 @@
           const amount = ref('');
           const activeDayType = ref(normalizeDayType(sheetName.value, doseDate.value, null));
           const lifestyleModesEnabled=computed(()=>lifestyleModeEnabled(sheetName.value));
-          const showTopSubstances=computed(()=>!lifestyleModesEnabled.value && substanceList.value.length>1);
+          const showTopSubstances=computed(()=>!lifestyleModesEnabled.value);
           const modeLabelA=computed(()=>lifestylePrefs[sheetName.value].labelA);
           const modeLabelB=computed(()=>lifestylePrefs[sheetName.value].labelB);
           const setLifestyleModeName=(which,value)=>{
@@ -7867,7 +7874,7 @@
           const activeDailyRemaining = () => Infinity;
           const capByDailyTotal=(value)=>value;
           const dailyLimitReached=computed(()=>false);
-          const activeLevelText = n => Number.isFinite(n)?'≈'+formatMass(n):'—';
+          const activeLevelText = n => Number.isFinite(n)?formatMass(n):'—';
           const activeRowText = item => {
             const m=parseTimeToMinutes(item?.time);
             if(!item?.hasData||m===null||!timelineActiveModel.value)return '';
@@ -7967,7 +7974,7 @@
           };
           const activeOnTarget=computed(()=>{
             const d=activeTodaySummary.value,b=activeTimeBelow(d,activeMaxTarget.value??activeLevelTarget.value);
-            return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:activeAvgExceeded.value||activeMaxExceeded.value?'#ef5350':estBlue.value};
+            return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:activeAvgExceeded.value||activeMaxExceeded.value?'#ef5350':''};
           });
           const activeRangeSummary=computed(()=>activeTargetRange(tileRange.value,doseDate.value));
           const activeProgress30d=computed(()=>activeTargetRange(30,progressRefDate.value||getTodayDateStr()));
@@ -9145,104 +9152,15 @@
             if (delta) area.scrollTop += delta;
             if (area.scrollTop !== before) updateHomeDrop(g,x,y);
           };
-          const beginHomeDrag = g => {
-            if (homeGesture !== g) return;
-            // Transfer capture from slider/timeline to the grid. Their own
-            // pointer handlers must not run again during this drag.
-            try { g.grid.setPointerCapture(g.pointerId); } catch (_) { clearHomeGesture(); return; }
-            g.active = true;
-            if (!homeReordering.value) {
-              if (g.id === 'dose') {
-                puffDoseGesture=null;puffIsDragging.value=false;
-                schedulePuffAutoReset();
-                isDraggingDose.value = false;
-                doseDidDrag = false;
-                if (g.hadDoseReset) scheduleDoseAutoReset();
-              } else if (g.id === 'timeline') {
-                isScrubbingTimeline = false;
-                puffTimelinePointer=null;puffTimelineSelection.value=null;
-                amount.value = g.timeline.amount;
-                isScrubbingPast.value = g.timeline.past;
-                timelineScrubPercent.value = g.timeline.percent;
-                timelineScrubTime.value = g.timeline.time;
-                ghostTimelineDots.value = g.timeline.ghosts;
-                selectedTimelineDot.value = g.timeline.selected;
-              }
-            }
-            homeReordering.value = true;
-            homeDragId.value = g.id;
-            g.scrollArea = g.grid.closest?.('.dose-container');
-            if (g.scrollArea) g.scrollTimer = setInterval(() => scrollHomeDrag(g), 24);
-          };
-          const onHomePointerDown = e => {
-            if (!homeReordering.value && e.target?.closest?.('input,textarea,select,[contenteditable]')) {
-              if(homeGesture && !homeGesture.active) clearHomeGesture();
-              return;
-            }
-            if (e.isPrimary === false || e.button !== 0 || homeGesture) {
-              if (homeReordering.value || homeGesture?.active) stopHomeEvent(e);
-              return;
-            }
-            const tile = e.target.closest('[data-home-tile]');
-            const grid = e.currentTarget;
-            if (!tile || tile.parentElement !== grid) return;
-            if (!homeReordering.value && e.target.closest('button,input,textarea,select,a,[contenteditable]')) return;
-            const g = { id:tile.dataset.homeTile, grid, pointerId:e.pointerId,
-              x:e.clientX, y:e.clientY, active:false, timer:null,
-              hadDoseReset:!!doseResetTimer,
-              timeline:{amount:amount.value,past:isScrubbingPast.value,percent:timelineScrubPercent.value,
-                time:timelineScrubTime.value,ghosts:ghostTimelineDots.value,selected:selectedTimelineDot.value} };
-            homeGesture = g;
-            if (homeReordering.value) { stopHomeEvent(e); beginHomeDrag(g); }
-            else g.timer = setTimeout(() => beginHomeDrag(g), 600);
-          };
-          const onHomePointerMove = e => {
-            const g = homeGesture;
-            if (!g || g.pointerId !== e.pointerId) {
-              if (homeReordering.value) stopHomeEvent(e);
-              return;
-            }
-            if (!g.active) {
-              // Movement first means the original slider/scrub gesture wins.
-              if (Math.hypot(e.clientX-g.x,e.clientY-g.y) > 8) clearHomeGesture();
-              return;
-            }
-            stopHomeEvent(e);
-            g.dragPoint = {x:e.clientX,y:e.clientY};
-            updateHomeDrop(g,e.clientX,e.clientY);
-          };
-          const onHomePointerUp = e => {
-            const g = homeGesture;
-            if (!g || g.pointerId !== e.pointerId) {
-              if (homeReordering.value) stopHomeEvent(e);
-              return;
-            }
-            if (g.active) {
-              stopHomeEvent(e);
-              updateHomeDrop(g,e.clientX,e.clientY);
-              if (homeDropId) reorderHomeTiles(g.id,homeDropId);
-            }
-            clearHomeGesture();
-          };
-          const onHomePointerCancel = e => {
-            const g = homeGesture;
-            if (!g || g.pointerId !== e.pointerId) {
-              if (homeReordering.value) stopHomeEvent(e);
-              return;
-            }
-            if (g.active) stopHomeEvent(e);
-            clearHomeGesture();
-          };
-          const onHomePointerLeave = e => {
-            if (homeGesture && !homeGesture.active && homeGesture.pointerId === e.pointerId) clearHomeGesture();
-          };
-          const onHomeLostCapture = e => {
-            if (e.target === e.currentTarget && homeGesture?.active && homeGesture.pointerId === e.pointerId) clearHomeGesture();
-          };
-          const onHomeTileClick = e => { if (homeReordering.value) stopHomeEvent(e); };
-          const onHomeContextMenu = e => {
-            if (homeReordering.value || (e.target.closest('[data-home-tile]') && !e.target.closest('input,textarea'))) stopHomeEvent(e);
-          };
+          const beginHomeDrag = () => {};
+          const onHomePointerDown = () => {};
+          const onHomePointerMove = () => {};
+          const onHomePointerUp = () => {};
+          const onHomePointerCancel = () => {};
+          const onHomePointerLeave = () => {};
+          const onHomeLostCapture = () => {};
+          const onHomeTileClick = () => {};
+          const onHomeContextMenu = () => {};
 
           const timelineHourLabels = computed(() => ['00', '06', '12', '18', '24']);
 
@@ -14024,11 +13942,123 @@
           // Budget refills continuously, 24h a day, at R = D/1440 per minute,
           // where D is the planned daily total (rate x (16 + buffer) hours).
           // No midnight reset: only the refill rate steps down per day.
-          // Storage is D/3 + cap: an 8h sleep refill plus one unfinished dose
-          // carry over, so nothing is silently lost; a single suggestion
-          // still never exceeds the per-dose cap.
+          // Storage is cap: a single suggestion never exceeds the per-dose cap,
+          // and taking a full dose immediately resets the balance to 0 so
+          // back-to-back full doses cannot happen right after waking.
           // Guarantee: in any window [t1,t2] intake <= storage + integral(R dt),
           // so the long-run daily total equals D and falls whenever D falls.
+          const refillRateDraft = ref(null);
+          const refillRateSettingDisplay = computed(() => {
+            if (refillRateDraft.value !== null) return refillRateDraft.value;
+            const rate = parseFloat(String(settingsForm.rate || '').replace(',', '.')) || 0;
+            const buf = getBufferHoursForDay(sheetName.value, activeDayType.value);
+            const rPerHour = (rate * (16 + buf)) / 24;
+            return formatDisplayAmountStr(rPerHour.toFixed(2));
+          });
+          const beginRefillRateEdit = (e) => {
+            refillRateDraft.value = refillRateSettingDisplay.value;
+            e?.target?.select?.();
+          };
+          const onRefillRateInput = (val) => {
+            refillRateDraft.value = val;
+            const clean = String(val || '').replace(',', '.').trim();
+            const num = parseFloat(clean);
+            if (!Number.isFinite(num) || num < 0) return;
+            const rGramsPerHour = isMg.value ? num / 1000 : num;
+            const buf = getBufferHoursForDay(sheetName.value, activeDayType.value);
+            const mappedRate = (rGramsPerHour * 24) / (16 + buf);
+            settingsForm.rate = mappedRate.toFixed(4).replace(/\.?0+$/, '') || '0';
+            syncQuitDaysFromStep();
+            autoSaveSettings('rate');
+          };
+          const finishRefillRateEdit = () => {
+            refillRateDraft.value = null;
+          };
+          const calibrateFeedback = ref('');
+          const calibrateForToday = () => {
+            const todayStr = getTodayDateStr();
+            const rows = (stats.value && Array.isArray(stats.value.allDoses))
+              ? stats.value.allDoses
+                  .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+                  .slice()
+                  .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
+              : [];
+            const dayTotal = rows.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+            const buf = getBufferHoursForDay(sheetName.value, activeDayType.value);
+            const dayHours = 16 + buf;
+            const cap = currentCap.value > 0 ? currentCap.value : 0;
+            let rPerHour = 0;
+            let source = 'today';
+
+            if (rows.length > 0 && dayTotal > 0) {
+              // Binary search the smallest daily refill rate R (g/h) where
+              // every logged dose today stays >= 0 (today is "just right" / green).
+              const baseDayIdx = TaperCore.dayIdx(doseDate.value);
+              const firstStart = (baseDayIdx - TOKEN_LOOKBACK_DAYS) * 1440;
+              const prevEvents = [];
+              for (let k = TOKEN_LOOKBACK_DAYS; k >= 1; k--) {
+                const ds = TaperCore.dsOf(baseDayIdx - k);
+                let pd = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${ds}`, true);
+                if (k === 1 && (!pd || !pd.found) && prevDayStats.value && prevDayStats.value.dateStr === ds) pd = prevDayStats.value;
+                if (pd && Array.isArray(pd.allDoses)) {
+                  for (const d of pd.allDoses) {
+                    const m = parseTimeToMinutes(d.time), a = getParsedAmount(d.amount);
+                    if (d.hasData && m !== null && a > 0) prevEvents.push({ abs: (baseDayIdx - k) * 1440 + m, amount: a });
+                  }
+                }
+              }
+              const todayEvents = rows.map(d => ({ abs: baseDayIdx * 1440 + parseTimeToMinutes(d.time), amount: getParsedAmount(d.amount) }));
+              const allEvents = [...prevEvents, ...todayEvents].sort((a, b) => a.abs - b.abs);
+              const dayStart = baseDayIdx * 1440;
+              const fits = (r) => {
+                const perMin = r / 60;
+                const storage = cap > 0 ? cap : 0;
+                let E = 0, t = firstStart;
+                for (const ev of allEvents) {
+                  const dt = Math.max(0, ev.abs - t);
+                  E = Math.min(storage, E + perMin * dt);
+                  t = Math.max(t, ev.abs);
+                  E -= ev.amount;
+                  if (ev.abs >= dayStart && E < -0.005) return false;
+                }
+                return true;
+              };
+              let lo = 0, hi = Math.max(1, dayTotal / 6);
+              while (!fits(hi) && hi < 50) hi *= 2;
+              for (let i = 0; i < 32; i++) {
+                const mid = (lo + hi) / 2;
+                if (fits(mid)) hi = mid; else lo = mid;
+              }
+              rPerHour = hi;
+            } else {
+              const totals = [];
+              for (let k = 1; k <= 7; k++) {
+                const ds = getDateStrOffset(k, todayStr);
+                const pd = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${ds}`, true);
+                if (pd && Array.isArray(pd.allDoses)) {
+                  const t = pd.allDoses.reduce((s, d) => d.hasData && getParsedAmount(d.amount) > 0 ? s + getParsedAmount(d.amount) : s, 0);
+                  if (t > 0) totals.push(t);
+                }
+              }
+              if (!totals.length) {
+                calibrateFeedback.value = 'No doses found to calibrate';
+                return;
+              }
+              const avgDaily = totals.reduce((a, b) => a + b, 0) / totals.length;
+              rPerHour = avgDaily / 24;
+              source = `${totals.length}d avg`;
+            }
+
+            const mappedRate = Math.ceil(((rPerHour * 24) / dayHours) * 10000) / 10000;
+            settingsForm.rate = mappedRate.toFixed(4).replace(/\.?0+$/, '') || '0';
+            refillRateDraft.value = null;
+            syncQuitDaysFromStep();
+            autoSaveSettings('rate');
+            const finalDaily = mappedRate * dayHours;
+            calibrateFeedback.value = `${formatRate(finalDaily / 24)} (${formatMass(finalDaily)}/day · ${source})`;
+            setTimeout(() => { if (calibrateFeedback.value) calibrateFeedback.value = ''; }, 5000);
+          };
+
           const TOKEN_LOOKBACK_DAYS = 3;
           const tokenDayPlan = (ds, isCurrent, k) => {
             const profile = sheetName.value;
@@ -14074,7 +14104,7 @@
                 const day = ctx.days[idx];
                 let segEnd = Math.min(t2, day.start + 1440);
                 if (segEnd <= t) segEnd = t2;
-                const storage = day.daily / 3 + (cap > 0 ? cap : 0);
+                const storage = cap > 0 ? cap : 0;
                 E = Math.min(storage, E + day.perMin * (segEnd - t));
                 t = segEnd;
               }
@@ -14192,7 +14222,7 @@
           const homeActiveOnTarget=computed(()=>{
             if(homeTimelineMinute.value===null&&!homeDoseActivePreview.value)return activeOnTarget.value;
             const d=homeActiveSummary.value,b=activeTimeBelow(d,activeMaxTarget.value??activeLevelTarget.value);
-            return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:homeActiveAvgExceeded.value||homeActiveMaxExceeded.value?'#ef5350':estBlue.value};
+            return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:homeActiveAvgExceeded.value||homeActiveMaxExceeded.value?'#ef5350':''};
           });
           // Same time-weighted active-trend display for puff mode. This is
           // an estimate from the existing reference model, not dose advice.
@@ -14616,6 +14646,7 @@
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
+            refillRateSettingDisplay, beginRefillRateEdit, onRefillRateInput, finishRefillRateEdit, calibrateForToday, calibrateFeedback,
             isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffDraftSuggestedTime, puffDraftTimeHint, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, puffIsDragging, clearPuffResetTimer, schedulePuffAutoReset, onPuffMainInput, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffThcReferenceEnabled, puffTimelineLevelAt, puffTimelineSelectedLevelText, formatPuffTimelineLevel, puffTimelineActiveText, puffTimelineActiveAmount, puffTimelineActiveTitle, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
