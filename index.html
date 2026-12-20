@@ -3253,10 +3253,10 @@
           @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
           @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
           <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">            <form class="dose-input-wrap puff-dose-tile" @submit.prevent="savePuffEntry" @pointerdown="onPuffDoseDown" @pointermove="onPuffDoseMove" @pointerup="onPuffDoseEnd" @pointercancel="onPuffDoseEnd" @lostpointercapture="onPuffDoseEnd" @click.capture="onPuffDoseClick">
-              <div v-if="puffTarget" class="dose-progress-fill" :style="{width:Math.min(100,puffPreviewTotal/puffTarget*100)+'%',backgroundColor:puffPreviewTotal>puffTarget?'rgba(239,83,80,.23)':'rgba(129,199,132,.18)'}"></div>
-              <button type="button" class="dose-btn-left" @pointerdown.stop @click="resetPuffEntry" title="Clear entry" aria-label="Clear entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button>
-              <input id="puffMainCount" type="text" inputmode="numeric" class="dose-input puff-dose-input" v-model="puffCount" @input="updatePuffTime" placeholder="0" aria-label="Puff count" required>
-              <button type="submit" class="dose-btn-right" @pointerdown.stop :disabled="doseDate > stashToday || !puffCount" aria-label="Save puff entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></button>
+              <div v-if="puffTarget || puffLiveBudget" class="dose-progress-fill" :style="{width:puffBudgetFill.width+'%',backgroundColor:puffBudgetFill.color}"></div>
+              <button type="button" class="dose-btn-left" @pointerdown.stop @click="resetPuffEntry" title="Reset entry" aria-label="Reset entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button>
+              <input id="puffMainCount" type="text" inputmode="numeric" class="dose-input puff-dose-input" :value="puffEntryValue" @input="puffManualEntry=true;puffCount=$event.target.value;updatePuffTime()" placeholder="0" :aria-label="puffLiveBudget ? 'Available stock budget, editable puff count' : 'Puff count'" required>
+              <button type="submit" class="dose-btn-right" @pointerdown.stop :disabled="doseDate > stashToday || !(Number(puffEntryValue)>0)" aria-label="Save puff entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></button>
             </form></div>
           <div data-home-tile="timeline" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar puff-timeline" @pointerdown="onPuffTimelineDown" @pointermove="onPuffTimelineMove" @pointerup="onPuffTimelineEnd" @pointercancel="onPuffTimelineEnd" @lostpointercapture="onPuffTimelineEnd">            <div class="timeline-header"><nav v-if="!showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
               <div class="substance-nav-list">
@@ -3280,7 +3280,7 @@
             <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
             <button type="button" v-for="dot in puffTimelineDots" :key="dot.id" class="timeline-dot puff-dot" :class="{selected:puffTimelineSelection?.id===dot.id}" :style="{left:dot.x+'%',top:dot.y+'%'}" :aria-label="dot.time+' '+dot.count+' puffs'" @click.stop="puffTimelineSelection=dot"></button>
             <div class="timeline-hours"><span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span></div></div>
-          <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile"><span class="stat-tile-label">Rate</span><span class="stat-tile-value">{{ puffCounters.rate }}</span><span class="stat-tile-sub">Logged / awake hour</span></div>
+          <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile"><span class="stat-tile-label">Rate</span><span class="stat-tile-value">{{ puffCounters.rate }}</span><span class="stat-tile-sub">{{ puffLiveBudget ? 'Budget: '+puffLiveBudget.hourly.toFixed(2)+' p/h' : 'Logged / awake hour' }}</span></div>
           <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile"><span class="stat-tile-label">Elapsed</span><span class="stat-tile-value">{{ puffCounters.elapsed }}</span><span class="stat-tile-sub">Since last entry</span></div>
           <div data-home-tile="awake" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile">
             <span class="stat-tile-label">Wake</span>
@@ -3304,7 +3304,7 @@
 
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><span class="stat-tile-value">{{ puffTotal }} Puff</span><span class="stat-tile-sub">{{ puffRows.length }} sessions</span></div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">Average</span><span class="stat-tile-value">{{ puffCounters.average }}</span><span class="stat-tile-sub">Interval: {{ puffCounters.interval }}</span></div>
-          <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffTarget ? puffTotal+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
+          <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffLiveBudget || puffTarget ? (puffLiveBudget ? puffLiveBudget.logged : puffTotal)+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ puffLiveBudget ? (puffLiveBudget.logged>puffTarget ? 'Over: '+(puffLiveBudget.logged-puffTarget) : puffLiveBudget.remaining+' Puff left today') : puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
           <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
             <div class="dose-rows-list">
               <div v-for="(row, rIdx) in puffRows" :key="row.id" class="dose-row-pill">
@@ -3743,11 +3743,14 @@
             </div>
           </div>
           <div v-if="isPuff" class="modal-input-block" style="margin-bottom:10px;">
-            <label for="puffTarget">Personal daily tracking target (Puff)</label>
-            <input id="puffTarget" class="modal-num-input" type="text" inputmode="numeric" placeholder="—" :value="puffTarget || ''" @change="setPuffTarget" @keydown.enter.prevent="$event.target.blur()">
+            <label for="puffTarget">{{ puffStockBudget ? 'Daily stock budget (Puff)' : 'Personal daily tracking target (Puff)' }}</label>
+            <input id="puffTarget" class="modal-num-input" type="text" inputmode="numeric" placeholder="—" :value="puffStockBudget ? puffTarget : puffTarget || ''" :readonly="!!puffStockBudget" @change="setPuffTarget" @keydown.enter.prevent="$event.target.blur()">
           </div>
-<div v-if="puffStashFactor" class="stash-meta">Stash estimate: 1 Puff = 0.02 g. Log each session in one unit only.</div>
-          <div v-else-if="isPuff" class="stash-meta">Puff entries are not converted to grams for this substance.</div>
+          <div v-if="isPuff" class="modal-inputs-row" style="margin-bottom:10px">
+            <div class="modal-input-block"><label for="puffMassSix">Grams / 6 puffs (est.)</label><input id="puffMassSix" class="modal-num-input" type="text" inputmode="decimal" :value="puffMassSix || ''" placeholder="—" @change="setPuffMassSix" @keydown.enter.prevent="$event.target.blur()"></div>
+            <div class="modal-input-block"><label for="puffSessionMax">Session limit (Puff)</label><input id="puffSessionMax" class="modal-num-input" type="text" inputmode="numeric" :value="puffSessionMax" @change="setPuffSessionMax" @keydown.enter.prevent="$event.target.blur()"></div>
+          </div>
+          <div v-if="isPuff && puffStashFactor" class="stash-meta">1 Puff ≈ {{ puffStashFactor.toFixed(5) }} g · inventory estimate only</div>
           <template v-if="!isPuff">
           <div class="modal-section">
             <div class="slider-header">
@@ -5166,7 +5169,20 @@
 
           const canUsePuff = isCustomSubstance;
           // User-supplied inventory estimate, not THC content or a dose equivalence.
-          const puffStashFactor = isCustomSubstance && /^(weed|cannabis|marijuana|thc)$/i.test(activeSubstance.name.trim()) ? 0.02 : 0;
+          const isWeedPuffInventory=isCustomSubstance && /^(weed|cannabis|marijuana|thc)$/i.test(activeSubstance.name.trim());
+          const puffMassSix=ref(Number(safeStorageGet('taper_puff_mass_six_v1')) || (isWeedPuffInventory?0.1:0));
+          const puffStashFactor=computed(()=>canUsePuff&&puffMassSix.value>0?puffMassSix.value/6:0);
+          const setPuffMassSix=e=>{
+            const n=Number(String(e.target.value).trim().replace(',','.'));
+            if(!Number.isFinite(n)||n<=0){e.target.value=puffMassSix.value||'';return;}
+            if(safeStorageSet('taper_puff_mass_six_v1',n))puffMassSix.value=n;
+          };
+          const puffSessionMax=ref(Math.max(1,Math.floor(Number(safeStorageGet('taper_puff_session_max_v1'))||4)));
+          const setPuffSessionMax=e=>{
+            const n=Number(String(e.target.value).trim());
+            if(!Number.isSafeInteger(n)||n<1){e.target.value=puffSessionMax.value;return;}
+            if(safeStorageSet('taper_puff_session_max_v1',n))puffSessionMax.value=n;
+          };
           const savedUnit = safeStorageGet(UNIT_CACHE_KEY, false);
           const unitMode = ref(canUsePuff && savedUnit === 'puff' ? 'puff' : savedUnit === 'mg' ? 'mg' : 'g');
           const isPuff = computed(() => unitMode.value === 'puff');
@@ -5179,6 +5195,7 @@
               /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) && Number.isSafeInteger(r.count) && r.count > 0);
           } catch (_) {}
           const puffCount = ref('');
+          const puffManualEntry=ref(false);
           const puffTime = ref(new Date().toTimeString().slice(0,5));
           const puffEditing = ref(null);
           let puffManualTime=false;
@@ -5189,14 +5206,14 @@
           const puffRows = computed(() => puffLog.value.filter(r => r.profile === sheetName.value && r.date === doseDate.value).sort((a,b)=>a.time.localeCompare(b.time)));
           const puffTotal = computed(() => puffRows.value.reduce((n,r)=>n+r.count,0));
           const puffPreviewTotal=computed(()=>{
-            const val=Number(puffCount.value);
+            const val=Number(puffEntryValue.value);
             if(!Number.isSafeInteger(val)||val<=0)return puffTotal.value;
             return puffTotal.value+val-(puffRows.value.find(r=>r.id===puffEditing.value)?.count||0);
           });
           let puffDoseGesture=null, puffSuppressClickUntil=0;
           const onPuffDoseDown=e=>{
             if(homeReordering.value||e.isPrimary===false||e.button!==0||e.target.closest('button')||doseDate.value>getTodayDateStr())return;
-            puffDoseGesture={id:e.pointerId,x:e.clientX,val:Math.max(0,Number(puffCount.value)||0),dragged:false};
+            puffDoseGesture={id:e.pointerId,x:e.clientX,val:Math.max(0,Number(puffEntryValue.value)||0),dragged:false};
           };
           const onPuffDoseMove=e=>{
             const g=puffDoseGesture;
@@ -5211,6 +5228,7 @@
             }
             if(e.cancelable)e.preventDefault();
             const steps=Math.sign(dx)*Math.floor(Math.max(0,Math.abs(dx)-8)/22+0.5);
+            puffManualEntry.value=true;
             puffCount.value=String(Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.round(g.val)+steps)));
             updatePuffTime();
           };
@@ -5245,7 +5263,15 @@
           const onPuffTimelineMove=e=>{if(puffTimelinePointer===e.pointerId&&!homeReordering.value)updatePuffTimelinePointer(e);};
           const onPuffTimelineEnd=e=>{if(puffTimelinePointer!==e.pointerId)return;puffTimelinePointer=null;try{e.currentTarget.releasePointerCapture(e.pointerId);}catch(_){}};
           const puffTargetByProfile = ref(safeStorageGet('taper_puff_target_v1',true) || {});
-          const puffTarget = computed(()=>Number(puffTargetByProfile.value[sheetName.value]) || 0);
+          const puffTarget = computed(()=>puffLiveBudget.value?.daily ?? (Number(puffTargetByProfile.value[sheetName.value]) || 0));
+          const puffEntryValue=computed(()=>(puffManualEntry.value||puffCount.value!=='')?puffCount.value:(puffStockBudget.value && doseDate.value===getTodayDateStr()?String(puffStockBudget.value.available):''));
+          const puffBudgetFill=computed(()=>{
+            const b=puffLiveBudget.value, val=Math.max(0,Number(puffEntryValue.value)||0);
+            if(!b)return {width:puffTarget.value?Math.min(100,puffPreviewTotal.value/puffTarget.value*100):0,color:puffPreviewTotal.value>puffTarget.value?'rgba(239,83,80,.23)':'rgba(129,199,132,.18)'};
+            const over=Math.max(0,val-b.available);
+            const fraction=Math.min(1,val/puffSessionMax.value);
+            return {width:Math.min(100,fraction*100),color:over?'rgba(239,83,80,'+Math.min(1,.17+over/puffSessionMax.value)+')':'rgba(129,199,132,'+Math.min(1,.15+.85*fraction)+')'};
+          });
           const setPuffTarget = event => {
             const raw=String(event.target.value).trim();
             if(raw!=='' && (!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))){event.target.value=puffTarget.value||'';return;}
@@ -5289,7 +5315,7 @@
             });
           });
           const puffHistoryTotal = computed(()=>puffHistory.value.reduce((n,r)=>n+r.total,0));
-          const resetPuffEntry = () => {puffCount.value=''; puffTime.value=new Date().toTimeString().slice(0,5); puffEditing.value=null; puffManualTime=false; puffError.value='';};
+          const resetPuffEntry = () => {puffManualEntry.value=false;puffCount.value=''; puffTime.value=new Date().toTimeString().slice(0,5); puffEditing.value=null; puffManualTime=false; puffError.value='';};
           const puffUndoStack=ref([]), puffRedoStack=ref([]);
           const puffCanUndo=computed(()=>puffUndoStack.value.length>0),puffCanRedo=computed(()=>puffRedoStack.value.length>0);
           const savePuffRows = (rows,record=true) => {
@@ -5301,7 +5327,8 @@
             catch (_) {puffError.value='Could not save entry.';return false;}
           };
           const savePuffEntry = () => {
-            const raw=String(puffCount.value).trim(), count=Number(raw);
+            if(!puffManualEntry.value && puffCount.value==='' && puffStockBudget.value)updatePuffTime();
+            const raw=String(puffEntryValue.value).trim(), count=Number(raw);
             if(!/^\d+$/.test(raw)||!Number.isSafeInteger(count)||count<=0||!/^([01]\d|2[0-3]):[0-5]\d$/.test(puffTime.value)||doseDate.value>getTodayDateStr()){
               puffError.value='Enter a valid time and whole puff count.';return false;
             }
@@ -10179,10 +10206,10 @@
             if (includeToday && startDateStr <= todayStr) {
               byDate.set(todayStr,getProfileTodayActual(prof, todayStr));
             }
-            if (puffStashFactor) {
+            if (puffStashFactor.value) {
               for (const row of puffLog.value) {
                 if (row.profile!==prof || row.date<startDateStr || row.date>todayStr || (!includeToday && row.date===todayStr))continue;
-                byDate.set(row.date,(byDate.get(row.date)||0)+row.count*puffStashFactor);
+                byDate.set(row.date,(byDate.get(row.date)||0)+row.count*puffStashFactor.value);
               }
             }
             return byDate;
@@ -10212,7 +10239,7 @@
             const additions=new Map();
             for (const p of purchases) additions.set(p.dateStr,(additions.get(p.dateStr)||0)+p.amount);
             const dates=[...new Set([...usage.keys(),...additions.keys()])].filter(d=>d>=startDate&&d<=todayStr).sort();
-            let rem=0, used=0, amount=0, periodUsed=0, refillMax=0;
+            let rem=0, used=0, amount=0, periodUsed=0, refillMax=0, todayUsed=0;
             for (const date of dates) {
               const added=additions.get(date)||0;
               rem+=added;
@@ -10223,9 +10250,11 @@
               const consumed=Math.min(rem,usage.get(date)||0);
               rem-=consumed;
               used+=consumed;
+              if(date===todayStr)todayUsed=consumed;
               if(date>=periodStart)periodUsed+=consumed;
             }
             periodUsed=Math.round(periodUsed*1000)/1000;
+            const remainingExact=Math.max(0,rem);
             rem=Math.max(0,Math.round(rem*1000)/1000);
             used=Math.round(used*1000)/1000;
             const elapsed=Math.max(0,Math.round((Date.parse(todayStr)-Date.parse(lastDate))/86400000));
@@ -10253,7 +10282,7 @@
             const periodAmount=Math.round(periodPurchases.reduce((sum,p)=>sum+p.amount,0)*1000)/1000;
             const periodCostText=costFor(periodPurchases);
             return {
-              visible:true,purchases,amount,dateStr:lastDate,used,rem,elapsed,daysLast,depletionDate,costText,periodAmount,periodUsed,periodCostText,
+              visible:true,purchases,amount,dateStr:lastDate,used,rem,remainingExact,todayUsed,todayUsage:usage.get(todayStr)||0,elapsed,daysLast,depletionDate,costText,periodAmount,periodUsed,periodCostText,
               refillMax:Math.round(refillMax*1000)/1000,
               pct:refillMax>0 ? Math.max(0,Math.min(100,rem/refillMax*100)) : 0,
               text:'Left: '+formatMass(rem)+(daysLast===null?'':' · ~'+daysLast+'d'),
@@ -10261,18 +10290,43 @@
             };
           });
 
+          // Inventory-only arithmetic. An inclusive date allocates today's
+          // opening stock over the remaining calendar days. Adding back today's
+          // logged usage prevents the daily allocation shrinking after each log.
+          // Pacing is bookkeeping over the app's existing 16-hour awake window.
+          const puffStockBudget=computed(()=>{
+            if(!isPuff.value||!puffStashFactor.value||!stashGoalDate.value||!stashInfo.value.visible)return null;
+            const today=stashToday.value, date=stashGoalDate.value;
+            const days=Math.max(0,Math.round((Date.parse(date)-Date.parse(today))/86400000)+1);
+            const stock=stashInfo.value, factor=puffStashFactor.value;
+            const toCount=g=>Math.max(0,Math.floor(g/factor+1e-8));
+            const totalAvailable=toCount(stock.remainingExact);
+            const daily=days>0?Math.floor(toCount(stock.remainingExact+stock.todayUsed)/days):0;
+            const usage=stock.todayUsage||0;
+            const logged=Math.max(0,Math.ceil(usage/factor-1e-8));
+            const remaining=Math.max(0,Math.min(daily-logged,totalAvailable));
+            const wake=parseTimeToMinutes(wakeTime.value);
+            const now=new Date(nowTick.value);
+            const elapsed=wake===null?0:Math.min(960,Math.max(0,now.getHours()*60+now.getMinutes()-wake));
+            const accrued=Math.floor(daily*elapsed/960+1e-8);
+            const available=doseDate.value!==today?0:Math.max(0,Math.min(puffSessionMax.value,remaining,accrued-logged));
+            return {days,daily,logged,remaining,available,hourly:daily/16,grams:daily*factor};
+          });
+          const puffLiveBudget=computed(()=>doseDate.value===stashToday.value?puffStockBudget.value:null);
           const stashGoal = computed(()=>{
             const date=stashGoalDate.value, today=stashToday.value;
             if(!date || date<today || !stashInfo.value.visible) return null;
             const days=Math.round((Date.parse(date)-Date.parse(today))/86400000)+1;
             if(!Number.isFinite(days)||days<1) return null;
+            const budget=puffStockBudget.value;
+            if(budget)return {days,grams:budget.grams,text:budget.daily+' Puff/day · '+budget.grams.toFixed(3)+' g'};
             const grams=stashInfo.value.rem/days;
             const text=grams>0 && grams<0.000001 ? '<0.000001' : grams.toLocaleString('en-US',{maximumFractionDigits:6,useGrouping:false});
             return {days,grams,text:text+' g/day'};
           });
 
           const applyStashGoalTargets = () => {
-            if (isPuff.value) return false;
+            if (isPuff.value) return !!puffStockBudget.value;
             const goal=stashGoal.value;
             if(!goal || !Number.isFinite(goal.grams) || goal.grams<=0) {
               stashGoalFeedback.value='No remaining stock to apply.';return false;
@@ -13343,7 +13397,7 @@
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
-            isPuff, canUsePuff, puffStashFactor, puffPreviewTotal, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
+            isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             getOvernightCarryContext, getCurrentRawNetNeeded, applyDoseRecommendation, rollLiveCalendarDate, captureWakeOpen, tryAutoSetWakeOnFirstOpen, loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
