@@ -508,6 +508,8 @@
         -webkit-touch-callout: none;
         transition: box-shadow 0.2s;
       }
+      .active-gap-label { position:absolute; z-index:2; top:3px; left:22%; right:22%; text-align:center; font-size:9px; font-weight:600; color:var(--text-secondary,#888); pointer-events:none; }
+      .dose-input.active-gap-input { padding-top:9px; }
       .stat-tile.timeline-card {
         grid-column: 1 / -1;
         position: relative;
@@ -627,6 +629,7 @@
         background: rgba(129, 199, 132, 0.4);
       }
       .timeline-dot.ghost {
+        z-index: 4;
         background: rgba(129, 199, 132, 0.5);
         pointer-events: none;
       }
@@ -2990,9 +2993,13 @@
           @pointerleave="onHomePointerLeave" @lostpointercapture="onHomeLostCapture"
           @click.capture="onHomeTileClick" @contextmenu.capture="onHomeContextMenu">
           <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')">
-            <span class="stat-tile-label">{{ homeTiles.preview ? 'Rate preview' : 'Rate' }}</span>
-            <span class="stat-tile-value" :style="{color:homeTiles.rateColor}">{{ homeTiles.rate }}</span>
-            <span class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+            <span class="stat-tile-label">{{ useActiveTracking ? (homeDoseActivePreview?'Active preview':'Active level') : 'Rate' }}</span>
+            <span class="stat-tile-value" :style="{ color: useActiveTracking ? estBlue : homeTiles.rateColor }">{{ useActiveTracking ? activeLevelText(homeTimelineActiveAmount) : homeTiles.rate }}</span>
+            <template v-if="useActiveTracking">
+              <span class="stat-tile-sub" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Peak: {{ activeLevelText(homeActivePeak) }}</span>
+              <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Max goal: {{ activeLevelText(activeMaxTarget) }}</span>
+            </template>
+            <span v-else class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
           <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile clickable" @click="openTileInfo('elapsed')">
             <span class="stat-tile-label">Elapsed</span>
@@ -3023,15 +3030,23 @@
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
             <span class="stat-tile-label">Total</span>
             <div class="stat-total-values" :class="{'has-active-level':homeTimelineActiveAmount !== null}">
-              <span class="stat-tile-value">{{ homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total) }}</span>
+              <span class="stat-tile-value">{{ rolling24Shown ? formatMass(rolling24h) : (homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total)) }}</span>
               <span v-if="homeTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(homeTimelineActiveAmount)">≈{{ formatMass(homeTimelineActiveAmount) }}</span>
             </div>
-            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
+            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : dailyLimitReached && !homeTimelineTime ? '#ffb74d' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Day: '+formatMass(calendarDayTotal)+' / '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
-            <span class="stat-tile-label">Average</span>
-            <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.average) }}</span>
-            <span class="stat-tile-sub">Interval: {{ cleanDisplay(homeTiles.interval) }}</span>
+            <template v-if="useActiveTracking">
+              <span class="stat-tile-label">{{ homeDoseActivePreview?'24h preview':'Active avg. 24h' }}</span>
+              <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':estBlue}">{{ activeLevelText(rollingHome) }}</span>
+              <span class="stat-tile-sub" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">Avg goal: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
+              <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">{{ consAvgText }}</span>
+            </template>
+            <template v-else>
+              <span class="stat-tile-label">Average</span>
+              <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.average) }}</span>
+              <span class="stat-tile-sub">Interval: {{ cleanDisplay(homeTiles.interval) }}</span>
+            </template>
           </div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile clickable" @click="showTileRangeModal = true">
             <span class="stat-tile-label">On target</span>
@@ -3062,7 +3077,7 @@
   
               <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>
   
-              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended" aria-label="Reset to recommended dose">
+              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" :title="useActiveTracking?'Clear manual amount':'Recommended'" :aria-label="useActiveTracking?'Clear manual amount':'Reset to recommended dose'">
   
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
   
@@ -3072,10 +3087,8 @@
   
               </button>
   
-              <input
-  
-                type="text"
-  
+              <input  
+                type="text"  
                 id="amount"
   
                 class="dose-input"
@@ -3086,19 +3099,21 @@
   
                 enterkeyhint="done"
   
-                :value="formatDisplayAmountStr(amount)"
-  
-                :style="{ color: isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
+                :value="formatDisplayAmountStr(sliderReadout)"
+                :readonly="useActiveTracking && (isPastDate || !!homeTimelineTime)"
+                :aria-label="useActiveTracking ? 'Manual logged amount in '+unitLabel : 'Amount'"
+                :style="{ color: (sliderDeficit || activeOverShown) && !doseFillHighContrast ? '#ef5350' : isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
+                @focus="doseInputFocused = true; beginActiveManualEntry($event)"
   
                 @input="onAmountInput"
   
                 @keydown.enter.prevent="autoSubmit"
   
-                @blur="handleAmountBlur"
+                @blur="doseInputFocused = false; handleAmountBlur($event)"
   
               >
   
-              <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="isPastDate || getParsedAmount(amount) <= 0" title="Submit" aria-label="Submit dose">
+              <button type="button" class="dose-btn-right" @pointerdown.stop @click.stop="autoSubmit" :disabled="!sliderCanSave" title="Submit" aria-label="Submit dose">
   
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
   
@@ -3157,8 +3172,8 @@
           </div>
             <div v-if="timelineAwakeWindow" class="timeline-awake-fill" :style="timelineAwakeWindow"></div>
             <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
-              <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Estimated maximum goal"/>
-              <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Active reference target, not a safety limit"/>
+              <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily peak' : 'Estimated maximum goal'"/>
+              <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily average' : 'Active reference target, not a safety limit'"/>
               <path
                 :d="timelineHalfLifePath.fill"
                 :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
@@ -3257,7 +3272,7 @@
                   @keydown="handleTableAmountKeydown($event, item)"
                   @blur="onTableAmountBlur(item)"
                 >
-                <span class="dose-pill-rate" :style="{ color: getTableRowMeta(item, rIdx).rateColor }">{{ getTableRowMeta(item, rIdx).rateText }}</span>
+                <span class="dose-pill-rate" :style="{ color: useActiveTracking ? estBlue : getTableRowMeta(item, rIdx).rateColor }">{{ useActiveTracking ? activeRowText(item) : getTableRowMeta(item, rIdx).rateText }}</span>
               </div>
             </div>
             <div class="card-footer-actions">
@@ -3310,9 +3325,9 @@
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
               </div>
-            </nav>              <span class="timeline-selected-readout">{{ puffBudgetPreview ? puffBudgetPreview.time+' · '+puffBudgetPreview.available+' budget (preview)' : puffTimelineSelection ? puffTimelineSelection.time+' · '+puffTimelineSelectedLevelText : puffThcReferenceEnabled ? puffTimelineActiveClock+' · '+puffTimelineActiveText : time+' · '+puffTotal+' Puff' }}</span>
+            </nav>              <span class="timeline-selected-readout">{{ puffBudgetPreview ? puffBudgetPreview.time+' · '+puffBudgetPreview.available+' budget (preview)' : puffTimelineSelection ? puffTimelineSelection.time+' · '+puffTimelineSelectedLevelText : time+' · '+puffTotal+' Puff' }}</span>
             </div>
-            <span class="puff-effect-caption" :title="puffTimelineActiveTitle">{{ puffThcReferenceEnabled ? 'THC study ref. · not measured' : 'Est. effect' }}</span>
+            <span class="puff-effect-caption" :title="puffTimelineActiveTitle">{{ puffThcReferenceEnabled ? 'THC reference · not measured' : 'Est. effect' }}</span>
             <svg class="puff-timeline-chart" viewBox="0 0 100 100" preserveAspectRatio="none" :aria-label="puffTimelineActiveTitle">
               <path :d="puffTimelinePath.fill" fill="rgba(94,168,240,.22)"/>
               <path :d="puffTimelinePath.stroke" fill="none" stroke="#5ea8f0" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
@@ -3322,7 +3337,7 @@
             <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
             <button type="button" v-for="dot in puffTimelineDots" :key="dot.id" class="timeline-dot puff-dot" :class="{selected:puffTimelineSelection?.id===dot.id}" :style="{left:dot.x+'%',top:dot.y+'%'}" :aria-label="dot.time+' '+dot.count+' puffs'" @click.stop="puffTimelineSelection=dot"></button>
             <div class="timeline-hours"><span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span></div></div>
-          <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile"><span class="stat-tile-label">Rate</span><span class="stat-tile-value">{{ puffHomeTiles.rate }}</span><span class="stat-tile-sub">{{ puffLiveBudget ? 'Budget: '+puffLiveBudget.hourly.toFixed(2)+' p/h' : 'Logged / awake hour' }}</span></div>
+          <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile"><span class="stat-tile-label">{{ puffDraftActivePreview?'Active preview':'Active level' }}</span><span class="stat-tile-value" :style="{color:estBlue}">{{ puffHomeActiveText || '—' }}</span><span class="stat-tile-sub">Peak: {{ puffHomeActiveSummary ? formatPuffTimelineLevel(puffHomeActiveSummary.peak) : '—' }}</span></div>
           <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile"><span class="stat-tile-label">Elapsed</span><span class="stat-tile-value">{{ puffHomeTiles.elapsed }}</span><span class="stat-tile-sub">{{ homeTimelineTime ? 'At '+homeTimelineTime : puffLiveBudget ? (puffLiveBudget.remaining < puffSessionMax ? puffLiveBudget.remaining+' Puff left today' : puffLiveBudget.available >= puffSessionMax ? 'Full budget' : puffBudgetNextText ? puffSessionMax+' Puff budget: '+puffBudgetNextText : 'Full budget unavailable') : 'Since last entry' }}</span></div>
           <div data-home-tile="awake" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile">
             <span class="stat-tile-label">Wake</span>
@@ -3344,8 +3359,8 @@
             <span class="stat-tile-sub">Awake: {{ homeAwake }}</span>
           </div>
 
-          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffThcReferenceEnabled || puffHomeActiveAmount !== null}"><span class="stat-tile-value">{{ puffDraftCountPreview ? puffPreviewTotal : puffHomeTiles.total + puffHomeGhostCount }} Puff</span><span v-if="puffThcReferenceEnabled || puffHomeActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + puffHomeActiveText">{{ puffHomeActiveText }}</span></div><span class="stat-tile-sub">{{ puffHomeGhostCount>0 ? 'Preview: +'+puffHomeGhostCount+' Puff' : puffDraftActivePreview ? 'Est. +'+puffDraftActivePreview.minutes+'m · preview' : puffDraftCountPreview ? 'Count preview' : puffHomeTiles.sessions+' sessions' }}</span></div>
-          <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">Average</span><span class="stat-tile-value">{{ puffHomeTiles.average }}</span><span class="stat-tile-sub">Interval: {{ puffHomeTiles.interval }}</span></div>
+          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffHomeActiveAmount !== null}"><span class="stat-tile-value">{{ puffDraftActivePreview ? puffPreviewTotal : puffHomeTiles.total + puffHomeGhostCount }} Puff</span><span v-if="puffHomeActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + puffHomeActiveText">{{ puffHomeActiveText }}</span></div><span class="stat-tile-sub">{{ puffHomeGhostCount>0 ? 'Preview: +'+puffHomeGhostCount+' Puff' : puffDraftActivePreview ? 'Est. +'+puffDraftActivePreview.minutes+'m · preview' : puffHomeTiles.sessions+' sessions' }}</span></div>
+          <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">{{ puffDraftActivePreview?'Avg preview':'Active avg.' }}</span><span class="stat-tile-value" :style="{color:estBlue}">{{ puffHomeActiveSummary ? formatPuffTimelineLevel(puffHomeActiveSummary.average) : '—' }}</span><span class="stat-tile-sub">Dose avg: {{ puffHomeTiles.average }}</span><span class="stat-tile-sub" style="margin-top:0">Interval: {{ puffHomeTiles.interval }}</span></div>
           <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffLiveBudget || puffTarget ? (homeTimelineTime ? puffHomeTiles.total : puffLiveBudget ? puffLiveBudget.logged : puffTotal)+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ homeTimelineTime ? (puffTarget || puffLiveBudget ? (puffHomeTiles.total>puffTarget?'Over: '+(puffHomeTiles.total-puffTarget):Math.max(0,puffTarget-puffHomeTiles.total)+' Puff left'):'No daily target') : puffLiveBudget ? (puffLiveBudget.logged>puffTarget ? 'Over: '+(puffLiveBudget.logged-puffTarget) : puffLiveBudget.remaining+' Puff left today') : puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
           <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
             <div class="dose-rows-list">
@@ -3802,7 +3817,7 @@
             <div class="modal-input-block"><label for="puffSessionMax">Session limit (Puff)</label><input id="puffSessionMax" class="modal-num-input" type="text" inputmode="numeric" :value="puffSessionMax" @change="setPuffSessionMax" @keydown.enter.prevent="$event.target.blur()"></div>
           </div>
           <div v-if="isPuff && puffStashFactor" class="stash-meta">1 Puff ≈ {{ puffStashFactor.toFixed(5) }} g · mass estimate</div>
-          <div v-if="isPuff && puffThcReferenceEnabled" class="stash-meta">THC study reference: assumed 13.4% THC and estimated plant mass. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6676961/" target="_blank" rel="noopener noreferrer">Spindle et al. (2019), Table III</a>, 17 infrequent users. Interpolated reference peaks; the rise and 30-min decay are illustrative assumptions, not fitted measurements. Ref. — means unavailable (no supported single-session history, overlapping sessions, out of study range or future time). Below 1 ng/mL is a model display limit, not a negative blood test. Residual THC is unknown. Do not use for driving, sobriety or redosing.</div>
+          <div v-if="isPuff && puffThcReferenceEnabled" class="stash-meta">THC reference: assumed 13.4% THC, based on <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6676961/" target="_blank" rel="noopener noreferrer">Spindle et al.</a> (infrequent users). Simplified curve; not a blood test or a guide to driving, sobriety or redosing.</div>
           <template v-if="!isPuff">
           <div class="modal-section">
             <div class="slider-header">
@@ -3879,7 +3894,7 @@
                 @focus="beginBedDoseEdit" @input="onBedDoseInput" @blur="finishBedDoseEdit" @keydown.enter.prevent="$event.target.blur()">
             </div>
             <div class="modal-input-block">
-              <label for="settingsRateInput">{{ useActiveTracking ? 'Budget pace' : 'Rate' }} ({{ rateUnitLabel }})</label>
+              <label for="settingsRateInput">{{ useActiveTracking ? 'Daily target basis' : 'Rate' }} ({{ rateUnitLabel }})</label>
               <input
                 type="text"
                 id="settingsRateInput"
@@ -3928,7 +3943,7 @@
             </div>
           </div>
           <div v-if="useActiveTracking" class="stash-meta" style="margin:0 0 8px">
-            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. Dose counter uses the separate budget pace and dose cap.
+            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. The daily gram limit also applies to suggestions. All logged entries for the date count, including sleep doses.
             <span v-if="activeMaxTarget!==null && activeLevelTarget!==null && activeMaxTarget<activeLevelTarget" style="color:#ffb74d"> Max is below avg.</span>
           </div>
           <div class="modal-inputs-row">
@@ -4151,22 +4166,19 @@
       <div v-if="activeTileInfoModal" class="modal-overlay" @click.self="activeTileInfoModal = null">
         <div class="modal-box" style="max-width: 330px;">
           <div class="modal-header">
-            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: 'Average · Breakdown', rate: 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
+            <span class="modal-title">{{ ({ elapsed: 'Elapsed · Timing', average: useActiveTracking ? 'Active avg. · EQ' : 'Average · Breakdown', rate: useActiveTracking ? 'Active level · Estimate' : 'Rate · Details', awake: 'Awake · Timing', total: 'Total · Breakdown' })[activeTileInfoModal] }}</span>
             <button type="button" class="modal-close" @click="activeTileInfoModal = null">×</button>
           </div>
 
           <template v-if="useActiveTracking && activeTileInfoModal === 'rate'">
             <div class="tile-info-list">
-              <div class="tile-info-row"><span class="tile-info-lbl">Daytime rate</span><span class="tile-info-val">{{ homeTiles.rate }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Rate target</span><span class="tile-info-val">{{ formatRate(homeTiles.target) }}</span></div>
-              <div class="stash-meta">First daytime entry and marked sleep entries are excluded from the rate. Time is counted from wake to the selected time, ending at the sleep entry. Totals include all entries.</div>
               <div class="tile-info-row"><span class="tile-info-lbl">Active now / end of day</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(timelineActiveAmount) }}</span></div>
-              <div class="tile-info-row"><span class="tile-info-lbl">Day average / goal</span><span class="tile-info-val" :style="{color:activeAvgExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.average) }} / {{ activeLevelText(activeLevelTarget) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h / goal</span><span class="tile-info-val" :style="{color:activeAvgExceeded?'#ef5350':undefined}">{{ activeLevelText(rollingLive) }} / {{ activeLevelText(activeLevelTarget) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Day peak / goal</span><span class="tile-info-val" :style="{color:activeMaxExceeded?'#ef5350':undefined}">{{ activeLevelText(activeTodaySummary?.peak) }} / {{ activeLevelText(activeMaxTarget) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Previous 7d avg.</span><span class="tile-info-val">{{ activeLevelText(activePrevious7) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
             </div>
-            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. The dose counter uses budget pace and dose cap. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
+            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. The manual amount slider shows the amount you enter. Its colors compare the draft with your model goals, not safety limits. The difference from the average goal is calculated separately. Daily grams are tracked separately. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
           </template>
           <template v-else-if="activeTileInfoModal === 'elapsed'">
             <div class="tile-info-list" style="margin-bottom: 0;">
@@ -4174,7 +4186,7 @@
                 <span class="tile-info-lbl">Doses used</span>
                 <span class="tile-info-val">{{ elapsedTileDetails.usedCount }} / {{ currentMaxDoses }} ({{ elapsedTileDetails.leftCount }} left)</span>
               </div>
-              <div class="tile-info-row">
+              <div v-if="!useActiveTracking" class="tile-info-row">
                 <span class="tile-info-lbl">Room now</span>
                 <span class="tile-info-val" :style="{ color: elapsedTileDetails.headroomColor }">{{ elapsedTileDetails.headroomText }}</span>
               </div>
@@ -4228,6 +4240,18 @@
           </template>
 
           <template v-else-if="activeTileInfoModal === 'average'">
+            <div v-if="useActiveTracking && eqComparison" class="tile-info-list" style="margin-bottom:12px">
+              <div class="tile-info-row"><span class="tile-info-lbl">{{ doseDate }}</span>
+                <span class="tile-info-val">{{ eqComparison.clock }}</span></div>
+              <input type="range" min="0" :max="eqComparison.end" step="1" :value="eqComparison.minute"
+                :disabled="!eqComparison.end" aria-label="Compare EQ averages at time" :aria-valuetext="eqComparison.clock"
+                @input="eqCompareMinute=Number($event.target.value)" style="width:100%;margin:0;accent-color:#5ea8f0">
+              <div class="tile-info-row"><span class="tile-info-lbl">Since midnight</span><span class="tile-info-val">{{ activeLevelText(eqComparison.day) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">Rolling 24h</span><span class="tile-info-val" :style="{color:estBlue}">{{ activeLevelText(eqComparison.rolling) }}</span></div>
+              <div class="tile-info-row"><span class="tile-info-lbl">24h − day</span><span class="tile-info-val">{{ eqComparison.diff===null?'—':formatMassSigned(eqComparison.diff) }}</span></div>
+              <div class="stash-meta">Gap = goal − rolling 24h EQ. Slider uses the calendar-day model.</div>
+              <div v-if="eqComparison.missing" class="stash-meta">Missing log · {{ eqComparison.missing }}</div>
+            </div>
             <div class="tile-info-list" style="margin-bottom: 0;">
               <div class="tile-info-row">
                 <span class="tile-info-lbl">Min dose</span>
@@ -4754,6 +4778,53 @@
       const landingState = reactive({});
       ['Kori', 'Zoli'].forEach(p => ['cap', 'rate'].forEach(k => { const key = 'taper_landing_' + k + '_v1_' + p; landingState[key] = parseFloat(safeStorageGet(key)) || 0; }));
       function getLandingFloor(kind, profile) { return landingState['taper_landing_' + kind + '_v1_' + profile] || 0; }
+      /*CORE_START*/
+      const TaperCore = (() => {
+        const dayIdx = (ds) => { const p = String(ds).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); };
+        const dsOf = (i) => new Date(i * 86400000).toISOString().slice(0, 10);
+        const absMin = (ds, tm) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(tm || '').trim()); return m ? dayIdx(ds) * 1440 + (+m[1]) * 60 + (+m[2]) : null; };
+        const norm = (doses) => doses.map(d => ({ date: d.date, abs: absMin(d.date, d.time), amount: Number(d.amount) })).filter(d => d.abs !== null && d.amount > 0);
+        const rollingTotal = (doses, nowAbs, win = 1440) => norm(doses).reduce((s, d) => (d.abs > nowAbs - win && d.abs <= nowAbs ? s + d.amount : s), 0);
+        const calendarTotal = (doses, ds, upToAbs = Infinity) => norm(doses).reduce((s, d) => (d.date === ds && d.abs <= upToAbs ? s + d.amount : s), 0);
+        const rollingAverage = (dayMap, endDate, n) => {
+          const vals = [], e = dayIdx(endDate);
+          for (let i = 0; i < n; i++) { const v = dayMap.get(dsOf(e - i)); if (typeof v === 'number' && isFinite(v)) vals.push(v); }
+          if (!vals.length) return { n, known: 0, mean: null, robust: null };
+          const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+          let robust = mean;
+          if (vals.length >= 5) { const t = vals.slice().sort((a, b) => a - b).slice(1, -1); robust = t.reduce((a, b) => a + b, 0) / t.length; }
+          return { n, known: vals.length, mean, robust };
+        };
+        const trend = (a7, a30, tol = 0.03) => { if (a7 === null || a30 === null || !(a30 > 0)) return null; const r = (a7 - a30) / a30; return r > tol ? 'up' : r < -tol ? 'down' : 'flat'; };
+        const planFor = (versions, ds) => { let best = null; for (const v of versions || []) if (v.from <= ds && (!best || v.from > best.from)) best = v; return best; };
+        const debt = (doses, versions, skipped, nowAbs, win) => {
+          const from = nowAbs - win, skip = new Set(skipped || []), planDays = new Set();
+          let planned = 0;
+          for (let i = Math.floor(from / 1440); i <= Math.floor(nowAbs / 1440); i++) {
+            const ds = dsOf(i), pl = planFor(versions, ds);
+            if (!pl) continue;
+            planDays.add(ds);
+            for (const it of pl.items) {
+              if (skip.has(ds + ' ' + it.time)) continue;
+              const a = absMin(ds, it.time);
+              if (a !== null && a > from && a <= nowAbs) planned += Number(it.amount);
+            }
+          }
+          if (!planDays.size) return null;
+          return norm(doses).reduce((s, d) => (d.abs > from && d.abs <= nowAbs && planDays.has(d.date) ? s + d.amount : s), 0) - planned;
+        };
+        const planKey = (profile, substance) => 'taper_plan_v1_' + profile + '_' + substance;
+        const bucket = (doses, tAbs, tauH) => norm(doses).reduce((s, d) => (d.abs <= tAbs ? s + d.amount * Math.exp(-(tAbs - d.abs) / (tauH * 60)) : s), 0);
+  const ceiling = (b0, r, days) => b0 * Math.pow(1 - r, Math.max(0, days));
+  const suggestDose = (doses, nowAbs, st, cap, step = 0.05) => {
+    const room = ceiling(st.b0, st.r, nowAbs / 1440 - st.anchorIdx) - bucket(doses, nowAbs, st.tau);
+    const d = Math.min(cap > 0 ? cap : Infinity, room);
+    return Number.isFinite(d) ? Math.max(0, Math.round(Math.floor(d / step + 1e-9) * step * 100) / 100) : null;
+  };
+  return { dayIdx, dsOf, absMin, rollingTotal, calendarTotal, rollingAverage, trend, planFor, debt, planKey, bucket, ceiling, suggestDose };
+      })();
+      /*CORE_END*/
+      
       function getTodayDateStr() {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -5427,64 +5498,44 @@
               .filter(r=>r.minute+480>0);
           });
           const puffEffectAt=minute=>puffEffectSessions.value.reduce((sum,r)=>sum+r.count*puffEffectEnvelope(minute-r.minute),0);
-          // Illustrative single-session study reference, never a personal blood level.
-          // Spindle et al. (2019), PMC6676961, Table III, 17 infrequent users.
-          // Mean observed Cmax: placebo 0, nominal 10 mg 7.53, 25 mg 14.36 ng/mL.
-          // Plant THC content 13.4%; mass/puff and extraction are uncertain.
-          // Time curve is schematic (10 min peak, illustrative 30 min decay),
-          // not fitted concentration data. No extrapolation beyond the study
-          // range or summation of repeated exposures.
+          // Illustrative whole-blood THC reference, not a validated personal PK model.
+          // Spindle et al. (2019), PMC6676961, Table III: 7.53 and 14.36 ng/mL
+          // mean observed Cmax at nominal 10 and 25 mg THC. Study flower: 13.4%.
+          // Reference interpolates these peaks; timing/30-minute decay is an
+          // illustrative assumption, not fitted data. Chronic baseline is unknown.
           const puffThcReferenceEnabled=computed(()=>isWeedPuffInventory&&puffStashFactor.value>0);
           const puffThcReferencePeak=count=>{
             const mg=count*puffStashFactor.value*1000*0.134;
-            if(!Number.isFinite(mg)||mg<=0||mg>25)return null;
             return mg<=10?mg*7.53/10:7.53+(mg-10)*(14.36-7.53)/15;
           };
           const puffThcReferenceEnvelope=elapsed=>{
-            if(!Number.isFinite(elapsed)||elapsed<0||elapsed>240)return null;
+            if(elapsed<0||elapsed>=480)return 0;
             if(elapsed<10)return elapsed/10;
             return Math.pow(0.5,(elapsed-10)/30);
           };
-          const puffTimelineLevelAt=minute=>{
-            if(!puffThcReferenceEnabled.value)return puffEffectAt(minute);
-            const cutoff=timelineActiveMinute.value;
-            if(cutoff===null||minute>cutoff||!Number.isFinite(minute))return null;
-            const rows=puffEffectSessions.value.filter(r=>r.minute<=minute && r.count>0)
-              .sort((a,b)=>a.minute-b.minute);
-            const last=rows.at(-1),previous=rows.at(-2);
-            if(!last||minute-last.minute>240||(previous&&last.minute-previous.minute<=240))return null;
-            const peak=puffThcReferencePeak(last.count),envelope=puffThcReferenceEnvelope(minute-last.minute);
-            return peak===null||envelope===null?null:peak*envelope;
-          };
+          const puffTimelineLevelAt=minute=>puffThcReferenceEnabled.value
+            ? puffEffectSessions.value.reduce((sum,r)=>sum+puffThcReferencePeak(r.count)*puffThcReferenceEnvelope(minute-r.minute),0)
+            : puffEffectAt(minute);
           const formatPuffTimelineLevel=level=>puffThcReferenceEnabled.value
-            ? (level===null||!Number.isFinite(level)?'Ref. —': 'Ref. '+(level<1?'<1':'≈'+Math.round(level))+' ng/mL')
+            ? (level<1?'ref. <1':'≈'+Math.round(level))+' ng/mL'
             : '≈'+level.toFixed(1)+' Puff';
           const puffTimelineSelectedLevelText=computed(()=>puffTimelineSelection.value
             ? formatPuffTimelineLevel(puffTimelineLevelAt(parseTimeToMinutes(puffTimelineSelection.value.time))) : '');
           const puffEffectPoints=computed(()=>{
             const minutes=new Set(Array.from({length:721},(_,i)=>i*2));
-            if(puffThcReferenceEnabled.value&&timelineActiveMinute.value!==null)minutes.add(timelineActiveMinute.value);
-            for(const r of puffEffectSessions.value)for(const dt of (puffThcReferenceEnabled.value?[0,10,240,241]:[0,4,15,30,210])){
+            for(const r of puffEffectSessions.value)for(const dt of (puffThcReferenceEnabled.value?[0,10,480]:[0,4,15,30,210])){
               const m=r.minute+dt;if(m>=0&&m<=1440)minutes.add(m);
             }
             return [...minutes].sort((a,b)=>a-b).map(minute=>({minute,level:puffTimelineLevelAt(minute)}));
           });
-          const puffEffectMax=computed(()=>Math.max(1,...puffEffectPoints.value.filter(p=>p.level!==null).map(p=>p.level)));
+          const puffEffectMax=computed(()=>Math.max(1,...puffEffectPoints.value.map(p=>p.level)));
           const puffTimelineDots=computed(()=>{
             let cumulative=0;
-            return puffRows.value.map(r=>{cumulative+=r.count;const m=parseTimeToMinutes(r.time);return {...r,x:m/1440*100,y:puffThcReferenceEnabled.value?Math.max(4,Math.min(96,100-(puffTimelineLevelAt(m)??0)/puffEffectMax.value*100)):30+(1-puffTimelineLevelAt(m)/puffEffectMax.value)*57,cumulative};});
+            return puffRows.value.map(r=>{cumulative+=r.count;const m=parseTimeToMinutes(r.time);return {...r,x:m/1440*100,y:30+(1-puffTimelineLevelAt(m)/puffEffectMax.value)*57,cumulative};});
           });
           const puffTimelinePath=computed(()=>{
-            const groups=[];let current=[];
-            for(const p of puffEffectPoints.value){
-              if(p.level===null){if(current.length)groups.push(current);current=[];}
-              else current.push(p);
-            }
-            if(current.length)groups.push(current);
-            const x=p=>(p.minute/1440*100).toFixed(4);
-            const y=p=>(100-p.level/puffEffectMax.value*100).toFixed(4);
-            const path=g=>g.map((p,i)=>(i?'L ':'M ')+x(p)+' '+y(p)).join(' ');
-            return {stroke:groups.map(path).join(' '),fill:groups.map(g=>path(g)+' V 100 H '+x(g[0])+' Z').join(' ')};
+            const stroke=puffEffectPoints.value.map((p,i)=>(i?'L ':'M ')+(p.minute/1440*100).toFixed(4)+' '+(100-p.level/puffEffectMax.value*100).toFixed(4)).join(' ');
+            return {stroke,fill:stroke+' V 100 H 0 Z'};
           });
           Vue.watch([doseDate,sheetName,puffLog],()=>{puffTimelineSelection.value=null;},{flush:'sync'});
           const puffHistory = computed(() => {
@@ -6104,7 +6155,9 @@
           const tileRange = ref(7);
           const showTileRangeModal = ref(false);
           const activeTileInfoModal = ref(null);
+          const eqCompareMinute=ref(null);
           const openTileInfo = (type) => {
+            if(type==='average')eqCompareMinute.value=null;
             activeTileInfoModal.value = type;
           };
 
@@ -7091,6 +7144,7 @@
             return net;
           };
           const getCurrentRawNetNeeded = (data, overrideTimeStr = null, ignoreFutureDoses = false, rateOverride=null, manualTimeOverride=isManualTimeSet.value) => {
+            if (useActiveTracking) return null;
             if (!personalPlanConfigured()) return null;
             if (bedDayClosed(data, overrideTimeStr || time.value)) return -markedBedOverage();
             const carry = getOvernightCarryContext(data);
@@ -7179,6 +7233,13 @@
             isUserModified.value = false;
             isManualTimeSet.value = false;
             time.value = new Date().toTimeString().substring(0, 5);
+            if (useActiveTracking) {
+              amount.value = '0.00';
+              selectedTimelineDot.value = null;
+              const input=document.getElementById('amount');
+              if(input && document.activeElement===input)input.blur();
+              return;
+            }
             if (stats.value?.found || getOvernightCarryContext()) {
               applyDoseRecommendation(stats.value);
             } else {
@@ -7250,6 +7311,25 @@
             const greenFill = percent => 'rgba('+(isLight?'22, 163, 74':'129, 199, 132')+', '+Math.min(1,Math.max(0,percent/100))+')';
             const redFill = percent => 'rgba(239, 83, 80, '+Math.min(1,Math.max(0.08,percent/100))+')';
             const cap = currentCap.value;
+            if(useActiveTracking){
+              const typed=getParsedAmount(sliderReadout.value);
+              if(typed<0){
+                const percent=Math.min(100,Math.max(4,-typed/Math.max(.01,cap)*100));
+                return {percent,color:redFill(percent),isRed:true,redPercent:percent};
+              }
+              if(homeTimelineTime.value||isPastDate.value){
+                const percent=cap>0?Math.min(100,typed/cap*100):0;
+                return {percent,color:greenFill(percent),isRed:false,redPercent:0};
+              }
+              if(!typed)return {percent:0,color:greenFill(0),isRed:false,redPercent:0};
+              const sug=activeSuggestion.value??0,denom=sug>0.005?sug:(cap>0?cap:1);
+              if(typed>sug+0.005){
+                const rp=Math.min(100,Math.max(3,(typed-sug)/denom*100));
+                return {percent:rp,color:redFill(rp),isRed:true,redPercent:rp};
+              }
+              const percent=Math.min(100,typed/(cap>0?cap:denom)*100);
+              return {percent,color:greenFill(percent),isRed:false,redPercent:0};
+            }
             if (isPastDate.value || cap <= 0) {
               return { percent: 0, color: greenFill(0), isRed:false };
             }
@@ -7298,7 +7378,7 @@
           const doseFillPercent = computed(() => doseFillState.value.percent);
           const doseFillColor = computed(() => doseFillState.value.color);
           const doseFillStrong = computed(() => !doseFillState.value.isRed && doseFillState.value.percent>=70);
-          const doseFillHighContrast = computed(() => doseFillStrong.value || (doseFillState.value.isRed && doseFillState.value.redPercent>=65 && doseFillState.value.percent>=65));
+          const doseFillHighContrast = computed(() => (doseFillStrong.value || (doseFillState.value.isRed && doseFillState.value.redPercent>=65 && doseFillState.value.percent>=65)));
 
           const DOSE_DRAG_DEADZONE_PX = 10;
           const DOSE_SLIDER_SENSITIVITY = 0.4;
@@ -7323,7 +7403,7 @@
             clearDoseResetTimer();
             isDraggingDose.value = true;
             doseDragStartX = e.clientX;
-            doseDragStartVal = Math.min(currentCap.value, Math.max(0, getParsedAmount(amount.value)));
+            doseDragStartVal = useActiveTracking&&!isUserModified.value?(activeSuggestionShown.value?Math.min(currentCap.value,activeSuggestion.value):0):Math.min(currentCap.value, Math.max(0, getParsedAmount(amount.value)));
             doseDidDrag = false;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
           };
@@ -7351,6 +7431,12 @@
             }
           };
 
+          const beginActiveManualEntry = e => {
+            if(!useActiveTracking||isPastDate.value||isUserModified.value)return;
+            isUserModified.value=true;
+            amount.value='';
+            if(e?.target)e.target.value='';
+          };
           const onDoseWrapClick = () => {
             if (suppressDoseClick || isPastDate.value) return;
             clearDoseResetTimer();
@@ -7405,30 +7491,12 @@
             };
           };
           const draftTileStats = computed(() => {
-            if(isPastDate.value || !isUserModified.value || timelineScrubTime.value) return null;
+            if(isPastDate.value || !isUserModified.value || timelineScrubTime.value || (useActiveTracking&&!sliderCanSave.value&&!isDraggingDose.value)) return null;
             const candidate=getParsedAmount(amount.value);
             const submitTime=String(time.value||'').trim();
             if(candidate<=0 || parseTimeToMinutes(submitTime)===null)return null;
             return buildSubmittedStats(stats.value,submitTime,candidate);
           });
-          // Reporting only. Keep full intake in totals, inventory and plan tracking.
-          const daytimeRate = (rows,wake,end,date) => {
-            if(wake==null || end==null || end<=wake) return null;
-            const mark=bedMarks.value[sheetName.value+'_'+date];
-            const entries=rows.filter(d=>d.hasData).map(d=>({
-              minute:parseTimeToMinutes(d.time), grams:getParsedAmount(d.amount),
-              sleep:d.isBed===true || !!(mark && normalizeTimeStr(d.time)===mark.time && Math.abs(getParsedAmount(d.amount)-mark.amount)<0.001)
-            })).filter(d=>d.minute!==null && d.minute>=wake && d.minute<=end && d.grams>0)
-              .sort((a,b)=>a.minute-b.minute);
-            let first=true, total=0;
-            for(const d of entries){
-              if(d.sleep){end=d.minute;break;}
-              if(first){first=false;continue;}
-              total+=d.grams;
-            }
-            return total>0 && end>wake ? 60*total/(end-wake) : null;
-          };
-
           const calculateTileRate = (data, recRate, manualTime) => {
             nowTick.value;
             if (!data || !data.found || (!isPastDate.value && !hasConfirmedWake(data))) return '-';
@@ -7453,10 +7521,6 @@
             }
 
             const targetM = parseTimeToMinutes(targetTimeStr);
-            if(useActiveTracking){
-              const seconds=!isPastDate.value && !manualTime ? new Date().getSeconds() : 0;
-              return formatRate(daytimeRate(valid,wakeM,targetM===null?null:targetM+seconds/60,doseDate.value));
-            }
             const filterMaxM = (!isPastDate.value && doseDate.value === getTodayDateStr() && targetM !== null) ? targetM : null;
             const awakeDoses = valid.filter(d => {
               const dm = parseTimeToMinutes(d.time);
@@ -7525,21 +7589,23 @@
           };
 
           const getPrevDayShiftedDoses = (dateStr) => {
-            const prevStr = getPrevDateStr(dateStr);
-            if (!prevStr) return [];
-            let prevData = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${prevStr}`, true);
-            if ((!prevData || !prevData.found || !Array.isArray(prevData.allDoses)) &&
-                prevDayStats.value && prevDayStats.value.dateStr === prevStr && Array.isArray(prevDayStats.value.allDoses)) {
-              prevData = prevDayStats.value;
+            const out = [];
+            for (let k = 1; k <= 3; k++) {
+              const ds = k === 1 ? getPrevDateStr(dateStr) : getDateStrOffset(k, dateStr);
+              if (!ds) continue;
+              let pd = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${ds}`, true);
+              if (k === 1 && (!pd || !pd.found || !Array.isArray(pd.allDoses)) &&
+                  prevDayStats.value && prevDayStats.value.dateStr === ds && Array.isArray(prevDayStats.value.allDoses)) {
+                pd = prevDayStats.value;
+              }
+              if (!pd || !Array.isArray(pd.allDoses)) continue;
+              for (const d of pd.allDoses) {
+                if (d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null) {
+                  out.push({ time: d.time, amount: d.amount, _mins: parseTimeToMinutes(d.time) - 1440 * k });
+                }
+              }
             }
-            if (!prevData || !Array.isArray(prevData.allDoses)) return [];
-            return prevData.allDoses
-              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
-              .map(d => ({
-                time: d.time,
-                amount: d.amount,
-                _mins: parseTimeToMinutes(d.time) - 1440
-              }));
+            return out;
           };
 
           const calcActiveLevelAtMinute = (dosesList, targetMin, hlHours) => {
@@ -7593,13 +7659,9 @@
             const minute=timelineActiveMinute.value;
             return !isPuff.value || minute===null ? null : puffTimelineLevelAt(minute);
           });
-          const puffTimelineActiveClock=computed(()=>{
-            const m=timelineActiveMinute.value;
-            return m===null?'—':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-          });
-          const puffTimelineActiveText=computed(()=>puffTimelineActiveAmount.value===null&&!puffThcReferenceEnabled.value?'':formatPuffTimelineLevel(puffTimelineActiveAmount.value));
+          const puffTimelineActiveText=computed(()=>puffTimelineActiveAmount.value===null?'':formatPuffTimelineLevel(puffTimelineActiveAmount.value));
           const puffTimelineActiveTitle=computed(()=>puffThcReferenceEnabled.value
-            ? 'Single-session whole-blood study reference; 13.4% assumed; not measured; no prediction of personal THC, impairment, or safety'
+            ? 'Illustrative whole-blood THC reference (13.4% assumed; not measured, not a safety indicator)'
             : doseDate.value<getTodayDateStr()
             ? 'Estimated relative effect at end of day (puff-equivalent, not measured THC)'
             : 'Estimated relative effect now (puff-equivalent, not measured THC)');
@@ -7618,8 +7680,8 @@
             historyCacheVersion.value;settingsVersion.value;sheetName.value;
             return new Map();
           });
-          const activeSeriesForDate = (date,limit=1440) => {
-            const data=activeDayData(date);
+          const activeSeriesForDate = (date,limit=1440,previewData=null) => {
+            const data=previewData||activeDayData(date);
             if(!data?.found || !Array.isArray(data.allDoses) || limit<=0)return null;
             const dt=normalizeDayType(sheetName.value,date,data.dayType);
             const hl=date===doseDate.value?currentHalfLife.value:getHalfLifeHours(sheetName.value,dt,date);
@@ -7752,9 +7814,31 @@
             if(amount!==null&&previous!==null&&Math.abs(amount-previous)<0.000001)return;
             const effectiveDate=getEffectiveDateForMode(date,getModeSettings(profile,dt,date));
             queueDoseMeta(activeGoalPrefix(kind,profile,dt)+date,{anchor:{date,effectiveDate,amount}});
+            if(date===getTodayDateStr()&&!isUserModified.value&&stats.value?.found)applyDoseRecommendation(stats.value,null,true);
           };
           const activeDailyGramTarget=computed(()=>getDailyTargetRate(doseDate.value,sheetName.value,activeDayType.value)*(16+getBufferHoursForDay(sheetName.value,activeDayType.value)));
-          const activeDailyRemaining = (data=stats.value) => !useActiveTracking||getOvernightCarryContext(data)?Infinity:activeDailyGramTarget.value-(data?.allDoses||[]).filter(d=>d.hasData&&parseTimeToMinutes(d.time)!==null&&getParsedAmount(d.amount)>0).reduce((sum,d)=>sum+getParsedAmount(d.amount),0);
+          // Forward model comparison only; never invert a goal into a dose.
+          const activePlanDisplay=computed(()=>{
+            nowTick.value;
+            if(!useActiveTracking||doseDate.value!==getTodayDateStr()||homeTimelineTime.value)return null;
+            const series=activeSeriesForDate(doseDate.value,1440,draftTileStats.value||stats.value);
+            if(!series)return null;
+            return {projectedAvg:series.average,
+              avgOver:activeLevelTarget.value!==null&&series.average>activeLevelTarget.value,
+              maxOver:activeMaxTarget.value!==null&&series.peak>activeMaxTarget.value};
+          });
+          const remainingDailyMg = rows => {
+            const target=activeDailyGramTarget.value;
+            if(!Number.isFinite(target)||target<0)return 0;
+            const used=rows.reduce((sum,d)=>d.hasData&&parseTimeToMinutes(d.time)!==null&&getParsedAmount(d.amount)>0
+              ?sum+Math.round(getParsedAmount(d.amount)*1000):sum,0);
+            return Math.floor(target*1000+1e-7)-used;
+          };
+          const activeDailyRemaining = (data=stats.value) => !useActiveTracking?Infinity:remainingDailyMg(data?.allDoses||[])/1000;
+          // Ceiling only. Preserve null and never increase the existing EQ result.
+          const capByDailyTotal=(value,rows)=>value===null||!useActiveTracking?value:
+            Math.min(value,Math.max(0,Math.floor(remainingDailyMg(rows)/10))/100);
+          const dailyLimitReached=computed(()=>useActiveTracking&&remainingDailyMg(stats.value?.allDoses||[])<10);
           const activeLevelText = n => Number.isFinite(n)?'≈'+formatMass(n):'—';
           const activeRowText = item => {
             const m=parseTimeToMinutes(item?.time);
@@ -7763,8 +7847,65 @@
             const model=timelineActiveModel.value;
             return activeLevelText(calcActiveLevelAtMinute(model.combined,m,model.hl));
           };
+          // Integrate the same sampled curve as Active avg. Clip the first
+          // trapezoid at the chosen minute, including partial five-minute steps.
+          const eqTailArea=(series,from)=>{
+            let area=0;
+            const pts=series?.samples||[];
+            for(let i=1;i<pts.length;i++){
+              const a=pts[i-1],b=pts[i];
+              if(b.m<=from)continue;
+              const x=Math.max(from,a.m);
+              const left=a.level+(b.level-a.level)*(x-a.m)/(b.m-a.m);
+              area+=(left+b.level)*(b.m-x)/2;
+            }
+            return area;
+          };
+          const compareEQAt=(date,minute,end,preview=null)=>{
+            historyCacheVersion.value;settingsVersion.value;
+            if(!useActiveTracking||end===null||minute===null)return null;
+            const clock=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
+            const prev=getPrevDateStr(date);
+            const valid=d=>d?.found&&Array.isArray(d.allDoses);
+            const today=preview||activeDayData(date);
+            let yesterday=minute<1440?activeDayData(prev):null;
+            if(!valid(yesterday)&&prevDayStats.value?.dateStr===prev)yesterday=prevDayStats.value;
+            const missing=minute>0&&!valid(today)?date:minute<1440&&!valid(yesterday)?prev:null;
+            const current=minute>0&&valid(today)?activeSeriesForDate(date,minute,today):null;
+            const day=minute>0&&valid(today)?current?.average??0:null;
+            const previous=!missing&&minute<1440?activeSeriesForDate(prev,1440,yesterday):null;
+            const rolling=missing?null:minute===1440?day:(eqTailArea(previous,minute)+(day??0)*minute)/1440;
+            const diff=day===null||rolling===null?null:Math.round((rolling-day)*(isMg.value?1000:100))/(isMg.value?1000:100);
+            return {minute,end,clock,day,rolling,diff,missing};
+          };
+          const eqComparison=computed(()=>{
+            const end=timelineActiveMinute.value;
+            return compareEQAt(doseDate.value,Math.max(0,Math.min(end,eqCompareMinute.value??end)),end);
+          });
+          const rollingForDate=date=>{
+            if(!useActiveTracking||date>getTodayDateStr())return null;
+            if(date!==getTodayDateStr())return activeDaySummary(date)?.average??null;
+            nowTick.value;
+            const now=new Date(),end=now.getHours()*60+now.getMinutes();
+            return compareEQAt(date,end,end)?.rolling??null;
+          };
+          const rollingLive=computed(()=>rollingForDate(doseDate.value));
+          const rollingHome=computed(()=>{
+            if(!useActiveTracking)return null;
+            const cursor=homeTimelineMinute.value,draft=homeDoseActivePreview.value;
+            if(cursor===null&&!draft)return rollingLive.value;
+            const end=cursor??Math.min(1440,draft.start+draft.minutes);
+            return compareEQAt(doseDate.value,end,end,draft?draftTileStats.value:null)?.rolling??null;
+          });
           const activeTodaySummary=computed(()=>activeDaySummary(doseDate.value));
-          const activeAvgExceeded=computed(()=>activeLevelTarget.value!==null&&activeTodaySummary.value!==null&&activeTodaySummary.value.average>activeLevelTarget.value);
+          // Past days use the same full-day model summary as the tiles, even during scrubbing.
+          const timelineReferences=computed(()=>{
+            if(!useActiveTracking)return {avg:null,peak:null};
+            if(!isPastDate.value)return {avg:activeLevelTarget.value,peak:activeMaxTarget.value};
+            const day=activeTodaySummary.value;
+            return {avg:day?.average??null,peak:day?.peak??null};
+          });
+          const activeAvgExceeded=computed(()=>activeLevelTarget.value!==null&&rollingLive.value!==null&&rollingLive.value>activeLevelTarget.value);
           const activeMaxExceeded=computed(()=>activeMaxTarget.value!==null&&((activeTodaySummary.value?.peak??0)>activeMaxTarget.value||(timelineActiveAmount.value??0)>activeMaxTarget.value));
           const activePrevious7=computed(()=>{
             const ds=Array.from({length:7},(_,i)=>activeDaySummary(getDateStrOffset(i+1,doseDate.value))).filter(Boolean);
@@ -7787,7 +7928,8 @@
             let minutes=0,below=0,avgDays=0,avgOver=0,maxDays=0,maxOver=0;
             for(let i=0;i<days;i++){
               const date=getDateStrOffset(i,refDate),d=activeDaySummary(date),avg=activeTargetForDate(date),max=activeTargetForDate(date,null,'max');
-              if(d&&avg!==null){avgDays++;if(d.average>avg)avgOver++;}
+              const observed=date===getTodayDateStr()?rollingForDate(date):d?.average;
+              if(Number.isFinite(observed)&&avg!==null){avgDays++;if(observed>avg)avgOver++;}
               if(d&&max!==null){maxDays++;if(d.peak>max)maxOver++;}
               const b=activeTimeBelow(d,max??avg);
               if(b!==null){minutes+=d.minutes;below+=b;}
@@ -7844,7 +7986,7 @@
                 if (peakLvl > maxLvl) maxLvl = peakLvl;
               }
             }
-            if(useActiveTracking)maxLvl=Math.max(maxLvl,activeLevelTarget.value??0,activeMaxTarget.value??0);
+            if(useActiveTracking)maxLvl=Math.max(maxLvl,timelineReferences.value.avg??0,timelineReferences.value.peak??0);
             if (maxLvl <= 0.01 || samples.length < 2) return null;
             const pts = samples.map(s => {
               const y = 16 - (s.lvl / maxLvl) * 14.5;
@@ -7854,8 +7996,8 @@
             return {
               fill: `M ${xStart},16 L ${pts.join(' L ')} L 100,16 Z`,
               stroke: `M ${pts.join(' L ')}`,
-              targetY:useActiveTracking&&activeLevelTarget.value!==null?16-activeLevelTarget.value/maxLvl*14.5:null,
-              maxTargetY:useActiveTracking&&activeMaxTarget.value!==null?16-activeMaxTarget.value/maxLvl*14.5:null
+              targetY:timelineReferences.value.avg!==null?16-timelineReferences.value.avg/maxLvl*14.5:null,
+              maxTargetY:timelineReferences.value.peak!==null?16-timelineReferences.value.peak/maxLvl*14.5:null
             };
           });
 
@@ -7905,6 +8047,16 @@
           };
 
           const calculateTileCountdown = (data,cap,rate,manualTime) => {
+            if(useActiveTracking){
+              if(!data?.found)return null;
+              if(sliderComparison.value?.reason&&sliderComparison.value.reason!=='Daily')
+                return {text:sliderComparison.value.reason,color:sliderDeficit.value?'#ef5350':'#888'};
+              if(isPastDate.value&&!sliderDeficit.value)return null;
+              const remaining=activeDailyRemaining(data);
+              if(remaining<0)return {text:'Daily over: '+formatMass(-remaining,remaining>-.01?3:2),color:'#ef5350'};
+              if(remaining<.01)return {text:'Daily limit reached',color:'#ffb74d'};
+              return {text:'Daily gap: '+formatMassSigned(remaining),color:'#888'};
+            }
             if (!isPastDate.value && (bedDayClosed(data,time.value) || getOvernightCarryContext(data)?.closed)) return null;
             nowTick.value;
             if (isPastDate.value || doseDate.value !== getTodayDateStr() || !data || !data.found) return null;
@@ -7919,10 +8071,6 @@
             if (rawNet === null) return null;
 
             const nextCap = cap;
-            const remaining=activeDailyRemaining(data);
-            if(remaining<=0.005)return {text:'Daily budget used',color:'#ef5350'};
-            if(remaining<nextCap-0.005)return {text:'Daily left: '+formatMass(remaining),color:'#888'};
-
             if (rawNet < -0.005) {
               const minsToZero = Math.ceil((Math.abs(rawNet) / recRate) * 60);
               const minsToFull = nextCap > 0 ? Math.ceil(((nextCap - rawNet) / recRate) * 60) : null;
@@ -8344,6 +8492,7 @@
           });
 
           const timelineZeroDebtPosition = computed(() => {
+            if(useActiveTracking)return null;
             if (bedClosedNow.value || activeDailyRemaining()<=0.005) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
@@ -8370,6 +8519,7 @@
           });
 
           const timelineCapReachedPosition = computed(() => {
+            if(useActiveTracking)return null;
             if (bedClosedNow.value || activeDailyRemaining()<currentCap.value-0.005) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
@@ -8401,6 +8551,7 @@
           });
 
           const timelineNextMaxPosition = computed(() => {
+            if(useActiveTracking)return null;
             if (bedClosedNow.value || activeDailyRemaining()<currentCap.value-0.005) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
@@ -8438,6 +8589,7 @@
           });
 
           const doseTargetTimeline = computed(() => {
+            if(useActiveTracking)return null;
             if (bedClosedNow.value || activeDailyRemaining()<getParsedAmount(amount.value)-0.005) return null;
             if (isPastDate.value || !isUserModified.value || timelineScrubTime.value !== null) return null;
             if (!stats.value || !stats.value.found) return null;
@@ -8540,7 +8692,7 @@
               }
             }
 
-            if(useActiveTracking)hlMaxLvl=Math.max(hlMaxLvl,activeLevelTarget.value??0,activeMaxTarget.value??0);
+            if(useActiveTracking)hlMaxLvl=Math.max(hlMaxLvl,timelineReferences.value.avg??0,timelineReferences.value.peak??0);
             const rawDots = [];
             validDoses.forEach((d, index) => {
               const dM = parseTimeToMinutes(d.time);
@@ -8567,8 +8719,12 @@
               const maxAllowed = Math.round(recommended * 100) / 100;
               const isBed = isBedDose(d);
               const bedOver = isBed && getBedOverage(d) > 0;
-              const isOver = bedOver || (!isBed && !isPreWake && (amtNum > maxAllowed + 0.011));
-              const overAmount = bedOver ? getBedOverage(d) : isOver ? (amtNum - Math.max(0, maxAllowed)) : 0;
+              const at=useActiveTracking?calcActiveLevelAtMinute(combinedForHl,dM,hl):null;
+              const earlier=validDoses.slice(0,index);
+              const sugAt=useActiveTracking?capByDailyTotal(activeSuggestionFor(dM,earlier),earlier):null;
+              const modelOver=useActiveTracking&&sugAt!==null?Math.max(0,amtNum-sugAt):0;
+              const isOver = bedOver || (!isBed && (useActiveTracking?modelOver>0.005:!isPreWake && amtNum > maxAllowed + 0.011));
+              const overAmount = bedOver ? getBedOverage(d) : isOver ? (useActiveTracking?modelOver:amtNum - Math.max(0, maxAllowed)) : 0;
 
               let topPercent = 50;
               if (hl && hl > 0 && hlMaxLvl > 0.01) {
@@ -8623,13 +8779,26 @@
             const hh = String(Math.floor(scrubMin / 60)).padStart(2, '0');
             const mm = String(scrubMin % 60).padStart(2, '0');
             const scrubStr = `${hh}:${mm}`;
+            const lastGhost=useActiveTracking?ghostTimelineDots.value[0]:null;
             timelineScrubTime.value = scrubStr;
             ghostTimelineDots.value = [];
 
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
 
-            if (stats.value && stats.value.found) {
+            if(useActiveTracking){
+              isScrubbingPast.value=isPastDate.value||scrubMin<=nowM;
+              // Pin the first observed full slider during this gesture only.
+              // Never schedule a row or feed the marker back into the EQ model.
+              const previewAmount=getParsedAmount(sliderReadout.value);
+              if(homeFutureScrub.value&&previewAmount>0){
+                const full=!isUserModified.value&&doseFillPercent.value>=99.999;
+                const keep=full&&lastGhost?.pinned&&lastGhost.minute>nowM&&lastGhost.minute<=scrubMin&&lastGhost.amtNum===previewAmount;
+                if(full||isUserModified.value){
+                  ghostTimelineDots.value=[keep?lastGhost:{time:scrubStr,minute:scrubMin,pinned:full,amtNum:previewAmount,percent:scrubMin/14.4,size:12}];
+                }
+              }
+            } else if (stats.value && stats.value.found) {
               const baseWake = getBaseWakeTime(stats.value);
               const wakeM = parseTimeToMinutes(baseWake);
 
@@ -8662,6 +8831,8 @@
                         const roundedMin = Math.round(dotMin) % 1440;
                         const gH = String(Math.floor(roundedMin / 60)).padStart(2, '0');
                         const gM = String(roundedMin % 60).padStart(2, '0');
+                        const ghostTime=`${gH}:${gM}`;
+                        const priorGhosts=ghosts.map(d=>({time:d.time,amount:String(d.amtNum),hasData:true}));
                         ghosts.push({
                           percent: Math.min(100, Math.max(0, (dotMin / 1440) * 100)),
                           amtNum: cap,
@@ -8676,6 +8847,7 @@
                       amount.value = '0.00';
                     } else {
                       let remainder = rawNet - (ghosts.length * cap);
+                      if(useActiveTracking)remainder=Math.min(cap,remainder);
                       let rounded = Math.round(remainder * 100) / 100;
                       if (Math.abs(rounded) < 0.005) rounded = 0;
                       amount.value = rounded.toFixed(2);
@@ -8722,6 +8894,7 @@
 
           const onTimelinePointerDown = (e) => {
             if(homeReordering.value||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+            if(useActiveTracking)ghostTimelineDots.value=[];
             timelineManualDraft=isUserModified.value?amount.value:null;
             isScrubbingTimeline = true;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
@@ -8977,6 +9150,7 @@
           });
 
           const canAutoPlan = computed(() => {
+            if(useActiveTracking)return false;
             if (bedClosedNow.value) return false;
             if (isPastDate.value || !stats.value || !stats.value.found) return false;
             const baseWake = getBaseWakeTime(stats.value);
@@ -9387,6 +9561,10 @@
           const applyDoseRecommendation = (data, overrideTimeStr = null, force = false) => {
             if (isPastDate.value) {
               amount.value = '0.00';
+              return;
+            }
+            if(useActiveTracking){
+              if(!isUserModified.value)amount.value='0.00';
               return;
             }
             if (!force && isUserModified.value) return;
@@ -9935,9 +10113,9 @@
           };
 
           const autoSubmit = () => {
-            if (isPastDate.value) return;
+            if (!sliderCanSave.value) return;
             clearDoseResetTimer();
-            const rawVal = String(amount.value || '').replace(',', '.').trim();
+            const rawVal = String(sliderValue.value || '').replace(',', '.').trim();
             if (rawVal.startsWith('-')) return;
             const amountVal = getParsedAmount(rawVal);
             if (amountVal <= 0) {
@@ -10182,7 +10360,7 @@
               if (activeId === 't_amount_' + item.doseNumber) return;
               if (item.time && item.time.trim() && getParsedAmount(item.amount) <= 0) {
                 const sugAmt = getTableSuggestedAmount(item);
-                if (sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
+                if (!useActiveTracking && sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
               }
               commitTableRowIfChanged(item);
             }, 60);
@@ -10246,7 +10424,7 @@
                 if (sugTime) item.time = sugTime;
               } else if (getParsedAmount(item.amount) <= 0 && item.time && item.time.trim() && !(item.savedAmount && getParsedAmount(item.savedAmount) > 0)) {
                 const sugAmt = getTableSuggestedAmount(item);
-                if (sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
+                if (!useActiveTracking && sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
               }
               commitTableRowIfChanged(item);
             }, 60);
@@ -10277,17 +10455,6 @@
 
             let rateText = '';
             let rateColor = '#666';
-            if(useActiveTracking){
-              const wake=parseTimeToMinutes(wakeTime.value||stats.value?.wakeTime||'');
-              if(item.hasData && (isPastDate.value||hasConfirmedWake()) && !isBedDose(item) && !item.isBed){
-                const value=daytimeRate(tableDoses.value,wake,curM,doseDate.value);
-                if(value!==null){
-                  rateText=formatRate(value);
-                  rateColor=getTileRateColor(rateText,currentRecRate.value);
-                }
-              }
-              return {isOver,gapText,rateText,rateColor};
-            }
             if (curM !== null && stats.value && stats.value.found) {
               const baseWake = getBaseWakeTime(stats.value);
               const wakeM = parseTimeToMinutes(baseWake);
@@ -10313,6 +10480,10 @@
           };
 
           const getTableSuggestedTime = (item) => {
+            if(useActiveTracking){
+              if(!item||item.savedTime||doseDate.value!==getTodayDateStr()||getParsedAmount(item.amount)<=0)return '';
+              return new Date().toTimeString().slice(0,5);
+            }
             if (!item || !stats.value || !stats.value.found) return '';
             const amtVal = getParsedAmount(item.amount);
             if (amtVal <= 0) return '';
@@ -10344,6 +10515,10 @@
           };
 
           const getTableSuggestedAmount = (item) => {
+            if(useActiveTracking){
+              if(!item||item.savedAmount||!isUserModified.value||!sliderCanSave.value||parseTimeToMinutes(normalizeTimeStr(item.time))===null)return '';
+              return sliderValue.value;
+            }
             if (!item || !item.time || !stats.value || !stats.value.found) return '';
             const normTime = normalizeTimeStr(item.time);
             const targetM = parseTimeToMinutes(normTime);
@@ -10456,6 +10631,7 @@
             const normTime = normalizeTimeStr(item.time);
             item.time = normTime;
             const cleanAmt = getParsedAmount(item.amount);
+            if(useActiveTracking&&cleanAmt>0&&parseTimeToMinutes(normTime)===null)return;
             const normAmtStr = cleanAmt > 0 ? cleanAmt.toFixed(2) : '';
             const wasBed = isBedDose({time: item.savedTime, amount: item.savedAmount});
             if (wasBed && cleanAmt > 0 && parseTimeToMinutes(normTime) !== null &&
@@ -11164,7 +11340,6 @@
             });
 
             const total = getEffectiveConsumedSinceWake(valid, wakeM, recRate, maxTargetM);
-            if(useActiveTracking) return {total,rate:daytimeRate(valid,wakeM,maxTargetM,effDate)};
 
             let rate = null;
             if (awakeUpToTarget.length >= 2) {
@@ -11194,7 +11369,6 @@
               ? dayStats.wakeTime
               : subset[0].time;
             const wakeM = parseTimeToMinutes(baseTime);
-            if(useActiveTracking) return {total,rate:daytimeRate(subset,wakeM,parseTimeToMinutes(subset.at(-1).time),dateStr||getTodayDateStr())};
             const awakeDoses = wakeM !== null
               ? subset.filter(d => parseTimeToMinutes(d.time) >= wakeM)
               : subset;
@@ -11566,7 +11740,7 @@
               return {...d,val:total,hasData:total>0&&(filter==='all'||normalizeDayType(sheetName.value,d.date,a.dayType)===filter)};
             });
             if(metric!=='rate')return rows;
-            return rows.map(d=>{const a=activeDaySummary(d.date),match=a&&(filter==='all'||a.dt===filter);return {...d,val:match?a.average:null,hasData:!!match,targetVal:activeTargetForDate(d.date,d.dayType)};});
+            return rows.map(d=>{const a=activeDaySummary(d.date),value=rollingForDate(d.date),match=a&&value!==null&&(filter==='all'||a.dt===filter);return {...d,val:match?value:null,hasData:!!match,targetVal:activeTargetForDate(d.date,d.dayType)};});
           };
           const buildPeriodDays = (periodOffset) => buildVisualDaysWindow(
             activeStatsRange.value,
@@ -12036,7 +12210,7 @@
             if (validCoords.length >= 2) {
               const histValByDate = new Map();
               for (const p of normalizedHistoryPoints.value) {
-                const v = isAwake ? p.awakeMin : (isRate ? (useActiveTracking?activeDaySummary(p.date)?.average:p.rate) : p.total);
+                const v = isAwake ? p.awakeMin : (isRate ? (useActiveTracking?rollingForDate(p.date):p.rate) : p.total);
                 if (v !== null && !isNaN(v) && v > 0) {
                   histValByDate.set(p.date, v);
                 }
@@ -13374,7 +13548,7 @@
             const days = dates.map(date => {
               if(useActiveTracking){
                 const summary=activeDaySummary(date);
-                return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:summary?.average??null,peak:summary?.peak??null};
+                return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:rollingForDate(date),peak:summary?.peak??null};
               }
               const rec = records.get(date);
               const cached = date <= today
@@ -13692,28 +13866,26 @@
             let peak=0;
             for(let m=start;m<=start+minutes;m++)peak=Math.max(peak,calcActiveLevelAtMinute(rows,m,hl));
             const level=calcActiveLevelAtMinute(rows,start+minutes,hl);
-            return {level,peak,minutes,overMax:activeMaxTarget.value!==null&&peak>activeMaxTarget.value};
+            return {level,peak,minutes,start,overMax:activeMaxTarget.value!==null&&peak>activeMaxTarget.value};
           });
-          const puffDraftCountPreview=computed(()=>isPuff.value&&!homeTimelineTime.value&&doseDate.value===getTodayDateStr()&&(puffManualEntry.value||puffCount.value!=='')&&Number.isSafeInteger(Number(puffEntryValue.value))&&Number(puffEntryValue.value)>0&&parseTimeToMinutes(puffTime.value)!==null);
           const puffDraftActivePreview=computed(()=>{
-            if(!puffDraftCountPreview.value||puffThcReferenceEnabled.value)return null;
+            if(!isPuff.value||homeTimelineTime.value||doseDate.value!==getTodayDateStr()||(!puffManualEntry.value&&puffCount.value===''))return null;
             const count=Number(puffEntryValue.value),start=parseTimeToMinutes(puffTime.value);
             if(!Number.isSafeInteger(count)||count<=0||start===null)return null;
-            const minutes=15,at=start+minutes;
-            const component=(n,elapsed)=>n*puffEffectEnvelope(elapsed);
+            const minutes=puffThcReferenceEnabled.value?10:15,at=start+minutes;
+            const component=(n,elapsed)=>puffThcReferenceEnabled.value?puffThcReferencePeak(n)*puffThcReferenceEnvelope(elapsed):n*puffEffectEnvelope(elapsed);
             const old=puffRows.value.find(r=>r.id===puffEditing.value);
-            const previous=old?component(old.count,at-parseTimeToMinutes(old.time)):0;
-            return {minutes,level:Math.max(0,puffTimelineLevelAt(at)-previous+component(count,minutes))};
+            const levelAt=m=>Math.max(0,puffTimelineLevelAt(m)-(old?component(old.count,m-parseTimeToMinutes(old.time)):0)+component(count,m-start));
+            return {minutes,start,level:levelAt(at),levelAt};
           });
           const homeTimelineActiveAmount=computed(()=>{
             const min=homeTimelineMinute.value,model=timelineActiveModel.value;
             return min===null?(homeDoseActivePreview.value?.level??timelineActiveAmount.value):!model||isPuff.value?null:calcActiveLevelAtMinute(model.combined,min,model.hl);
           });
           const puffHomeActiveAmount=computed(()=>homeTimelineMinute.value===null?(puffDraftActivePreview.value?.level??puffTimelineActiveAmount.value):puffTimelineLevelAt(homeTimelineMinute.value));
-          const puffHomeActiveText=computed(()=>puffHomeActiveAmount.value===null&&!puffThcReferenceEnabled.value?'':formatPuffTimelineLevel(puffHomeActiveAmount.value));
+          const puffHomeActiveText=computed(()=>puffHomeActiveAmount.value===null?'':formatPuffTimelineLevel(puffHomeActiveAmount.value));
           const homeTimelineTitle=computed(()=>{
             const draft=isPuff.value?puffDraftActivePreview.value:homeDoseActivePreview.value;
-            if(isPuff.value&&puffThcReferenceEnabled.value)return puffTimelineActiveTitle.value;
             if(draft)return 'Draft estimate +'+draft.minutes+' min · not measured or a safety indicator';
             return homeTimelineTime.value?'Estimated level at '+homeTimelineTime.value+' (not measured)':isPuff.value?puffTimelineActiveTitle.value:timelineActiveTitle.value;
           });
@@ -13725,16 +13897,140 @@
             const elapsed=Math.max(0,min-wake);
             return String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');
           });
-          const homeActiveSummary=computed(()=>homeTimelineMinute.value===null?activeTodaySummary.value
-            : useActiveTracking?activeSeriesForDate(doseDate.value,homeTimelineMinute.value):null);
-          const homeActiveAvgExceeded=computed(()=>homeTimelineMinute.value===null?activeAvgExceeded.value
-            : activeLevelTarget.value!==null&&homeActiveSummary.value!==null&&homeActiveSummary.value.average>activeLevelTarget.value);
-          const homeActiveMaxExceeded=computed(()=>homeTimelineMinute.value===null?(activeMaxExceeded.value||!!homeDoseActivePreview.value?.overMax)
-            : activeMaxTarget.value!==null&&Math.max(homeActiveSummary.value?.peak??0,homeTimelineActiveAmount.value??0)>activeMaxTarget.value);
+          const homeActiveSummary=computed(()=>{
+            if(!useActiveTracking)return null;
+            if(homeTimelineMinute.value!==null)return activeSeriesForDate(doseDate.value,homeTimelineMinute.value);
+            const draft=homeDoseActivePreview.value;
+            return draft?activeSeriesForDate(doseDate.value,Math.min(1440,draft.start+draft.minutes),draftTileStats.value):activeTodaySummary.value;
+          });
+          const activeGap=computed(()=>{
+            const g=activeLevelTarget.value,avg=rollingHome.value;
+            if(!useActiveTracking||g===null||avg===null)return null;
+            const scale=isMg.value?1000:100;
+            return Math.round((g-avg)*scale)/scale;
+          });
+          // Forward-model suggestion for a dose at `start`, given the doses logged before it.
+          function activeSuggestionFor(start, prior) {
+            const a = bucketAnchor.value;
+            if (!a) return activeSuggestionLegacy(start, prior);
+            const doses = [...bucketHist.value.filter(d => d.date !== doseDate.value), ...prior.map(d => ({ date: doseDate.value, time: d.time, amount: getParsedAmount(d.amount) }))];
+            return TaperCore.suggestDose(doses, TaperCore.dayIdx(doseDate.value) * 1440 + start, { b0: a.b0, r: bucketR.value, tau: a.tau, anchorIdx: TaperCore.dayIdx(a.date) }, currentCap.value);
+          }
+          function activeSuggestionLegacy(start, prior) {
+            const hl = currentHalfLife.value;
+            if (!(hl > 0) || start === null) return null;
+            const cap = currentCap.value, rows = [...getPrevDayShiftedDoses(doseDate.value), ...prior];
+            let best = cap > 0 ? cap : Infinity;
+            const maxT = activeMaxTarget.value, avgT = activeLevelTarget.value;
+            if (maxT !== null) best = Math.min(best, maxT - calcActiveLevelAtMinute(rows, start + ABSORPTION_MIN, hl));
+            if (avgT !== null) {
+              const unit = [{ time: '', amount: '1', _mins: start }];
+              let integral = 0, prevLvl = 0;
+              for (let m = start + 5; m <= 1440; m += 5) { const v = calcActiveLevelAtMinute(unit, m, hl); integral += (v + prevLvl) / 2 * 5; prevLvl = v; }
+              const k = integral / 1440;
+              const avg0 = activeSeriesForDate(doseDate.value, 1440, { found: true, dayType: stats.value?.dayType, allDoses: prior })?.average ?? 0;
+              if (k > 0) best = Math.min(best, (avgT - avg0) / k);
+            }
+            return Number.isFinite(best) ? Math.max(0, Math.floor(best * 100) / 100) : null;
+          }
+          const activeSuggestion=computed(()=>{
+            nowTick.value;
+            if(!useActiveTracking||isPuff.value||isPastDate.value||doseDate.value!==getTodayDateStr())return null;
+            const scrub=homeTimelineMinute.value;
+            if(scrub!==null&&!homeFutureScrub.value)return null;
+            const start=scrub!==null?scrub:parseTimeToMinutes(String(time.value||'').trim());
+            if(start===null)return null;
+            const prior=(stats.value?.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&parseTimeToMinutes(d.time)!==null&&parseTimeToMinutes(d.time)<=start);
+            // Reserve all logged entries on this calendar date, including later ones.
+            return capByDailyTotal(activeSuggestionFor(start,prior),stats.value?.allDoses||[]);
+          });
+          const sliderValue=computed(()=>useActiveTracking&&!isUserModified.value
+            ? (activeSuggestionShown.value?activeSuggestion.value.toFixed(2):'0.00') : amount.value);
+          // Read-only replay. A negative comparison is never an input or a saved entry.
+          const sliderComparison=computed(()=>{
+            if(!useActiveTracking||isPuff.value)return null;
+            const cursor=homeTimelineMinute.value, historical=isPastDate.value;
+            if(!historical&&isUserModified.value&&(cursor===null||homeFutureScrub.value))return null;
+            const minute=cursor??(historical?1439:parseTimeToMinutes(time.value||''));
+            if(minute===null||doseDate.value>getTodayDateStr())return null;
+            if(!stats.value?.found&&historical)return {value:'—',reason:''};
+            const rows=stats.value?.allDoses||[];
+            const prior=rows.filter(d=>{
+              const m=parseTimeToMinutes(d.time);
+              return d.hasData&&getParsedAmount(d.amount)>0&&m!==null&&m<=minute;
+            });
+            const replay=historical||(cursor!==null&&minute<timelineActiveMinute.value);
+            const counted=replay?prior:rows;
+            const daily=remainingDailyMg(counted);
+            if(daily<0)return {value:(daily/1000).toFixed(daily%10?3:2),reason:'Daily'};
+            const shown=replay?capByDailyTotal(activeSuggestionFor(minute,prior),counted):activeSuggestion.value;
+            if(shown===null)return {value:'—',reason:''};
+            if(shown>0)return {value:shown.toFixed(2),reason:''};
+            if(daily<10)return {value:'0.00',reason:'Daily'};
+            // Describe the binding EQ comparison in model units only.
+            const max=activeMaxTarget.value,avg=activeLevelTarget.value;
+            if(max!==null){
+              const combined=[...getPrevDayShiftedDoses(doseDate.value),...prior];
+              const diff=max-calcActiveLevelAtMinute(combined,minute+ABSORPTION_MIN,currentHalfLife.value);
+              if(diff<0)return {value:diff.toFixed(diff>-.005?3:2),reason:'Max EQ'};
+            }
+            if(avg!==null){
+              const series=activeSeriesForDate(doseDate.value,1440,{found:true,dayType:stats.value?.dayType,allDoses:prior});
+              const diff=avg-(series?.average??0);
+              if(diff<0)return {value:diff.toFixed(diff>-.005?3:2),reason:'Avg EQ'};
+            }
+            return {value:'0.00',reason:'Limit'};
+          });
+          const sliderReadout=computed(()=>sliderComparison.value?.value??sliderValue.value);
+          const sliderDeficit=computed(()=>useActiveTracking&&Number(sliderReadout.value)<0);
+          const sliderCanSave=computed(()=>{
+            if(isPastDate.value||!(Number(sliderValue.value)>0)||!Number.isFinite(Number(sliderValue.value)))return false;
+            if(!useActiveTracking)return true;
+            return !homeTimelineTime.value&&!sliderDeficit.value&&!isDraggingDose.value&&doseDate.value===getTodayDateStr()
+              &&parseTimeToMinutes(time.value)!==null
+              &&(stats.value?.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0).length<8;
+          });
+          const activeSuggestionShown=computed(()=>useActiveTracking&&!isUserModified.value&&activeSuggestion.value!==null&&!isPastDate.value);
+          const doseInputFocused=ref(false);
+          const activeOverExcess=computed(()=>{
+            if(!useActiveTracking||!isUserModified.value||isPastDate.value||activeSuggestion.value===null)return 0;
+            const ex=getParsedAmount(amount.value)-activeSuggestion.value;
+            return ex>0.005?ex:0;
+          });
+          const activeOverShown=computed(()=>activeOverExcess.value>0&&!doseInputFocused.value);
+          const activeGapDisplay=computed(()=>activeGap.value===null?'—':formatMassSigned(Math.abs(activeGap.value)<.005?0:activeGap.value));
+          const homeActivePeak=computed(()=>{
+            const summary=homeActiveSummary.value,draft=homeDoseActivePreview.value;
+            return draft?Math.max(summary?.peak??0,draft.peak):summary?.peak??null;
+          });
+          const homeActiveAvgExceeded=computed(()=>activeLevelTarget.value!==null&&rollingHome.value!==null&&rollingHome.value>activeLevelTarget.value);
+          const homeActiveMaxExceeded=computed(()=>activeMaxTarget.value!==null&&Math.max(homeActivePeak.value??0,homeTimelineActiveAmount.value??0)>activeMaxTarget.value);
           const homeActiveOnTarget=computed(()=>{
-            if(homeTimelineMinute.value===null)return activeOnTarget.value;
+            if(homeTimelineMinute.value===null&&!homeDoseActivePreview.value)return activeOnTarget.value;
             const d=homeActiveSummary.value,b=activeTimeBelow(d,activeMaxTarget.value??activeLevelTarget.value);
             return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:homeActiveAvgExceeded.value||homeActiveMaxExceeded.value?'#ef5350':estBlue.value};
+          });
+          // Same time-weighted active-trend display for puff mode. This is
+          // an estimate from the existing reference model, not dose advice.
+          const puffHomeActiveSummary=computed(()=>{
+            if(!isPuff.value)return null;
+            const draft=puffDraftActivePreview.value;
+            const limit=homeTimelineMinute.value??(draft?Math.min(1440,draft.start+draft.minutes):timelineActiveMinute.value);
+            if(limit===null||limit<=0)return null;
+            const sessions=puffEffectSessions.value;
+            if(!draft&&!sessions.some(r=>r.minute<=limit))return null;
+            const cuts=new Set([0,limit]);
+            for(let m=2;m<limit;m+=2)cuts.add(m);
+            const offsets=puffThcReferenceEnabled.value?[0,10,480]:[0,4,15,30,210];
+            for(const r of [...sessions,...(draft?[{minute:draft.start}]:[])])
+              for(const offset of offsets){const m=r.minute+offset;if(m>=0&&m<=limit)cuts.add(m);}
+            const levelAt=draft?.levelAt||puffTimelineLevelAt;
+            let peak=0,integral=0,lastM=0,lastLevel=levelAt(0);
+            for(const m of [...cuts].sort((a,b)=>a-b)){
+              const l=levelAt(m);peak=Math.max(peak,l);
+              integral+=(l+lastLevel)/2*(m-lastM);lastM=m;lastLevel=l;
+            }
+            return {peak,average:integral/limit};
           });
           const puffHomeTiles=computed(()=>{
             const min=homeTimelineMinute.value;
@@ -13765,11 +14061,10 @@
               const lastMin=last?parseTimeToMinutes(last.time):prev.length?Math.max(...prev.map(x=>x._mins)):null;
               const target=currentRecRate.value,wake=parseTimeToMinutes(wakeTime.value||data?.wakeTime||'');
               const awake=valid.filter(d=>wake!==null&&parseTimeToMinutes(d.time)>=wake);
-              const rate=useActiveTracking ? formatRate(daytimeRate(valid,isPastDate.value||hasConfirmedWake(data)?wake:null,min,doseDate.value)) :
-                wake!==null&&min>wake&&awake.length>=2?formatRate(getEffectiveConsumedSinceWake(valid,wake,target,min)*60/(min-wake)):'-';
+              const rate=wake!==null&&min>wake&&awake.length>=2?formatRate(getEffectiveConsumedSinceWake(valid,wake,target,min)*60/(min-wake)):'-';
               const over=useActiveTracking?0:countDayOver({date:doseDate.value},{...data,found:true,allDoses:valid});
               return {preview:false,rate,rateColor:getTileRateColor(rate,target),target,
-                elapsed:lastMin===null?'—':(min-lastMin<60?(min-lastMin)+' min':Math.floor((min-lastMin)/60)+' h '+String((min-lastMin)%60).padStart(2,'0')+' min'),countdown:{text:'At '+homeTimelineTime.value,color:'#888'},
+                elapsed:lastMin===null?'—':(min-lastMin<60?(min-lastMin)+' min':Math.floor((min-lastMin)/60)+' h '+String((min-lastMin)%60).padStart(2,'0')+' min'),countdown:{text:sliderComparison.value?.reason||'At '+homeTimelineTime.value,color:sliderDeficit.value?'#ef5350':'#888'},
                 total:formatMass(total+homeGhostTotal.value),average:formatMass(average),interval:interval===null?'—':String(Math.floor(interval/60))+':'+String(interval%60).padStart(2,'0'),
                 projection:'At '+homeTimelineTime.value,projectionColor:'#888',
                 onTarget:{text:valid.length?(Math.max(0,valid.length-over))+'/'+valid.length:'—',color:'#888'},over:String(over)};
@@ -13855,6 +14150,84 @@
           };
           const openModesConfig = () => { showSettingsModal.value = false; showModesConfig.value = true; };
           const backFromModes = () => { showModesConfig.value = false; openSettingsModal(); };
+
+          const BUCKET_TAU_H=12;
+          const bucketHist=computed(()=>{
+            historyCacheVersion.value;
+            const out=[],today=getTodayDateStr();
+            const add=(ds,st)=>{if(st&&Array.isArray(st.allDoses))for(const d of st.allDoses)if(d.hasData&&d.time&&getParsedAmount(d.amount)>0)out.push({date:ds,time:d.time,amount:getParsedAmount(d.amount)});};
+            add(today,doseDate.value===today&&stats.value?stats.value:todayDayStats.value);
+            for(let k=1;k<=10;k++){
+              const ds=getDateStrOffset(k,today);
+              let pd=safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${ds}`,true);
+              if(k===1&&(!pd||!pd.found)&&prevDayStats.value&&prevDayStats.value.dateStr===ds)pd=prevDayStats.value;
+              add(ds,pd);
+            }
+            return out;
+          });
+          const bucketR=computed(()=>{
+            const t0=getTodayDateStr(),t14=TaperCore.dsOf(TaperCore.dayIdx(t0)+14);
+            const g0=activeTargetForDate(t0,null,'avg'),g1=activeTargetForDate(t14,null,'avg');
+            const r=(g0>0&&g1>0&&g1<g0)?1-Math.pow(g1/g0,1/14):0.01;
+            return Math.min(0.05,Math.max(0.005,r));
+          });
+          const bucketRecent=()=>{
+            const hist=bucketHist.value,today=getTodayDateStr(),m=new Map();
+            for(let k=1;k<=7;k++){
+              const ds=getDateStrOffset(k,today);
+              if(!hist.some(d=>d.date===ds))continue;
+              let pk=0;const b0=TaperCore.dayIdx(ds)*1440;
+              for(let t=0;t<1440;t+=30)pk=Math.max(pk,TaperCore.bucket(hist,b0+t,BUCKET_TAU_H));
+              m.set(ds,pk);
+            }
+            return TaperCore.rollingAverage(m,getDateStrOffset(1,today),7);
+          };
+          const bucketAnchor=ref(null);
+          const refreshBucketAnchor=()=>{
+            const key=`taper_bucket_v1_${sheetName.value}`,today=getTodayDateStr();
+            let st=safeStorageGet(key,true);
+            const rec=bucketRecent();
+            if(rec.known>=4&&rec.robust>0){
+              const B=st?TaperCore.ceiling(st.b0,bucketR.value,Math.max(0,TaperCore.dayIdx(today)-TaperCore.dayIdx(st.date))):null;
+              if(!st||rec.robust<0.85*B){st={date:today,b0:rec.robust,tau:BUCKET_TAU_H};safeStorageSet(key,st);}
+            }
+            bucketAnchor.value=st||null;
+          };
+          Vue.watch([historyCacheVersion,sheetName],refreshBucketAnchor,{immediate:true});
+          const coreDoses=computed(()=>{
+            historyCacheVersion.value;
+            const out=[];
+            const add=(ds,st)=>{if(st&&Array.isArray(st.allDoses))for(const d of st.allDoses)if(d.hasData&&d.time)out.push({date:ds,time:d.time,amount:getParsedAmount(d.amount)});};
+            add(doseDate.value,stats.value);
+            for(let k=1;k<=2;k++){
+              const ds=getDateStrOffset(k,doseDate.value);
+              let pd=safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${ds}`,true);
+              if(k===1&&(!pd||!pd.found)&&prevDayStats.value&&prevDayStats.value.dateStr===ds)pd=prevDayStats.value;
+              add(ds,pd);
+            }
+            return out;
+          });
+          const coreNowAbs=computed(()=>{
+            nowTick.value;
+            const base=TaperCore.dayIdx(doseDate.value)*1440,m=homeTimelineMinute.value;
+            if(m!==null)return base+m;
+            if(doseDate.value!==getTodayDateStr())return base+1439;
+            const n=new Date();return base+n.getHours()*60+n.getMinutes();
+          });
+          const rolling24h=computed(()=>TaperCore.rollingTotal(coreDoses.value,coreNowAbs.value));
+          const calendarDayTotal=computed(()=>TaperCore.calendarTotal(coreDoses.value,doseDate.value,coreNowAbs.value));
+          const rolling24Shown=computed(()=>useActiveTracking&&!isPuff.value&&!homeDoseActivePreview.value);
+          const consAvgText=computed(()=>{
+            historyCacheVersion.value;
+            const dayMap=new Map();
+            for(const p of [...getLocalCachedHistory(),...fullHistoryPoints.value]){const t=Number(p.total);if(p.date&&isFinite(t)&&!(p.date===getTodayDateStr()))dayMap.set(p.date,t);}
+            const end=getDateStrOffset(1,getTodayDateStr());
+            const a7=TaperCore.rollingAverage(dayMap,end,7),a30=TaperCore.rollingAverage(dayMap,end,30);
+            if(a7.robust===null&&a30.robust===null)return 'No history';
+            const f=(a)=>a.robust===null?'—':formatMass(a.robust)+(a.known<a.n?'*':'');
+            const t=TaperCore.trend(a7.robust,a30.robust);
+            return '7d '+f(a7)+' · 30d '+f(a30)+(t==='down'?' ▼':t==='up'?' ▲':t==='flat'?' →':'');
+          });
 
           const cleanDisplay = (str) => {
             if (!str) return '-';
@@ -14017,17 +14390,17 @@
 
           return {
             appUpdateAvailable, appReloading, appUpdateStatus, reloadAppUpdate,
-            homeTiles, homeTimelineTime, homeTimelineMinute, homeGhostTotal, puffHomeGhostCount, homeDoseActivePreview, puffDraftCountPreview, puffDraftActivePreview, homeTimelineActiveAmount, homeTimelineTitle, homeAwake, homeActiveSummary, homeActiveAvgExceeded, homeActiveMaxExceeded, homeActiveOnTarget, puffHomeTiles, puffHomeActiveAmount, puffHomeActiveText, homeTileOrder, homeReordering, homeDragId, homeDropIds,
+            homeTiles, homeTimelineTime, homeTimelineMinute, homeGhostTotal, puffHomeGhostCount, homeDoseActivePreview, puffDraftActivePreview, homeTimelineActiveAmount, homeTimelineTitle, homeAwake, homeActiveSummary, homeActivePeak, homeActiveAvgExceeded, homeActiveMaxExceeded, homeActiveOnTarget, puffHomeActiveSummary, puffHomeTiles, puffHomeActiveAmount, puffHomeActiveText, homeTileOrder, homeReordering, homeDragId, homeDropIds,
             onHomePointerDown, onHomePointerMove, onHomePointerUp, onHomePointerCancel,
             onHomePointerLeave, onHomeLostCapture, onHomeTileClick, onHomeContextMenu,
             resetHomeLayout, finishHomeLayout,
             activeError, copyFeedback, copyErrorReport, dismissError,
-            sheetName, doseDate, wakeTime, time, amount, activeDayType, activeDayTypeLabel,
+            sheetName, doseDate, wakeTime, time, amount, isUserModified, activeDayType, activeDayTypeLabel,
             stats, tableDoses, activeTableDoses, canAutoPlan, autoPlanRemainingDay, loading, isSaving, isPastDate, isCurrentModeOnHold,
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, dailyLimitReached, sliderValue, sliderReadout, sliderDeficit, sliderComparison, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
@@ -14037,24 +14410,24 @@
             onDateSwipeStart, onDateSwipeMove, onDateSwipeEnd, onDateOverlayClick,
             onStatsPeriodSwipeStart, onStatsPeriodSwipeMove, onStatsPeriodSwipeEnd, resetStatsPeriod,
             showSettingsModal, settingsForm, toggleSettingsHold, toggleSettingsNotifications,
-            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, sleepTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
+            showStatsModal, activeStatsMetric, activeStatsMetrics, toggleStatsMetric, activeStatsRange, activeStatsDayType, setStatsDayType, statsPeriodOffset, shiftStatsPeriod, statsPeriodLabel, periodDelta, avgAwakeText, onTargetSummary, onTargetDetails, overLimitAnalysis, tileRange, showTileRangeModal, setTileRange, activeTileInfoModal, openTileInfo, eqCompareMinute, eqComparison, rollingLive, rollingHome, elapsedTileDetails, averageTileDetails, homeTileDetails, jumpToMaxDoseTime, settingsTaperStatus, sleepTaperStatus, chartLines, toggleChartLine, historyLoading, dailyCompareLoading,
             selectedChartIdx, selectedChartPoint, onChartPointer, setStatsMetric, setStatsRange,
             progressCompareMetric, setProgressCompareMetric, expandedCompare, toggleCompare, expandedCompareCost, toggleCompareCost, showSummaryCost, toggleSummaryCost,
             chartStats, statsMetricAvgs, chartData, chartTheme, comparisons, taperProgress, taperSavings, progressConsistency30d, progressHistoryChart, progressChartSelection, onProgressChartDown, onProgressChartMove, onProgressChartEnd,
             canUndo, canRedo, executeUndo, executeRedo, focusWakeInput,
             apiToken, onApiToken, localWriteQueue, droppedWrites, retryDropped, exportBackup, importBackup,
             loadCloudSettings, currentBedDose, bedDoseSettingDisplay, saveBedDoseSetting, beginBedDoseEdit, onBedDoseInput, finishBedDoseEdit, isBedDose, isBedOver, toggleBedDose, bedClosedNow,
-            showProgressView, activeTab, goTab, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
+            showProgressView, activeTab, goTab, rolling24h, calendarDayTotal, rolling24Shown, consAvgText, showModesConfig, weekdayRows, modeLabelA, modeLabelB, isRestDayUi, setWeekdayMode, openModesConfig, backFromModes, progressRefDate, progressViewingNow,
             lifestyleModesEnabled, showTopSubstances, primaryMode, secondaryMode, toggleLifestyleModes, setLifestyleModeName,
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
-            isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffDraftSuggestedTime, puffDraftTimeHint, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, puffIsDragging, clearPuffResetTimer, schedulePuffAutoReset, onPuffMainInput, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffThcReferenceEnabled, puffTimelineLevelAt, puffTimelineSelectedLevelText, puffTimelineActiveClock, puffTimelineActiveText, puffTimelineActiveAmount, puffTimelineActiveTitle, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
+            isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffDraftSuggestedTime, puffDraftTimeHint, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, puffIsDragging, clearPuffResetTimer, schedulePuffAutoReset, onPuffMainInput, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffThcReferenceEnabled, puffTimelineLevelAt, puffTimelineSelectedLevelText, formatPuffTimelineLevel, puffTimelineActiveText, puffTimelineActiveAmount, puffTimelineActiveTitle, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
             getOvernightCarryContext, getCurrentRawNetNeeded, applyDoseRecommendation, rollLiveCalendarDate, captureWakeOpen, tryAutoSetWakeOnFirstOpen, loadStats, onDateChange, onProfileChange, toggleProfile, setDayType,
             isWakeEditing, startWakeEdit, finishWakeEdit, onWakeInput, onWakeBlur, onManualTimeInput, onTimeBlur,
-            onAmountInput, handleAmountBlur, autoSubmit, resetDoseToRecommended,
+            onAmountInput, beginActiveManualEntry, handleAmountBlur, autoSubmit, resetDoseToRecommended,
             onDoseWrapClick, onDosePointerDown, onDosePointerMove, onDosePointerUp,
             onDoseLogFocusIn, onDoseLogFocusOut, onDoseLogBeforeInput, isIOSLogEditing, restoreIOSRootViewport, onTableTimeInput, onTableTimeBlur, handleTableTimeBeforeInput, handleTableTimeKeydown,
             onTableAmountInput, onTableAmountBlur, handleTableAmountBeforeInput, handleTableAmountKeydown, getTableSuggestedAmount, getTableSuggestedTime, getTableRowMeta,
