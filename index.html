@@ -3099,9 +3099,10 @@
   
                 enterkeyhint="done"
   
-                :value="formatDisplayAmountStr(sliderValue)"
+                :value="formatDisplayAmountStr(sliderReadout)"
+                :readonly="useActiveTracking && (isPastDate || !!homeTimelineTime)"
                 :aria-label="useActiveTracking ? 'Manual logged amount in '+unitLabel : 'Amount'"
-                :style="{ color: activeOverShown && !doseFillHighContrast ? '#ef5350' : isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
+                :style="{ color: (sliderDeficit || activeOverShown) && !doseFillHighContrast ? '#ef5350' : isScrubbingPast ? '#8e8e8e' : (doseFillHighContrast ? '#162519' : (isAmountNegative ? '#ef5350' : (themeMode === 'light' ? '#141416' : '#ffffff'))) }"
                 @focus="doseInputFocused = true; beginActiveManualEntry($event)"
   
                 @input="onAmountInput"
@@ -7250,7 +7251,15 @@
             const redFill = percent => 'rgba(239, 83, 80, '+Math.min(1,Math.max(0.08,percent/100))+')';
             const cap = currentCap.value;
             if(useActiveTracking){
-              const typed=isPastDate.value?0:Math.max(0,getParsedAmount(sliderValue.value));
+              const typed=getParsedAmount(sliderReadout.value);
+              if(typed<0){
+                const percent=Math.min(100,Math.max(4,-typed/Math.max(.01,cap)*100));
+                return {percent,color:redFill(percent),isRed:true,redPercent:percent};
+              }
+              if(homeTimelineTime.value||isPastDate.value){
+                const percent=cap>0?Math.min(100,typed/cap*100):0;
+                return {percent,color:greenFill(percent),isRed:false,redPercent:0};
+              }
               if(!typed)return {percent:0,color:greenFill(0),isRed:false,redPercent:0};
               const sug=activeSuggestion.value??0,denom=sug>0.005?sug:(cap>0?cap:1);
               if(typed>sug+0.005){
@@ -7927,7 +7936,10 @@
 
           const calculateTileCountdown = (data,cap,rate,manualTime) => {
             if(useActiveTracking){
-              if(isPastDate.value||!data?.found)return null;
+              if(!data?.found)return null;
+              if(sliderComparison.value?.reason&&sliderComparison.value.reason!=='Daily')
+                return {text:sliderComparison.value.reason,color:sliderDeficit.value?'#ef5350':'#888'};
+              if(isPastDate.value&&!sliderDeficit.value)return null;
               const remaining=activeDailyRemaining(data);
               if(remaining<0)return {text:'Daily over: '+formatMass(-remaining,remaining>-.01?3:2),color:'#ef5350'};
               if(remaining<.01)return {text:'Daily limit reached',color:'#ffb74d'};
@@ -8666,7 +8678,7 @@
               isScrubbingPast.value=isPastDate.value||scrubMin<=nowM;
               // Pin the first observed full slider during this gesture only.
               // Never schedule a row or feed the marker back into the EQ model.
-              const previewAmount=getParsedAmount(sliderValue.value);
+              const previewAmount=getParsedAmount(sliderReadout.value);
               if(homeFutureScrub.value&&previewAmount>0){
                 const full=!isUserModified.value&&doseFillPercent.value>=99.999;
                 const keep=full&&lastGhost?.pinned&&lastGhost.minute>nowM&&lastGhost.minute<=scrubMin&&lastGhost.amtNum===previewAmount;
@@ -13814,10 +13826,47 @@
           });
           const sliderValue=computed(()=>useActiveTracking&&!isUserModified.value
             ? (activeSuggestionShown.value?activeSuggestion.value.toFixed(2):'0.00') : amount.value);
+          // Read-only replay. A negative comparison is never an input or a saved entry.
+          const sliderComparison=computed(()=>{
+            if(!useActiveTracking||isPuff.value)return null;
+            const cursor=homeTimelineMinute.value, historical=isPastDate.value;
+            if(!historical&&isUserModified.value&&(cursor===null||homeFutureScrub.value))return null;
+            const minute=cursor??(historical?1439:parseTimeToMinutes(time.value||''));
+            if(minute===null||doseDate.value>getTodayDateStr())return null;
+            if(!stats.value?.found&&historical)return {value:'—',reason:''};
+            const rows=stats.value?.allDoses||[];
+            const prior=rows.filter(d=>{
+              const m=parseTimeToMinutes(d.time);
+              return d.hasData&&getParsedAmount(d.amount)>0&&m!==null&&m<=minute;
+            });
+            const replay=historical||(cursor!==null&&minute<timelineActiveMinute.value);
+            const counted=replay?prior:rows;
+            const daily=remainingDailyMg(counted);
+            if(daily<0)return {value:(daily/1000).toFixed(daily%10?3:2),reason:'Daily'};
+            const shown=replay?capByDailyTotal(activeSuggestionFor(minute,prior),counted):activeSuggestion.value;
+            if(shown===null)return {value:'—',reason:''};
+            if(shown>0)return {value:shown.toFixed(2),reason:''};
+            if(daily<10)return {value:'0.00',reason:'Daily'};
+            // Describe the binding EQ comparison in model units only.
+            const max=activeMaxTarget.value,avg=activeLevelTarget.value;
+            if(max!==null){
+              const combined=[...getPrevDayShiftedDoses(doseDate.value),...prior];
+              const diff=max-calcActiveLevelAtMinute(combined,minute+ABSORPTION_MIN,currentHalfLife.value);
+              if(diff<0)return {value:diff.toFixed(diff>-.005?3:2),reason:'Max EQ'};
+            }
+            if(avg!==null){
+              const series=activeSeriesForDate(doseDate.value,1440,{found:true,dayType:stats.value?.dayType,allDoses:prior});
+              const diff=avg-(series?.average??0);
+              if(diff<0)return {value:diff.toFixed(diff>-.005?3:2),reason:'Avg EQ'};
+            }
+            return {value:'0.00',reason:'Limit'};
+          });
+          const sliderReadout=computed(()=>sliderComparison.value?.value??sliderValue.value);
+          const sliderDeficit=computed(()=>useActiveTracking&&Number(sliderReadout.value)<0);
           const sliderCanSave=computed(()=>{
             if(isPastDate.value||!(Number(sliderValue.value)>0)||!Number.isFinite(Number(sliderValue.value)))return false;
             if(!useActiveTracking)return true;
-            return !homeTimelineTime.value&&!isDraggingDose.value&&doseDate.value===getTodayDateStr()
+            return !homeTimelineTime.value&&!sliderDeficit.value&&!isDraggingDose.value&&doseDate.value===getTodayDateStr()
               &&parseTimeToMinutes(time.value)!==null
               &&(stats.value?.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0).length<8;
           });
@@ -13895,7 +13944,7 @@
               const rate=wake!==null&&min>wake&&awake.length>=2?formatRate(getEffectiveConsumedSinceWake(valid,wake,target,min)*60/(min-wake)):'-';
               const over=useActiveTracking?0:countDayOver({date:doseDate.value},{...data,found:true,allDoses:valid});
               return {preview:false,rate,rateColor:getTileRateColor(rate,target),target,
-                elapsed:lastMin===null?'—':(min-lastMin<60?(min-lastMin)+' min':Math.floor((min-lastMin)/60)+' h '+String((min-lastMin)%60).padStart(2,'0')+' min'),countdown:{text:'At '+homeTimelineTime.value,color:'#888'},
+                elapsed:lastMin===null?'—':(min-lastMin<60?(min-lastMin)+' min':Math.floor((min-lastMin)/60)+' h '+String((min-lastMin)%60).padStart(2,'0')+' min'),countdown:{text:sliderComparison.value?.reason||'At '+homeTimelineTime.value,color:sliderDeficit.value?'#ef5350':'#888'},
                 total:formatMass(total+homeGhostTotal.value),average:formatMass(average),interval:interval===null?'—':String(Math.floor(interval/60))+':'+String(interval%60).padStart(2,'0'),
                 projection:'At '+homeTimelineTime.value,projectionColor:'#888',
                 onTarget:{text:valid.length?(Math.max(0,valid.length-over))+'/'+valid.length:'—',color:'#888'},over:String(over)};
@@ -14153,7 +14202,7 @@
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, dailyLimitReached, sliderValue, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, dailyLimitReached, sliderValue, sliderReadout, sliderDeficit, sliderComparison, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
