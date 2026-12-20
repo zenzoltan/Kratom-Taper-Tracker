@@ -629,6 +629,7 @@
         background: rgba(129, 199, 132, 0.4);
       }
       .timeline-dot.ghost {
+        z-index: 4;
         background: rgba(129, 199, 132, 0.5);
         pointer-events: none;
       }
@@ -3032,7 +3033,7 @@
               <span class="stat-tile-value">{{ homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total) }}</span>
               <span v-if="homeTimelineActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + formatMass(homeTimelineActiveAmount)">≈{{ formatMass(homeTimelineActiveAmount) }}</span>
             </div>
-            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
+            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : dailyLimitReached && !homeTimelineTime ? '#ffb74d' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Daily target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
             <template v-if="useActiveTracking">
@@ -3941,7 +3942,7 @@
             </div>
           </div>
           <div v-if="useActiveTracking" class="stash-meta" style="margin:0 0 8px">
-            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. Active goals can reduce the existing plan budget; they never increase it.
+            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. The daily gram limit also applies to suggestions. All logged entries for the date count, including sleep doses.
             <span v-if="activeMaxTarget!==null && activeLevelTarget!==null && activeMaxTarget<activeLevelTarget" style="color:#ffb74d"> Max is below avg.</span>
           </div>
           <div class="modal-inputs-row">
@@ -7756,7 +7757,18 @@
               avgOver:activeLevelTarget.value!==null&&series.average>activeLevelTarget.value,
               maxOver:activeMaxTarget.value!==null&&series.peak>activeMaxTarget.value};
           });
-          const activeDailyRemaining = (data=stats.value) => !useActiveTracking?Infinity:activeDailyGramTarget.value-(data?.allDoses||[]).filter(d=>d.hasData&&parseTimeToMinutes(d.time)!==null&&getParsedAmount(d.amount)>0).reduce((sum,d)=>sum+getParsedAmount(d.amount),0);
+          const remainingDailyMg = rows => {
+            const target=activeDailyGramTarget.value;
+            if(!Number.isFinite(target)||target<0)return 0;
+            const used=rows.reduce((sum,d)=>d.hasData&&parseTimeToMinutes(d.time)!==null&&getParsedAmount(d.amount)>0
+              ?sum+Math.round(getParsedAmount(d.amount)*1000):sum,0);
+            return Math.floor(target*1000+1e-7)-used;
+          };
+          const activeDailyRemaining = (data=stats.value) => !useActiveTracking?Infinity:remainingDailyMg(data?.allDoses||[])/1000;
+          // Ceiling only. Preserve null and never increase the existing EQ result.
+          const capByDailyTotal=(value,rows)=>value===null||!useActiveTracking?value:
+            Math.min(value,Math.max(0,Math.floor(remainingDailyMg(rows)/10))/100);
+          const dailyLimitReached=computed(()=>useActiveTracking&&remainingDailyMg(stats.value?.allDoses||[])<10);
           const activeLevelText = n => Number.isFinite(n)?'≈'+formatMass(n):'—';
           const activeRowText = item => {
             const m=parseTimeToMinutes(item?.time);
@@ -7910,7 +7922,9 @@
             if(useActiveTracking){
               if(isPastDate.value||!data?.found)return null;
               const remaining=activeDailyRemaining(data);
-              return {text:'Daily gap: '+formatMassSigned(remaining),color:remaining< -0.005?'#ef5350':'#888'};
+              if(remaining<0)return {text:'Daily over: '+formatMass(-remaining,remaining>-.01?3:2),color:'#ef5350'};
+              if(remaining<.01)return {text:'Daily limit reached',color:'#ffb74d'};
+              return {text:'Daily gap: '+formatMassSigned(remaining),color:'#888'};
             }
             if (!isPastDate.value && (bedDayClosed(data,time.value) || getOvernightCarryContext(data)?.closed)) return null;
             nowTick.value;
@@ -8575,7 +8589,8 @@
               const isBed = isBedDose(d);
               const bedOver = isBed && getBedOverage(d) > 0;
               const at=useActiveTracking?calcActiveLevelAtMinute(combinedForHl,dM,hl):null;
-              const sugAt=useActiveTracking?activeSuggestionFor(dM,validDoses.slice(0,index)):null;
+              const earlier=validDoses.slice(0,index);
+              const sugAt=useActiveTracking?capByDailyTotal(activeSuggestionFor(dM,earlier),earlier):null;
               const modelOver=useActiveTracking&&sugAt!==null?Math.max(0,amtNum-sugAt):0;
               const isOver = bedOver || (!isBed && (useActiveTracking?modelOver>0.005:!isPreWake && amtNum > maxAllowed + 0.011));
               const overAmount = bedOver ? getBedOverage(d) : isOver ? (useActiveTracking?modelOver:amtNum - Math.max(0, maxAllowed)) : 0;
@@ -8633,6 +8648,7 @@
             const hh = String(Math.floor(scrubMin / 60)).padStart(2, '0');
             const mm = String(scrubMin % 60).padStart(2, '0');
             const scrubStr = `${hh}:${mm}`;
+            const lastGhost=useActiveTracking?ghostTimelineDots.value[0]:null;
             timelineScrubTime.value = scrubStr;
             ghostTimelineDots.value = [];
 
@@ -8641,10 +8657,15 @@
 
             if(useActiveTracking){
               isScrubbingPast.value=isPastDate.value||scrubMin<=nowM;
-              // Read-only, single cursor preview. Never create log rows from a scrub.
+              // Pin the first observed full slider during this gesture only.
+              // Never schedule a row or feed the marker back into the EQ model.
               const previewAmount=getParsedAmount(sliderValue.value);
               if(homeFutureScrub.value&&previewAmount>0){
-                ghostTimelineDots.value=[{time:scrubStr,amtNum:previewAmount,percent:scrubMin/14.4,size:12}];
+                const full=!isUserModified.value&&doseFillPercent.value>=99.999;
+                const keep=full&&lastGhost?.pinned&&lastGhost.minute>nowM&&lastGhost.minute<=scrubMin&&lastGhost.amtNum===previewAmount;
+                if(full||isUserModified.value){
+                  ghostTimelineDots.value=[keep?lastGhost:{time:scrubStr,minute:scrubMin,pinned:full,amtNum:previewAmount,percent:scrubMin/14.4,size:12}];
+                }
               }
             } else if (stats.value && stats.value.found) {
               const baseWake = getBaseWakeTime(stats.value);
@@ -8742,6 +8763,7 @@
 
           const onTimelinePointerDown = (e) => {
             if(homeReordering.value||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+            if(useActiveTracking)ghostTimelineDots.value=[];
             timelineManualDraft=isUserModified.value?amount.value:null;
             isScrubbingTimeline = true;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
@@ -13780,7 +13802,8 @@
             const start=scrub!==null?scrub:parseTimeToMinutes(String(time.value||'').trim());
             if(start===null)return null;
             const prior=(stats.value?.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&parseTimeToMinutes(d.time)!==null&&parseTimeToMinutes(d.time)<=start);
-            return activeSuggestionFor(start,prior);
+            // Reserve all logged entries on this calendar date, including later ones.
+            return capByDailyTotal(activeSuggestionFor(start,prior),stats.value?.allDoses||[]);
           });
           const sliderValue=computed(()=>useActiveTracking&&!isUserModified.value
             ? (activeSuggestionShown.value?activeSuggestion.value.toFixed(2):'0.00') : amount.value);
@@ -14123,7 +14146,7 @@
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, sliderValue, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, dailyLimitReached, sliderValue, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
