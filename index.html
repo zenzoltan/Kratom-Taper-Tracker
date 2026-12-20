@@ -3037,7 +3037,7 @@
               <span class="stat-tile-label">{{ homeDoseActivePreview?'Avg preview':'Active avg.' }}</span>
               <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':estBlue}">{{ activeLevelText(homeActiveSummary?.average) }}</span>
               <span class="stat-tile-sub" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">Avg goal: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
-              <span class="stat-tile-sub" style="margin-top:0">Dose avg: {{ cleanDisplayMass(homeTiles.average) }}</span>
+              <span class="stat-tile-sub" style="margin-top:0" :style="{color:activePlanDisplay?.avgOver?'#ef5350':undefined}">{{ activePlanDisplay ? 'Plan avg: '+activeLevelText(activePlanDisplay.projectedAvg) : 'Dose avg: '+cleanDisplayMass(homeTiles.average) }}</span>
             </template>
             <template v-else>
               <span class="stat-tile-label">Average</span>
@@ -3062,7 +3062,7 @@
               @pointercancel="onDosePointerUp"  
             >  
               <div class="dose-progress-fill" :class="{ dragging: isDraggingDose }" :style="{ width: doseFillPercent + '%', backgroundColor: doseFillColor }"></div>  
-              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" title="Recommended" aria-label="Reset to recommended dose">  
+              <button type="button" class="dose-btn-left" @pointerdown.stop @click.stop="resetDoseToRecommended" :title="useActiveTracking?'Plan budget (estimate, not a dosing instruction)':'Recommended'" :aria-label="useActiveTracking?'Reset to plan budget':'Reset to recommended dose'">  
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">  
                   <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>  
                 </svg>  
@@ -3903,7 +3903,7 @@
             </div>
           </div>
           <div v-if="useActiveTracking" class="stash-meta" style="margin:0 0 8px">
-            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. Dose counter uses the separate budget pace and dose cap.
+            Estimated targets · same drop and interval. Blank avg = 7d reference; blank max = off. Active goals can reduce the existing plan budget; they never increase it.
             <span v-if="activeMaxTarget!==null && activeLevelTarget!==null && activeMaxTarget<activeLevelTarget" style="color:#ffb74d"> Max is below avg.</span>
           </div>
           <div class="modal-inputs-row">
@@ -4138,7 +4138,7 @@
               <div class="tile-info-row"><span class="tile-info-lbl">Previous 7d avg.</span><span class="tile-info-val">{{ activeLevelText(activePrevious7) }}</span></div>
               <div class="tile-info-row"><span class="tile-info-lbl">Daily gram target</span><span class="tile-info-val">{{ formatMass(activeDailyGramTarget) }}</span></div>
             </div>
-            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. The dose counter uses budget pace and dose cap. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
+            <div class="stash-meta">Set average and maximum goals in Settings. They mark model estimates, not dosing instructions. The plan budget is capped by the active goals, daily grams and existing dose limits. Estimated dose-equivalent, not measured blood concentration or a safe dosing threshold.</div>
           </template>
           <template v-else-if="activeTileInfoModal === 'elapsed'">
             <div class="tile-info-list" style="margin-bottom: 0;">
@@ -7048,7 +7048,7 @@
             const carry = getOvernightCarryContext(data);
             if (carry) {
               const liveSec = !overrideTimeStr && !manualTimeOverride ? new Date().getSeconds() : 0;
-              return getOvernightRawNet(carry, overrideTimeStr || time.value, ignoreFutureDoses, liveSec);
+              return constrainActivePlanBudget(data,overrideTimeStr||time.value,getOvernightRawNet(carry, overrideTimeStr || time.value, ignoreFutureDoses, liveSec));
             }
             if (awaitingOvernightHistory(data) || !data || !data.found) return null;
             const validDoses = currentSessionDoses(data)
@@ -7060,7 +7060,7 @@
             const firstCap = getDoseCap(doseDate.value, sheetName.value, activeDayType.value, 1);
             const baseWake = getBaseWakeTime(data);
             if (!baseWake) {
-              return validDoses.length === 0 ? firstCap : null;
+              return validDoses.length === 0 ? constrainActivePlanBudget(data,overrideTimeStr||time.value,firstCap) : null;
             }
 
             const targetTime = overrideTimeStr || time.value.trim();
@@ -7109,7 +7109,7 @@
               const logged=(data.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&parseTimeToMinutes(d.time)!==null&&(!ignoreFutureDoses||parseTimeToMinutes(d.time)<=targetM)).reduce((sum,d)=>sum+getParsedAmount(d.amount),0);
               if(Number.isFinite(dayBudget))net=Math.min(net,dayBudget-logged);
             }
-            return net;
+            return constrainActivePlanBudget(data,targetTime,net);
           };
 
           const clearDoseResetTimer = () => {
@@ -7678,8 +7678,68 @@
             if(amount!==null&&previous!==null&&Math.abs(amount-previous)<0.000001)return;
             const effectiveDate=getEffectiveDateForMode(date,getModeSettings(profile,dt,date));
             queueDoseMeta(activeGoalPrefix(kind,profile,dt)+date,{anchor:{date,effectiveDate,amount}});
+            if(date===getTodayDateStr()&&!isUserModified.value&&stats.value?.found)applyDoseRecommendation(stats.value,null,true);
           };
           const activeDailyGramTarget=computed(()=>getDailyTargetRate(doseDate.value,sheetName.value,activeDayType.value)*(16+getBufferHoursForDay(sheetName.value,activeDayType.value)));
+          // Calendar-day projected mean of the same blue model, assuming
+          // only entries already in the log. Candidate contribution is
+          // evaluated by the same model. This is a conservative plan
+          // comparison, never a blood-level measurement or dosing clearance.
+          const activePlanReference=(data,targetTime,extra=[])=>{
+            if(!useActiveTracking||doseDate.value!==getTodayDateStr())return null;
+            const start=parseTimeToMinutes(targetTime||''),hl=currentHalfLife.value;
+            if(start===null||start<0||start>=1440||!(hl>0))return null;
+            const avgGoal=activeLevelTarget.value,maxGoal=activeMaxTarget.value;
+            if(avgGoal===null&&maxGoal===null)return null;
+            const valid=(data?.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&parseTimeToMinutes(d.time)!==null);
+            const prev=getPrevDayShiftedDoses(doseDate.value);
+            const carry=prev.length&&(calcActiveLevelAtMinute(prev,0,hl)>0.01||calcActiveLevelAtMinute(prev,ABSORPTION_MIN,hl)>0.01);
+            const rows=[...(carry?prev:[]),...valid,...extra];
+            const unit=[{time:targetTime,amount:'1.00'}];
+            const points=new Set([0,1440,start,Math.min(1440,start+ABSORPTION_MIN)]);
+            for(let m=5;m<1440;m+=5)points.add(m);
+            for(const r of rows){
+              const m=typeof r._mins==='number'?r._mins:parseTimeToMinutes(r.time);
+              if(m===null)continue;
+              for(const x of [m,m+ABSORPTION_MIN])if(x>=0&&x<=1440)points.add(x);
+            }
+            let area=0,unitArea=0,lastM=0,last=calcActiveLevelAtMinute(rows,0,hl),lastUnit=0;
+            let peakCap=Infinity;
+            for(const m of [...points].sort((a,b)=>a-b)){
+              const l=calcActiveLevelAtMinute(rows,m,hl),u=calcActiveLevelAtMinute(unit,m,hl);
+              area+=(l+last)*(m-lastM)/2;
+              unitArea+=(u+lastUnit)*(m-lastM)/2;
+              lastM=m;last=l;lastUnit=u;
+              if(maxGoal!==null&&m>=start&&u>0)peakCap=Math.min(peakCap,Math.max(0,(maxGoal-l)/u));
+            }
+            // Also check the full model absorption window if it crosses midnight.
+            if(maxGoal!==null)for(let m=start+1;m<=start+ABSORPTION_MIN;m++){
+              const u=calcActiveLevelAtMinute(unit,m,hl),l=calcActiveLevelAtMinute(rows,m,hl);
+              if(u>0)peakCap=Math.min(peakCap,Math.max(0,(maxGoal-l)/u));
+            }
+            const baseAvg=area/1440,perGram=unitArea/1440;
+            const avgCap=avgGoal===null?Infinity:baseAvg>=avgGoal?0:perGram>0?(avgGoal-baseAvg)/perGram:0;
+            return {baseAvg,perGram,avgGoal,maxGoal,avgCap,peakCap,limit:Math.min(avgCap,peakCap)};
+          };
+          function constrainActivePlanBudget(data,targetTime,net,extra=[]){
+            if(!Number.isFinite(net)||net<=0)return net;
+            const p=activePlanReference(data,targetTime,extra);
+            if(!p||!Number.isFinite(p.limit))return net;
+            // Round a limiting value down, never above the original budget.
+            return Math.min(net,Math.max(0,Math.floor((p.limit+1e-9)*100)/100));
+          }
+          const activePlanDisplay=computed(()=>{
+            nowTick.value;
+            if(!useActiveTracking||doseDate.value!==getTodayDateStr()||isScrubbingPast.value)return null;
+            const t=timelineScrubTime.value||time.value;
+            const ghosts=timelineScrubTime.value?ghostTimelineDots.value.map(d=>({time:d.time,amount:String(d.amtNum),hasData:true})):[];
+            const p=activePlanReference(stats.value,t,ghosts);
+            if(!p)return null;
+            const amt=Math.max(0,getParsedAmount(amount.value));
+            return {...p,projectedAvg:p.baseAvg+p.perGram*amt,
+              avgOver:p.avgGoal!==null&&p.baseAvg+p.perGram*amt>p.avgGoal+1e-8,
+              maxOver:p.maxGoal!==null&&amt>p.peakCap+1e-8};
+          });
           const activeDailyRemaining = (data=stats.value) => !useActiveTracking||getOvernightCarryContext(data)?Infinity:activeDailyGramTarget.value-(data?.allDoses||[]).filter(d=>d.hasData&&parseTimeToMinutes(d.time)!==null&&getParsedAmount(d.amount)>0).reduce((sum,d)=>sum+getParsedAmount(d.amount),0);
           const activeLevelText = n => Number.isFinite(n)?'≈'+formatMass(n):'—';
           const activeRowText = item => {
@@ -7847,6 +7907,8 @@
             const nextCap = cap;
             const remaining=activeDailyRemaining(data);
             if(remaining<=0.005)return {text:'Daily budget used',color:'#ef5350'};
+            const activeRef=activePlanReference(data,time.value);
+            if(activeRef&&activeRef.limit<nextCap-0.005)return {text:activeRef.limit<0.005?'Active goal reached':'Active goal limits plan',color:'#ffb74d'};
             if(remaining<nextCap-0.005)return {text:'Daily left: '+formatMass(remaining),color:'#888'};
 
             if (rawNet < -0.005) {
@@ -8327,6 +8389,7 @@
           });
 
           const timelineNextMaxPosition = computed(() => {
+            if(activePlanReference(stats.value,time.value)?.limit<currentCap.value-0.005)return null;
             if (bedClosedNow.value || activeDailyRemaining()<currentCap.value-0.005) return null;
             nowTick.value;
             if (isPastDate.value || !stats.value || !stats.value.found) return null;
@@ -8364,6 +8427,7 @@
           });
 
           const doseTargetTimeline = computed(() => {
+            if(activePlanReference(stats.value,time.value)?.limit<getParsedAmount(amount.value)-0.005)return null;
             if (bedClosedNow.value || activeDailyRemaining()<getParsedAmount(amount.value)-0.005) return null;
             if (isPastDate.value || !isUserModified.value || timelineScrubTime.value !== null) return null;
             if (!stats.value || !stats.value.found) return null;
@@ -8588,6 +8652,9 @@
                         const roundedMin = Math.round(dotMin) % 1440;
                         const gH = String(Math.floor(roundedMin / 60)).padStart(2, '0');
                         const gM = String(roundedMin % 60).padStart(2, '0');
+                        const ghostTime=`${gH}:${gM}`;
+                        const priorGhosts=ghosts.map(d=>({time:d.time,amount:String(d.amtNum),hasData:true}));
+                        if(constrainActivePlanBudget(stats.value,ghostTime,cap,priorGhosts)<cap-0.000001)continue;
                         ghosts.push({
                           percent: Math.min(100, Math.max(0, (dotMin / 1440) * 100)),
                           amtNum: cap,
@@ -8602,6 +8669,8 @@
                       amount.value = '0.00';
                     } else {
                       let remainder = rawNet - (ghosts.length * cap);
+                      remainder=constrainActivePlanBudget(stats.value,scrubStr,remainder,ghosts.map(d=>({time:d.time,amount:String(d.amtNum),hasData:true})));
+                      if(useActiveTracking)remainder=Math.min(cap,remainder);
                       let rounded = Math.round(remainder * 100) / 100;
                       if (Math.abs(rounded) < 0.005) rounded = 0;
                       amount.value = rounded.toFixed(2);
@@ -13965,7 +14034,7 @@
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
             peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
