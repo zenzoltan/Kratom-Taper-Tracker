@@ -3029,9 +3029,9 @@
           <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
             <span class="stat-tile-label">Total</span>
             <div class="stat-total-values">
-              <span class="stat-tile-value">{{ rolling24Shown ? formatMass(rolling24h) : (homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total)) }}</span>
+              <span class="stat-tile-value">{{ useActiveTracking && !homeTimelineTime ? formatMass(calendarDayTotal) : (homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total)) }}</span>
             </div>
-            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : dailyLimitReached && !homeTimelineTime ? '#ffb74d' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Day: '+formatMass(calendarDayTotal)+' / '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
+            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : dailyLimitReached && !homeTimelineTime ? '#ffb74d' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
           </div>
           <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
             <template v-if="useActiveTracking">
@@ -8809,7 +8809,20 @@
               const at=useActiveTracking?calcActiveLevelAtMinute(combinedForHl,dM,hl):null;
               const earlier=validDoses.slice(0,index);
               const sugAt=useActiveTracking?capByDailyTotal(activeSuggestionFor(dM,earlier),earlier):null;
-              const modelOver=useActiveTracking&&sugAt!==null?Math.max(0,amtNum-sugAt):0;
+              const activeTarget = activeLevelTarget.value;
+              const maxTarget = activeMaxTarget.value;
+              let underAvgGoal = false;
+              if (useActiveTracking && activeTarget !== null && at !== null && at < activeTarget - 0.005) {
+                const prevRows = combinedForHl.filter(x => {
+                  const xm = typeof x._mins === 'number' ? x._mins : parseTimeToMinutes(x.time);
+                  return xm !== null && xm < dM;
+                });
+                const peakAfter = hl > 0
+                  ? calcActiveLevelAtMinute([...prevRows, { time: d.time, amount: String(amtNum), _mins: dM }], dM + ABSORPTION_MIN, hl)
+                  : null;
+                underAvgGoal = maxTarget === null || peakAfter === null || peakAfter <= maxTarget + 0.005;
+              }
+              const modelOver=useActiveTracking&&sugAt!==null&&!underAvgGoal?Math.max(0,amtNum-sugAt):0;
               const isOver = bedOver || (!isBed && (useActiveTracking?modelOver>0.005:!isPreWake && amtNum > maxAllowed + 0.011));
               const overAmount = bedOver ? getBedOverage(d) : isOver ? (useActiveTracking?modelOver:amtNum - Math.max(0, maxAllowed)) : 0;
 
@@ -13974,45 +13987,8 @@
             let source = 'today';
 
             if (rows.length > 0 && dayTotal > 0) {
-              // Binary search the smallest daily refill rate R (g/h) where
-              // every logged dose today stays >= 0 (today is "just right" / green).
-              const baseDayIdx = TaperCore.dayIdx(doseDate.value);
-              const firstStart = (baseDayIdx - TOKEN_LOOKBACK_DAYS) * 1440;
-              const prevEvents = [];
-              for (let k = TOKEN_LOOKBACK_DAYS; k >= 1; k--) {
-                const ds = TaperCore.dsOf(baseDayIdx - k);
-                let pd = safeStorageGet(`taper_fast_cache_v24_${sheetName.value}_${ds}`, true);
-                if (k === 1 && (!pd || !pd.found) && prevDayStats.value && prevDayStats.value.dateStr === ds) pd = prevDayStats.value;
-                if (pd && Array.isArray(pd.allDoses)) {
-                  for (const d of pd.allDoses) {
-                    const m = parseTimeToMinutes(d.time), a = getParsedAmount(d.amount);
-                    if (d.hasData && m !== null && a > 0) prevEvents.push({ abs: (baseDayIdx - k) * 1440 + m, amount: a });
-                  }
-                }
-              }
-              const todayEvents = rows.map(d => ({ abs: baseDayIdx * 1440 + parseTimeToMinutes(d.time), amount: getParsedAmount(d.amount) }));
-              const allEvents = [...prevEvents, ...todayEvents].sort((a, b) => a.abs - b.abs);
-              const dayStart = baseDayIdx * 1440;
-              const fits = (r) => {
-                const perMin = r / 60;
-                const storage = cap > 0 ? cap : 0;
-                let E = 0, t = firstStart;
-                for (const ev of allEvents) {
-                  const dt = Math.max(0, ev.abs - t);
-                  E = Math.min(storage, E + perMin * dt);
-                  t = Math.max(t, ev.abs);
-                  E -= ev.amount;
-                  if (ev.abs >= dayStart && E < -0.005) return false;
-                }
-                return true;
-              };
-              let lo = 0, hi = Math.max(1, dayTotal / 6);
-              while (!fits(hi) && hi < 50) hi *= 2;
-              for (let i = 0; i < 32; i++) {
-                const mid = (lo + hi) / 2;
-                if (fits(mid)) hi = mid; else lo = mid;
-              }
-              rPerHour = hi;
+              // Calibrate R directly to the actual daily total (total / 24).
+              rPerHour = dayTotal / 24;
             } else {
               const totals = [];
               for (let k = 1; k <= 7; k++) {
