@@ -3438,8 +3438,8 @@
                   </svg>
                 </button>
               </div>
-              <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
-<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M7 14H8M12 14H13M17 14H18M7 17H8M12 17H13"/></svg>
+              <button type="button" class="auto-plan-btn" :disabled="!canAutoPlan" @click="autoPlanRemainingDay" title="Auto-plan rest">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="17" x2="20" y2="17"></line></svg>
               </button>
             </div>
           </template>
@@ -4731,6 +4731,15 @@
                     <span>Logged: <strong>{{ dailyPacingChart.consumedText }}</strong></span>
                     <span>{{ pacingIsToday ? 'Budget now:' : 'Day budget:' }} <strong>{{ dailyPacingChart.budgetNowText }}</strong></span>
                     <span v-if="dailyPacingChart.activePoints" :style="{ color: themeMode === 'light' ? '#1d76f2' : '#5EA8F0' }" title="Estimated active level using the Home timeline model">Active (est.)</span>
+                  </div>
+                  <div v-if="pacingStats" class="tile-info-list" style="margin: 12px 0 0; border-top: 1px solid var(--edge); padding-top: 8px;">
+                    <div class="tile-info-row"><span class="tile-info-lbl">Doses</span><span class="tile-info-val">{{ pacingStats.count }} / {{ pacingStats.max }}</span></div>
+                    <div class="tile-info-row"><span class="tile-info-lbl">First → Last</span><span class="tile-info-val">{{ pacingStats.span }}</span></div>
+                    <div class="tile-info-row"><span class="tile-info-lbl">Avg dose</span><span class="tile-info-val">{{ pacingStats.avgDose }}</span></div>
+                    <div class="tile-info-row"><span class="tile-info-lbl">Min / Max dose</span><span class="tile-info-val">{{ pacingStats.minMax }}</span></div>
+                    <div class="tile-info-row"><span class="tile-info-lbl">Avg interval</span><span class="tile-info-val">{{ pacingStats.avgInterval }}</span></div>
+                    <div v-if="pacingStats.activeText" class="tile-info-row"><span class="tile-info-lbl">Active avg / peak</span><span class="tile-info-val">{{ pacingStats.activeText }}</span></div>
+                    <div v-if="pacingIsToday && estimatedEndOfDayTotal > 0" class="tile-info-row"><span class="tile-info-lbl">Est. end of day</span><span class="tile-info-val">{{ formatMass(estimatedEndOfDayTotal) }}</span></div>
                   </div>
                 </template>
             </div>
@@ -9196,6 +9205,8 @@ const onStashWheel=()=>{};
               }
             }
             selectedTimelineDot.value = touchedDot;
+            if (touchedDot) linkDot(touchedDot);
+            else ui.selected = '';
           };
 
           let timelineDownX = 0;
@@ -9221,7 +9232,7 @@ const onStashWheel=()=>{};
             scrubGhostPlan = null;
             isScrubbingTimeline = false;
             isScrubbingPast.value = false;
-            if (e.type === 'pointerup' && Math.abs((e.clientX ?? timelineDownX) - timelineDownX) <= 6 && selectedTimelineDot.value) { linkDot(selectedTimelineDot.value); } else { selectedTimelineDot.value = null; }
+            if (e.type === 'pointerup' && Math.abs((e.clientX ?? timelineDownX) - timelineDownX) <= 6 && selectedTimelineDot.value) { linkDot(selectedTimelineDot.value); } else { selectedTimelineDot.value = null; ui.selected = ''; }
             timelineScrubPercent.value = null;
             if (timelineScrubTime.value !== null || ghostTimelineDots.value.length > 0) {
               timelineScrubTime.value = null;
@@ -9372,7 +9383,6 @@ prefs.order=[...order];
           });
 
           const canAutoPlan = computed(() => {
-            if(useActiveTracking)return false;
             if (bedClosedNow.value) return false;
             if (isPastDate.value || !stats.value || !stats.value.found) return false;
             const baseWake = getBaseWakeTime(stats.value);
@@ -9387,6 +9397,30 @@ prefs.order=[...order];
             const wakeM = parseTimeToMinutes(baseWake);
             if (wakeM === null) return;
 
+            if (useActiveTracking) {
+              const todayStr = getTodayDateStr();
+              const nowObj = new Date();
+              const nowM = (doseDate.value === todayStr) ? (nowObj.getHours() * 60 + nowObj.getMinutes()) : null;
+              const startMin = (doseDate.value > todayStr)
+                ? Math.min(1439, wakeM + 20)
+                : (nowM !== null ? Math.max(wakeM + 20, nowM) : Math.min(1439, wakeM + 20));
+              const valid = (tableDoses.value || []).filter(d => getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(normalizeTimeStr(d.time)) !== null);
+              const cap = currentCap.value;
+              if (!(cap > 0)) return;
+              const plan = buildScrubGhostPlan(valid.map(d => ({ ...d, time: normalizeTimeStr(d.time), hasData: true })), startMin, cap);
+              if (!plan.length) return;
+              if (typeof pushUndoState === 'function') pushUndoState();
+              const empties = (tableDoses.value || []).filter(d => !(getParsedAmount(d.amount) > 0)).sort((a, b) => Number(a.doseNumber) - Number(b.doseNumber));
+              plan.forEach((g, idx) => {
+                const row = empties[idx];
+                if (!row) return;
+                row.time = g.time;
+                row.amount = g.amtNum.toFixed(2);
+                row.hasData = true;
+                commitTableRowIfChanged(row);
+              });
+              return;
+            }
             const defaultRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value);
             if (!defaultRate || defaultRate <= 0) return;
 
@@ -13521,6 +13555,34 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
             };
           });
 
+          const pacingStats = computed(() => {
+            historyCacheVersion.value;
+            const ds = pacingDate.value;
+            const data = activeDayData(ds);
+            if (!data || !Array.isArray(data.allDoses)) return null;
+            const valid = data.allDoses
+              .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+              .slice()
+              .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+            if (!valid.length) return null;
+            const amts = valid.map(d => getParsedAmount(d.amount));
+            const sum = amts.reduce((a, b) => a + b, 0);
+            const mins = valid.map(d => parseTimeToMinutes(d.time));
+            const gaps = [];
+            for (let i = 1; i < mins.length; i++) if (mins[i] > mins[i - 1]) gaps.push(mins[i] - mins[i - 1]);
+            const avgGap = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null;
+            const act = activeDaySummary(ds);
+            return {
+              count: valid.length,
+              max: currentMaxDoses.value,
+              span: valid.length > 1 ? valid[0].time + ' → ' + valid[valid.length - 1].time : valid[0].time,
+              avgDose: formatMass(sum / valid.length),
+              minMax: formatMass(Math.min(...amts)) + ' – ' + formatMass(Math.max(...amts)),
+              avgInterval: avgGap === null ? '—' : formatMinutesToHM(avgGap),
+              activeText: act ? formatMass(act.average) + ' / ' + formatMass(act.peak) : ''
+            };
+          });
+
           const pacingSelection = computed(() => {
             const cursor = pacingCursor.value;
             const series = dailyPacingChart.value.series;
@@ -15015,7 +15077,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, dailyLimitReached, sliderValue, sliderReadout, sliderDeficit, sliderComparison, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, estimatedEndOfDayTotal, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
-            measureSpread, peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
+            measureSpread, peakUsageMatrix, dailyPacingChart, pacingStats, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, visibleInspectedGhost, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
