@@ -3,8 +3,8 @@
   "short_name": "Taper",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#121212",
+  "background_color": "#181818",
+  "theme_color": "#181818",
   "icons": [
     {
       "src": "./icon6-192.png",

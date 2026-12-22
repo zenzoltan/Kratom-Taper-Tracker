@@ -41,7 +41,9 @@
       [v-cloak] {
         display: none;
       }
-      html, body {
+      html, html { background: #181818; }
+      html.light-mode { background: #dcdde2; }
+      body {
         height: 100%;
         overflow: hidden;
         overscroll-behavior: none;
@@ -561,7 +563,7 @@
         position: absolute;
         top: 0;
         bottom: 0;
-        background: rgba(129, 199, 132, 0.1);
+        background: rgba(129, 199, 132, 0.18);
         border-radius: 0;
         pointer-events: none;
       }
@@ -611,7 +613,7 @@
         width: 1.5px;
         background: #fff;
         z-index: 3;
-        box-shadow: 0 0 4px rgba(255,255,255,0.8);
+        box-shadow: none;
         pointer-events: none;
       }
       .timeline-dot {
@@ -620,7 +622,7 @@
         transform: translate(-50%, -50%);
         border-radius: 50%;
         background: #81c784;
-        border: 1px solid #181818;
+        border: none;
         z-index: 2;
         cursor: pointer;
         transition: transform 0.12s ease;
@@ -2776,8 +2778,8 @@
       html.light-mode .mini-svg-meta strong,
       html.light-mode .cone-dates-row strong { color: #1c1c1e; }
 
-      .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 460px; height: var(--main-nav-height); z-index: 1100; display: flex; justify-content: space-around; background: #181818; border-top: 1px solid #282828; padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px)); }
-      .bottom-nav-btn { flex: 1; background: none; border: 0; color: #8e8e8e; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; padding: 4px 0; cursor: pointer; font-family: inherit; }
+      .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: auto; min-height: var(--main-nav-height); z-index: 1100; display: flex; justify-content: center; background: #181818; border-top: 1px solid #282828; padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+      .bottom-nav-btn { flex: 1; max-width: 115px; background: none; border: 0; color: #8e8e8e; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; padding: 4px 0; cursor: pointer; font-family: inherit; }
       .bottom-nav-btn.active { color: #ffffff; }
       .bottom-nav-btn.active svg { stroke-width: 2.6; }
       .bottom-nav-btn.active .nav-home { fill: currentColor; stroke-width: 1.8; }
@@ -2906,6 +2908,137 @@
       html.light-mode .stash-purchase-head { color:#6e6e73; }
       html.light-mode .stash-bar { background:#d6d8de; }
       html.light-mode .stash-hero-label, html.light-mode .stash-detail-label { color:#6e6e73; }
+.noteMark{position:absolute;right:-3px;top:-3px;padding:3px;background:var(--surface);color:var(--accent);border:0;border-radius:4px;cursor:pointer}
+.noteMark .ico{width:12px;height:12px}
+.annotated .dose-pill-rate{padding-top:10px}.dose-row-pill.annotated:after{display:none}
+#app .dose-row-pill:focus-within .dose-pill-input{color:var(--primary)}
+      /* Shared display tokens */
+      :root{--surface:#212121;--primary:#f0f0f0;--secondary:#a0a0a0;--muted:#999;--edge:#333;--chosen:#393939;--accent:#65ade8;--green:#86b98a;--red:#e56565;--amber:#f2ab55;--round:10px}
+      html.light-mode{--surface:#fff;--primary:#171718;--secondary:#545457;--muted:#63636a;--edge:#ddd;--chosen:#dedfe3;--accent:#126ab8;--green:#257540;--red:#bb302e;--amber:#93590b}
+      #app,input,button{font-variant-numeric:tabular-nums}
+      #app .stat-tile:not(.timeline-card),#app .dose-pill-input{background-color:var(--surface)}
+      #app .stat-tile-label{color:var(--muted);font-size:10px;letter-spacing:.25px}
+      #app .stat-tile-sub,.dose-pill-gap,.stash-detail-label,.scope,.facts,.pair,.sectionBody small,.stash-purchase-row small{color:var(--secondary);font-size:clamp(10px,2.7vw,11px);line-height:1.35}
+      #app .stat-tile-sub{white-space:normal;overflow-wrap:anywhere;min-height:0;font-size:clamp(9px,2.4vw,10px)}
+      #app .stat-tile-value{font-size:clamp(14px,4vw,17px)}
+      #app .stat-total-values{flex-wrap:wrap;gap:2px 5px}
+      #app .stat-total-active{font-size:11px}
+      .stat-tile-value small{font-size:.72em;opacity:.78;font-weight:500}
+      .noDup .stat-total-active{display:none}
+      #app .stat-tile{position:relative}
+      .ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex-shrink:0}
+      #app .bottom-nav-btn svg,#app .settings-btn svg{stroke-width:1.8}
+      #app .bottom-nav-btn.active svg,#app .stats-view-tabs .active svg{stroke-width:2.5}
+      .sectionHead,.inlineTools button,.rowMenu button,.trendUI button,.seriesBtn,.ib,.opts button,.feedback button,.removeTile{border:none;background:none;cursor:pointer;color:var(--primary);font:inherit;padding:5px}
+      .sectionHead,.inlineTools,.facts,.rowMenu{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      .sectionHead{width:100%;padding:15px 3px;gap:13px;font-size:14px;font-weight:550}
+      .sectionHead span{flex:1;text-align:left}
+      .sectionHead b{font-size:20px;font-weight:400;color:var(--muted)}
+      .sectionHead[aria-expanded=true] b{transform:rotate(90deg)}
+      .sectionHead svg{color:var(--secondary)}
+      .section{border-bottom:1px solid var(--edge)}
+      .sectionBody{padding:4px 2px 16px;font-size:13px}
+      #app .sectionBody .settings-toggle-row{min-height:42px;border:0;margin:0;padding:5px 0}
+      #app .sectionBody label{color:var(--secondary)}
+      .scope{padding:5px 0 12px;font-size:12px}
+      .section+.scope{padding:16px 0 0;text-align:center}
+      #app .modal-box.settings-modal-box,#app .main-view-box{width:100%;max-width:420px;padding:clamp(12px,4vw,18px)}
+      .opts{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+      .opts button,.trendUI button,.inlineTools button,.ib{min-height:34px;padding:6px 9px;border-radius:8px;font-size:12px;color:var(--secondary)}
+      #app .chosen,.opts button[aria-pressed=true]{background:var(--chosen);color:var(--primary)}
+      .inlineTools{font-size:13px;margin:6px 0;gap:4px}
+      .inlineTools .stash-list-open{flex:1;padding-left:0;font-size:14px}
+      #app .settings-toggle-btn[role=switch]{font-size:0;width:38px;min-width:38px;height:23px;border:0;border-radius:20px;padding:3px;background:#666;display:flex;align-items:center;cursor:pointer}
+      .settings-toggle-btn[role=switch]:before{content:'';background:white;width:17px;height:17px;border-radius:50%;transition:transform .16s}
+      #app .settings-toggle-btn[role=switch]:is(.active,.hold-active){background:#518659}
+      .settings-toggle-btn[role=switch]:is(.active,.hold-active):before{transform:translateX(15px)}
+      .settings-pill-btn .ico{width:15px;margin-right:4px}
+      #app details{border-top:1px solid var(--edge);margin-top:8px;padding:0 1px;color:var(--secondary);font-size:12px}
+      #app summary{padding:12px 0;cursor:pointer;color:var(--primary);font-size:13px;font-weight:550}
+      summary span{float:right}
+      .facts{gap:4px;min-height:29px;font-size:11px}
+      .facts strong,.pair strong{color:var(--primary)}
+      .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:12px 0}
+      .pair strong{display:block;font-size:16px;line-height:1.65}
+      #app .stash-details,.trio{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+      .trio strong{font-size:14px}
+      .stash-hero small,.stash-purchase-row small{display:block;font-size:10px;color:var(--secondary);margin-top:4px}
+      .stash-hero .stash-bar{margin-bottom:0}
+      #app .stash-page.stash-summary:has(details[open]){overflow:auto;touch-action:pan-y}
+      #app .stash-locked-overlay:has(details[open]){touch-action:pan-y}
+      .costline{display:grid;grid-template-columns:90px 1fr 72px;align-items:center;font-size:11px;gap:6px;padding:5px 0;text-align:right}
+      .costline i{height:5px;border-radius:5px;background:var(--green)}
+      .searchBox,.noteBox textarea{width:100%;border:1px solid var(--edge);border-radius:8px;background:var(--surface);color:var(--primary);padding:10px;font:inherit;font-size:16px;min-width:0}
+      .noteBox textarea{height:115px;margin:12px auto}
+      .noteBox{z-index:5000}
+      .feedback{position:fixed;bottom:calc(68px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--chosen);color:var(--primary);padding:9px 14px;box-shadow:0 3px 14px #0003;border-radius:12px;z-index:6000;font-size:12px;white-space:nowrap;pointer-events:none}
+      .feedback button{pointer-events:auto;color:var(--accent);font-weight:bold}
+      #app .dose-row-pill:focus-within,#app .rowCurrent{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:8px}
+      #app .dose-pill-input:focus{outline:1px solid var(--secondary);outline-offset:-1px}
+      #app .dose-pill-input::placeholder{color:var(--muted);opacity:.65}
+      .dose-row-pill{touch-action:pan-y}
+      .dose-row-pill.annotated:after{content:'';position:absolute;top:3px;right:3px;width:5px;height:5px;background:var(--accent);border-radius:50%}
+      .rowMenu{position:absolute;right:0;inset-block:0;z-index:5;background:var(--chosen);border-radius:9px;padding-inline:5px}
+      .rowMenu button[title=Delete]{color:var(--red)}
+      #app .dose-rail-dot.bed{background:none;color:var(--amber);width:18px;height:18px}
+      #app .dose-rail-dot.bed-over{color:var(--red)}
+      .dose-rail-dot .ico{width:17px;height:17px;fill:currentColor}
+      #app .timeline-dot.selected{outline:none;box-shadow:none;transform:translate(-50%, -50%) scale(1.32)}
+      #app .timeline-dot.ghost{background:transparent;border:1.5px dashed var(--secondary)}
+      #app .timeline-selected-readout{max-width:73%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .accessible .dose-rail-dot.over,.accessible .timeline-dot.over{border-radius:2px!important;outline:1px solid var(--primary)}
+      .accessible .bed-over{outline:2px dashed var(--red)}
+      #app .home-reordering .removeTile{position:absolute;right:0;top:0;pointer-events:auto;background:var(--chosen);width:28px;height:28px;border-radius:50%;font-size:17px;z-index:8}
+      .home-reordering>[data-home-tile]{box-shadow:0 5px 15px #0002}
+      .dense #app .dose-pill-input{height:32px;line-height:32px}
+      .dense #app .dose-row-pill{min-height:34px;margin-bottom:0;padding:1px 0}
+      .dense #app .stat-tile:not(.timeline-card){padding:6px;min-height:45px}
+      .dense .stats-grid{gap:4px}
+      #app .stats-view-tabs{background:none;border-top:1px solid var(--edge);border-radius:0;padding:6px 0 0}
+      #app .stats-view-tabs .range-tab{background:none;color:var(--muted);min-height:40px}
+      #app .stats-view-tabs .range-tab.active{color:var(--primary)}
+      .seriesBtn{padding:3px 1px;font-size:11px}
+      .seriesBtn[aria-pressed=false]{opacity:.42}
+      .trendUI{margin:0 0 8px;min-height:160px}
+      .trendUI svg{display:block;height:118px}
+      .trendUI .inlineTools button{padding:4px;min-width:26px}
+      .trendUI .facts button{font-size:11px}
+      .trendUI .inlineTools button:disabled{opacity:.3}
+      .trendUI .inlineTools button:first-child,.trendUI .inlineTools button:last-child{font-size:20px}
+      .still #app *,.still #app *:before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+      @media(prefers-reduced-motion:reduce){#app *{transition:none!important;animation:none!important}}
+      #app .home-reordering .removeTile{pointer-events:auto!important}
+      #app .home-reordering [data-home-tile]:has(.removeTile[aria-pressed=false]){opacity:.55}
+      #app .home-reordering .removeTile[aria-pressed=false]{background:var(--primary);color:var(--surface)}
+      #app .dose-rail-dot.bed{background:none!important}
+      #app .dose-rail-dot.bed.bed-over{color:var(--red)}
+      .stats-chart-panel{min-height:clamp(280px,44dvh,370px)}
+      .modal-box-wide .stats-chart-panel{display:flex;flex-direction:column;justify-content:flex-start}
+      #app .stash-page.stash-history,#app .stash-page.stash-summary{overflow-y:auto;touch-action:pan-y}
+      #app .stash-locked-overlay{touch-action:pan-y}
+      .stash-history>*{flex-shrink:0}
+      .stash-history .stash-history-list{overflow:visible}
+      .timeline-dot:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
+      .dose-row-pill .dose-pill-input{touch-action:pan-y!important}
+      #app .home-reordering .inlineTools{position:sticky;top:0}
+      .inlineTools.editTools{position:sticky;top:0;z-index:90;background:var(--surface);padding:4px 8px;border-radius:10px}
+      #app .stats-grid .dose-row-pill .rowMenu button{min-width:36px}
+      #app .inlineTools .ib,#app .ib{min-width:34px}
+      .stat-tile-value .unitUI{font-weight:500;opacity:.76;font-size:.74em}
+      #app .dose-rail-dot:not(.bed,.over,.empty){background:var(--green)}
+      #app .dose-rail-dot.over:not(.bed){background:var(--red)}
+      #app .sectionBody .settings-pill-group{flex-wrap:wrap}
+      #app .stats-view-tabs .range-tab{padding:9px 2px}
+      .sectionHead,.opts button,.ib,.range-tab{transition:background-color .15s,color .15s}
+      .weekday-col[aria-pressed=true] .weekday-fill{outline:1px solid currentColor;outline-offset:2px}
+      .weekday-col[role=button]{cursor:pointer}
+      @media(max-width:365px){#app .stat-tile{padding-inline:6px}#app .stat-tile.timeline-card{padding:0}#app .stat-tile .stat-tile-label{font-size:9px}#app .stat-tile-value{font-size:13px}.pair strong{font-size:13px}.facts{font-size:10px}.stats-grid .dose-row-pill{grid-template-columns:24px minmax(0,1fr) 46px minmax(0,1fr) 50px;gap:4px}}
+          .stats-chart-panel:has(.spread-panel){padding-inline:0;min-width:0}
+      .stats-patterns-panel:has(.spread-panel),.spread-panel,.spread-viewport{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+      .spread-viewport{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+      .spread-panel .peak-header-top{flex-wrap:wrap;gap:4px}
+      .spread-panel .dose-spread-header-value{margin-left:auto}
+      .spread-panel .dose-spread-interactive-chart{max-width:none;height:178px}
     </style>
   </head>
   <body>
@@ -2922,7 +3055,7 @@
         <div class="error-banner-top">
           <span class="error-code">[{{ activeError.code }}]</span>
           <div class="error-actions">
-            <button type="button" class="error-btn" @click="copyErrorReport">{{ copyFeedback || 'Copy' }}</button>
+            <button type="button" class="error-btn" aria-label="Copy error" @click="copyErrorReport"><span v-if="copyFeedback">{{copyFeedback}}</span><svg v-else class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 9H21V21H9ZM15 6V3H3V15H6"/></svg></button>
             <button type="button" class="error-btn" @click="dismissError">×</button>
           </div>
         </div>
@@ -2955,7 +3088,7 @@
           >
             <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
             <div class="date-display-wrap" style="cursor: pointer;" @click="onDateOverlayClick">
-              <span class="date-display-text">{{ formattedDoseDate }}</span>
+              <span class="date-display-text">{{ shortDate }}</span>
             </div>
             <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
@@ -2968,7 +3101,7 @@
           <nav v-if="showTopSubstances" class="top-substance-nav" aria-label="Substances" @click.stop>
             <div class="substance-nav-list">
               <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
-                <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
+<svg v-if="symbols[general.icons[substance.id]]" class="ico" viewBox="0 0 24 24"><path :d="symbols[general.icons[substance.id]]"/></svg>                <svg v-else-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
                 <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
                 <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
               </button>
@@ -2988,25 +3121,25 @@
           </div>
         </div>
 
-        <!-- Statistics Tile Grid (Merged) -->
-        <div v-if="!isPuff" class="stats-grid"
+<div class="inlineTools editTools" v-if="homeReordering"><button @click="resetUI">Reset layout</button><button @click="finishHomeLayout">Done</button></div>        <!-- Statistics Tile Grid (Merged) -->
+        <div v-if="!isPuff" @pointerdown.capture="dragStart" @contextmenu.prevent @click.capture="homeReordering && $event.target.closest('[data-home-tile]') && !$event.target.closest('.removeTile') && $event.stopPropagation()" :class="{'home-reordering':homeReordering,'noDup':!prefs.duplicate&&!prefs.hidden.includes('rate')}" class="stats-grid"
           :aria-label="homeTiles.preview ? 'Preview after adding dose (not saved)' : 'Statistics'">
-          <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')">
+          <div data-home-tile="rate" v-show="homeReordering || !prefs.hidden.includes('rate')" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile clickable" @click="openTileInfo('rate')"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.rate" :aria-pressed="!prefs.hidden.includes('rate')" @click.stop="hideTile('rate')">{{prefs.hidden.includes('rate')?'+':'−'}}</button>
             <span class="stat-tile-label">{{ useActiveTracking ? (homeDoseActivePreview?'Active preview':'Active level') : 'Rate' }}</span>
-            <span class="stat-tile-value" :style="{ color: useActiveTracking ? (homeActiveMaxExceeded ? '#ef5350' : greenMain) : homeTiles.rateColor }">{{ useActiveTracking ? activeLevelText(homeTimelineActiveAmount) : homeTiles.rate }}</span>
+            <span class="stat-tile-value" :style="{ color: useActiveTracking ? (homeActiveMaxExceeded ? '#ef5350' : greenMain) : homeTiles.rateColor }"><span v-for="(part,i) in unitsUI((useActiveTracking ? activeLevelText(homeTimelineActiveAmount) : homeTiles.rate))" :class="{unitUI:i%2}">{{part}}</span></span>
             <template v-if="useActiveTracking">
               <span class="stat-tile-sub" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Peak: {{ activeLevelText(homeActivePeak) }}</span>
               <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveMaxExceeded?'#ef5350':undefined}">Max goal: {{ activeLevelText(activeMaxTarget) }}</span>
             </template>
             <span v-else class="stat-tile-sub">Target: {{ formatRate(homeTiles.target) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
           </div>
-          <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile clickable" @click="openTileInfo('elapsed')">
+          <div data-home-tile="elapsed" v-show="homeReordering || !prefs.hidden.includes('elapsed')" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile clickable" @click="openTileInfo('elapsed')"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.elapsed" :aria-pressed="!prefs.hidden.includes('elapsed')" @click.stop="hideTile('elapsed')">{{prefs.hidden.includes('elapsed')?'+':'−'}}</button>
             <span class="stat-tile-label">Elapsed</span>
-            <span class="stat-tile-value">{{ homeTiles.elapsed }}</span>
+            <span class="stat-tile-value"><span v-for="(part,i) in unitsUI((homeTiles.elapsed))" :class="{unitUI:i%2}">{{part}}</span></span>
             <span class="stat-tile-sub"><span v-if="homeTiles.countdown" :style="{ color: homeTiles.countdown.color }">{{ homeTiles.countdown.text }}</span></span>
             <span v-if="homeTiles.countdown && homeTiles.countdown.subText" class="stat-tile-sub" style="margin-top: 0;"><span :style="{ color: homeTiles.countdown.subColor }">{{ homeTiles.countdown.subText }}</span></span>
           </div>
-          <div data-home-tile="awake" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile clickable" @click="openTileInfo('awake')">
+          <div data-home-tile="awake" v-show="homeReordering || !prefs.hidden.includes('awake')" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile clickable" @click="openTileInfo('awake')"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.awake" :aria-pressed="!prefs.hidden.includes('awake')" @click.stop="hideTile('awake')">{{prefs.hidden.includes('awake')?'+':'−'}}</button>
             <span class="stat-tile-label">Wake</span>
             <input
               type="text"
@@ -3024,34 +3157,34 @@
               @blur="isWakeEditing = false; onWakeBlur()"
             >
             <span class="stat-tile-sub">Awake: {{ homeAwake }}</span>
-            <span class="stat-tile-sub" style="margin-top: 0;">{{ targetBedtimeText }}</span>
+            
           </div>
-          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')">
+          <div data-home-tile="total" v-show="homeReordering || !prefs.hidden.includes('total')" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile clickable" @click="openTileInfo('total')"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.total" :aria-pressed="!prefs.hidden.includes('total')" @click.stop="hideTile('total')">{{prefs.hidden.includes('total')?'+':'−'}}</button>
             <span class="stat-tile-label">Total</span>
             <div class="stat-total-values">
-              <span class="stat-tile-value">{{ useActiveTracking && !homeTimelineTime ? formatMass(calendarDayTotal) : (homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total)) }}</span>
+              <span class="stat-tile-value"><span v-for="(part,i) in unitsUI((useActiveTracking && !homeTimelineTime ? formatMass(calendarDayTotal) : (homeTimelineTime ? homeTiles.total : cleanDisplayMass(homeTiles.total))))" :class="{unitUI:i%2}">{{part}}</span></span>
             </div>
-            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : dailyLimitReached && !homeTimelineTime ? '#ffb74d' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Target: '+formatMass(activeDailyGramTarget) : homeTiles.projection }}</span>
+            <span class="stat-tile-sub" :style="{ color: homeDoseActivePreview?.overMax ? '#ef5350' : dailyLimitReached && !homeTimelineTime ? '#ffb74d' : useActiveTracking ? '#888' : homeTiles.projectionColor }">{{ homeGhostTotal>0 ? 'Preview: +'+formatMass(homeGhostTotal) : homeDoseActivePreview ? ('Est. +'+homeDoseActivePreview.minutes+'m'+(homeDoseActivePreview.overMax?' · over max':'')) : useActiveTracking ? 'Est: '+formatMass(estimatedEndOfDayTotal) : homeTiles.projection }}</span>
           </div>
-          <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')">
+          <div data-home-tile="average" v-show="homeReordering || !prefs.hidden.includes('average')" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile clickable" @click="openTileInfo('average')"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.average" :aria-pressed="!prefs.hidden.includes('average')" @click.stop="hideTile('average')">{{prefs.hidden.includes('average')?'+':'−'}}</button>
             <template v-if="useActiveTracking">
-              <span class="stat-tile-label">{{ homeDoseActivePreview?'24h preview':'Active avg. 24h' }}</span>
-              <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':greenMain}">{{ activeLevelText(rollingHome) }}</span>
+              <span class="stat-tile-label">{{ homeDoseActivePreview?'Preview':'Active avg.' }}</span>
+              <span class="stat-tile-value" :style="{color:homeActiveAvgExceeded?'#ef5350':greenMain}"><span v-for="(part,i) in unitsUI((activeLevelText(rollingHome)))" :class="{unitUI:i%2}">{{part}}</span></span>
               <span class="stat-tile-sub" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">Avg goal: {{ activeLevelText(activeLevelTarget) }}<template v-if="isCurrentModeOnHold"> (Hold)</template></span>
-              <span class="stat-tile-sub" style="margin-top:0" :style="{color:homeActiveAvgExceeded?'#ef5350':undefined}">{{ consAvgText }}</span>
+              
             </template>
             <template v-else>
               <span class="stat-tile-label">Average</span>
-              <span class="stat-tile-value">{{ cleanDisplayMass(homeTiles.average) }}</span>
+              <span class="stat-tile-value"><span v-for="(part,i) in unitsUI((cleanDisplayMass(homeTiles.average)))" :class="{unitUI:i%2}">{{part}}</span></span>
               <span class="stat-tile-sub">Interval: {{ cleanDisplay(homeTiles.interval) }}</span>
             </template>
           </div>
-          <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile clickable" @click="showTileRangeModal = true">
+          <div data-home-tile="target" v-show="homeReordering || !prefs.hidden.includes('target')" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile clickable" @click="showTileRangeModal = true"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.target" :aria-pressed="!prefs.hidden.includes('target')" @click.stop="hideTile('target')">{{prefs.hidden.includes('target')?'+':'−'}}</button>
             <span class="stat-tile-label">On target</span>
-            <span class="stat-tile-value" :style="{ color: useActiveTracking ? homeActiveOnTarget.color : homeTiles.onTarget.color }">{{ useActiveTracking ? homeActiveOnTarget.text : homeTiles.onTarget.text }}</span>
+            <span class="stat-tile-value" :style="{ color: useActiveTracking ? homeActiveOnTarget.color : homeTiles.onTarget.color }"><span v-for="(part,i) in unitsUI((useActiveTracking ? homeActiveOnTarget.text : homeTiles.onTarget.text))" :class="{unitUI:i%2}">{{part}}</span></span>
             <span class="stat-tile-sub">{{ useActiveTracking ? (activeMaxTarget!==null?'Time below max':'Time below avg.') : (homeTimelineTime?'Doses on target':'Over: '+homeTiles.over) }}</span>
           </div>
-          <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">
+          <div data-home-tile="dose" v-show="homeReordering || !prefs.hidden.includes('dose')" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout"><button type="button" class="removeTile" v-if="homeReordering" :aria-label="'Toggle '+tileNames.dose" :aria-pressed="!prefs.hidden.includes('dose')" @click.stop="hideTile('dose')">{{prefs.hidden.includes('dose')?'+':'−'}}</button>
   
             <div
   
@@ -3126,19 +3259,19 @@
           </div>
   
           <!-- Timeline -->
-          <div data-home-tile="timeline" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar" id="timelineBar"
+          <div data-home-tile="timeline" v-show="homeReordering || !prefs.hidden.includes('timeline')" @dblclick="backNow" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar" id="timelineBar"
             @pointerdown="onTimelinePointerDown"
             @pointermove="onTimelinePointerMove"
             @pointerup="onTimelinePointerUp"
             @pointercancel="onTimelinePointerUp"
             @lostpointercapture="onTimelinePointerUp"
             @mouseleave="onTimelinePointerUp"
-            @click="selectedTimelineDot = null">
+            @click="selectedTimelineDot = null"><button type="button" class="removeTile" v-if="homeReordering" :aria-label="'Toggle '+tileNames.timeline" :aria-pressed="!prefs.hidden.includes('timeline')" @click.stop="hideTile('timeline')">{{prefs.hidden.includes('timeline')?'+':'−'}}</button>
           <div class="timeline-header">
             <nav v-if="substancesVisible && !showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
               <div class="substance-nav-list">
                 <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
-                  <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
+<svg v-if="symbols[general.icons[substance.id]]" class="ico" viewBox="0 0 24 24"><path :d="symbols[general.icons[substance.id]]"/></svg>                  <svg v-else-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
                   <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
                   <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
                 </button>
@@ -3194,7 +3327,7 @@
                 vector-effect="non-scaling-stroke"
               />
             </svg>
-            <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
+            
             <div v-if="timelineZeroDebtPosition" class="timeline-zero-line" :style="timelineZeroDebtPosition"></div>
             <div v-if="timelineCapReachedPosition" class="timeline-zero-line" :style="timelineCapReachedPosition"></div>
             <div
@@ -3227,7 +3360,7 @@
               class="timeline-dot"
               :class="{ future: dot.isFuture, over: dot.isOver && !dot.isBed, bed: dot.isBed, 'bed-over': dot.isBedOver, selected: activeSelectedDot && activeSelectedDot.index === idx }"
               :style="{ left: dot.percent + '%', top: dot.topPercent + '%', width: dot.size + 'px', height: dot.size + 'px' }"
-              @click.stop="selectTimelineDot(dot)"
+              @click.stop="selectTimelineDot(dot);linkDot(dot)"
             >
               <span v-if="dot.isFuture && timelineScrubTime && dot.percent <= timelineScrubPercent" class="timeline-ghost-label">{{ dot.time }}</span>
             </div>
@@ -3237,7 +3370,7 @@
           </div>
 
           <!-- Compact Doses Table (Merged) -->
-          <div class="card" data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput">
+          <div class="card" data-home-tile="log" v-show="homeReordering || !prefs.hidden.includes('log')" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput"><button type="button" class="removeTile" v-if="homeReordering" :aria-label="'Toggle '+tileNames.log" :aria-pressed="!prefs.hidden.includes('log')" @click.stop="hideTile('log')">{{prefs.hidden.includes('log')?'+':'−'}}</button>
           <div v-if="loading && !stats" class="loading">Loading...</div>
           <div v-else-if="!stats || !stats.found" style="color: #666; font-size: 12px; text-align: center; padding: 8px;">No data.</div>
           <template v-else>
@@ -3245,7 +3378,7 @@
               <div
                 v-for="(item, rIdx) in activeTableDoses"
                 :key="item.doseNumber"
-                class="dose-row-pill"
+                class="dose-row-pill" :class="{rowCurrent:ui.selected===rowKey(item),annotated:ui.notes[noteKey(item)]}" @pointerdown="startRow($event,item)" @pointerup="endRow($event,item)" @click="rowTap(item)" @contextmenu.prevent="item.time && (ui.actions=rowKey(item))"
               >
                 <button type="button" class="dose-rail bed-rail-button"
                   :disabled="!item.hasData || !item.time || getParsedAmount(item.amount) <= 0"
@@ -3257,7 +3390,7 @@
                     empty: !item.hasData && !item.time && !item.amount,
                     over: !isBedDose(item) && getTableRowMeta(item, rIdx).isOver,
                     bed: isBedDose(item), 'bed-over': isBedOver(item)
-                  }"></span>
+                  }"><svg v-if="isBedDose(item)" class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3A8 8 0 0 0 21 13Z"/></svg></span>
                 </button>
                 <input
                   type="text"
@@ -3266,7 +3399,7 @@
                   maxlength="5"
                   inputmode="numeric"
                   enterkeyhint="done"
-                  :placeholder="getTableSuggestedTime(item) || '00:00'"
+                  :placeholder="getTableSuggestedTime(item) || '--:--'"
                   :value="item.time"
                   @input="onTableTimeInput($event, item)"
                   @beforeinput="handleTableTimeBeforeInput($event, item)"
@@ -3280,7 +3413,7 @@
                   class="dose-pill-input"
                   inputmode="numeric"
                   enterkeyhint="done"
-                  :placeholder="formatDisplayAmountStr(getTableSuggestedAmount(item)) || (isMg ? '0' : '0.00')"
+                  :placeholder="formatDisplayAmountStr(getTableSuggestedAmount(item)) || '—'"
                   :value="formatDisplayAmountStr(item.amount)"
                   @input="onTableAmountInput($event, item)"
                   @beforeinput="handleTableAmountBeforeInput($event, item)"
@@ -3288,7 +3421,7 @@
                   @blur="onTableAmountBlur(item)"
                 >
                 <span class="dose-pill-rate" :style="{ color: useActiveTracking ? (!isBedDose(item) && getTableRowMeta(item, rIdx).isOver ? '#ef5350' : greenMain) : getTableRowMeta(item, rIdx).rateColor }">{{ useActiveTracking ? activeRowText(item) : getTableRowMeta(item, rIdx).rateText }}</span>
-              </div>
+<button type="button" class="noteMark" v-if="ui.notes[noteKey(item)]" @click.stop="manage(item,'note')" aria-label="View note"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3H20V15L14 21H4ZM14 21V15H20M8 8H16M8 12H13"/></svg></button><div class="rowMenu" v-if="ui.actions===rowKey(item)" @click.stop><button type="button" class="ib" aria-label="Edit" title="Edit" @click.stop="manage(item,'edit')"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21L4 16L17 3L21 7L8 20ZM14 6L18 10"/></svg></button><button type="button" class="ib" aria-label="Note" title="Note" @click.stop="manage(item,'note')"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3H20V15L14 21H4ZM14 21V15H20M8 8H16M8 12H13"/></svg></button><button type="button" class="ib" aria-label="Delete" title="Delete" @click.stop="manage(item,'trash')"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17"/></svg></button><button @click="ui.actions=''">×</button></div>              </div>
             </div>
             <div class="card-footer-actions">
               <div class="footer-left-actions">
@@ -3306,29 +3439,25 @@
                 </button>
               </div>
               <button v-if="canAutoPlan" type="button" class="auto-plan-btn" @click="autoPlanRemainingDay" title="Auto-plan rest">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="5" y1="7" x2="19" y2="7"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                  <line x1="5" y1="17" x2="19" y2="17"></line>
-                </svg>
+<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M7 14H8M12 14H13M17 14H18M7 17H8M12 17H13"/></svg>
               </button>
             </div>
           </template>
           </div>
         </div>
 
-        <div v-if="isPuff" class="stats-grid puff-panel"
+        <div v-if="isPuff" @pointerdown.capture="dragStart" @contextmenu.prevent @click.capture="homeReordering && $event.target.closest('[data-home-tile]') && !$event.target.closest('.removeTile') && $event.stopPropagation()" :class="{'home-reordering':homeReordering,'noDup':!prefs.duplicate&&!prefs.hidden.includes('rate')}" class="stats-grid puff-panel"
           aria-label="Puff tracking">
-          <div data-home-tile="dose" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout">            <form class="dose-input-wrap puff-dose-tile" :class="{ 'dose-fill-strong':puffBudgetFill.highContrast, 'dose-fill-complete':puffBudgetFill.highContrast && puffBudgetFill.width>=96 }" @submit.prevent="savePuffEntry" @pointerdown="onPuffDoseDown" @pointermove="onPuffDoseMove" @pointerup="onPuffDoseEnd" @pointercancel="onPuffDoseEnd" @lostpointercapture="onPuffDoseEnd" @click.capture="onPuffDoseClick">
+          <div data-home-tile="dose" v-show="homeReordering || !prefs.hidden.includes('dose')" :style="{ order: homeTileOrder.indexOf('dose') }" :data-home-dragging="homeDragId === 'dose'" :data-home-drop="homeDropIds.includes('dose')" class="dose-slider-layout"><button type="button" class="removeTile" v-if="homeReordering" :aria-label="'Toggle '+tileNames.dose" :aria-pressed="!prefs.hidden.includes('dose')" @click.stop="hideTile('dose')">{{prefs.hidden.includes('dose')?'+':'−'}}</button>            <form class="dose-input-wrap puff-dose-tile" :class="{ 'dose-fill-strong':puffBudgetFill.highContrast, 'dose-fill-complete':puffBudgetFill.highContrast && puffBudgetFill.width>=96 }" @submit.prevent="savePuffEntry" @pointerdown="onPuffDoseDown" @pointermove="onPuffDoseMove" @pointerup="onPuffDoseEnd" @pointercancel="onPuffDoseEnd" @lostpointercapture="onPuffDoseEnd" @click.capture="onPuffDoseClick">
               <div v-if="puffTarget || puffLiveBudget" class="dose-progress-fill" :class="{dragging:puffIsDragging}" :style="{width:puffBudgetFill.width+'%',backgroundColor:puffBudgetFill.color}"></div>
               <button type="button" class="dose-btn-left" @pointerdown.stop @click="resetPuffEntry" title="Reset entry" aria-label="Reset entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button>
               <input id="puffMainCount" type="text" inputmode="numeric" class="dose-input puff-dose-input" :value="puffEntryValue" @input="onPuffMainInput" @focus="clearPuffResetTimer" @blur="schedulePuffAutoReset" :style="{color:puffBudgetFill.highContrast?'#162519':(themeMode==='light'?'#141416':'#ffffff')}" placeholder="0" :aria-label="puffLiveBudget ? 'Available stock budget, editable puff count' : 'Puff count'" required>
               <button type="submit" class="dose-btn-right" @pointerdown.stop :disabled="doseDate > stashToday || !!puffBudgetPreview || !(Number(puffEntryValue)>0)" aria-label="Save puff entry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></button>
             </form></div>
-          <div data-home-tile="timeline" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar puff-timeline" @pointerdown="onPuffTimelineDown" @pointermove="onPuffTimelineMove" @pointerup="onPuffTimelineEnd" @pointercancel="onPuffTimelineEnd" @lostpointercapture="onPuffTimelineEnd">            <div class="timeline-header"><nav v-if="substancesVisible && !showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
+          <div data-home-tile="timeline" v-show="homeReordering || !prefs.hidden.includes('timeline')" @dblclick="backNow" :style="{ order: homeTileOrder.indexOf('timeline') }" :data-home-dragging="homeDragId === 'timeline'" :data-home-drop="homeDropIds.includes('timeline')" class="stat-tile timeline-card timeline-bar puff-timeline" @pointerdown="onPuffTimelineDown" @pointermove="onPuffTimelineMove" @pointerup="onPuffTimelineEnd" @pointercancel="onPuffTimelineEnd" @lostpointercapture="onPuffTimelineEnd"><button type="button" class="removeTile" v-if="homeReordering" :aria-label="'Toggle '+tileNames.timeline" :aria-pressed="!prefs.hidden.includes('timeline')" @click.stop="hideTile('timeline')">{{prefs.hidden.includes('timeline')?'+':'−'}}</button>            <div class="timeline-header"><nav v-if="substancesVisible && !showTopSubstances" class="substance-nav" aria-label="Substances" @pointerdown.stop @pointermove.stop @pointerup.stop @pointercancel.stop @click.stop>
               <div class="substance-nav-list">
                 <button v-for="substance in substanceList" :key="substance.id" type="button" class="substance-tab" :class="{active:substance.id===activeSubstance.id}" :aria-pressed="substance.id===activeSubstance.id" :aria-label="substance.name" :title="substance.name" @click="switchSubstance(substance.id)">
-                  <svg v-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
+<svg v-if="symbols[general.icons[substance.id]]" class="ico" viewBox="0 0 24 24"><path :d="symbols[general.icons[substance.id]]"/></svg>                  <svg v-else-if="substance.id==='kratom'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C1 11 8 4 20 3c0 11-5 17-13 16M3 22 17 7M9 15l-1-5M13 11l5 1"/></svg>
                   <svg v-else-if="/^(weed|cannabis|marijuana|thc)$/i.test(substance.name.trim())" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-6M12 18C7 17 3 15 2 11c3 0 6 2 8 4C6 11 5 7 6 4c3 2 5 6 6 10-1-5-1-9 0-13 2 4 2 8 0 13 1-4 3-8 6-10 1 4-1 8-4 11 2-2 5-4 8-4-1 4-5 6-10 7Z"/></svg>
                   <span v-else class="substance-initial" aria-hidden="true">{{ substance.name.trim().slice(0,1).toUpperCase() }}</span>
                 </button>
@@ -3345,12 +3474,12 @@
             </svg>
             <div v-if="puffTimelineSelection?.scrub" class="timeline-wake-line" :style="{left:puffTimelineSelection.x+'%'}"></div>
             <div v-if="timelineNowPosition" class="timeline-now-line" :style="timelineNowPosition"></div>
-            <div v-if="timelineWakePosition" class="timeline-wake-line" :style="timelineWakePosition"></div>
-            <button type="button" v-for="dot in puffTimelineDots" :key="dot.id" class="timeline-dot puff-dot" :class="{selected:puffTimelineSelection?.id===dot.id}" :style="{left:dot.x+'%',top:dot.y+'%'}" :aria-label="dot.time+' '+dot.count+' puffs'" @click.stop="puffTimelineSelection=dot"></button>
+            
+            <button type="button" v-for="dot in puffTimelineDots" :key="dot.id" class="timeline-dot puff-dot" :class="{selected:puffTimelineSelection?.id===dot.id}" :style="{left:dot.x+'%',top:dot.y+'%'}" :aria-label="dot.time+' '+dot.count+' puffs'" @click.stop="puffTimelineSelection=dot;linkDot(dot)"></button>
             <div class="timeline-hours"><span v-for="lbl in timelineHourLabels" :key="lbl" class="timeline-hour-lbl">{{ lbl }}</span></div></div>
-          <div data-home-tile="rate" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile"><span class="stat-tile-label">{{ puffDraftActivePreview?'Active preview':'Active level' }}</span><span class="stat-tile-value" :style="{color:estBlue}">{{ puffHomeActiveText || '—' }}</span><span class="stat-tile-sub">Peak: {{ puffHomeActiveSummary ? formatPuffTimelineLevel(puffHomeActiveSummary.peak) : '—' }}</span></div>
-          <div data-home-tile="elapsed" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile"><span class="stat-tile-label">Elapsed</span><span class="stat-tile-value">{{ puffHomeTiles.elapsed }}</span><span class="stat-tile-sub">{{ homeTimelineTime ? 'At '+homeTimelineTime : puffLiveBudget ? (puffLiveBudget.remaining < puffSessionMax ? puffLiveBudget.remaining+' Puff left today' : puffLiveBudget.available >= puffSessionMax ? 'Full budget' : puffBudgetNextText ? puffSessionMax+' Puff budget: '+puffBudgetNextText : 'Full budget unavailable') : 'Since last entry' }}</span></div>
-          <div data-home-tile="awake" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile">
+          <div data-home-tile="rate" v-show="homeReordering || !prefs.hidden.includes('rate')" :style="{ order: homeTileOrder.indexOf('rate') }" :data-home-dragging="homeDragId === 'rate'" :data-home-drop="homeDropIds.includes('rate')" class="stat-tile"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.rate" :aria-pressed="!prefs.hidden.includes('rate')" @click.stop="hideTile('rate')">{{prefs.hidden.includes('rate')?'+':'−'}}</button><span class="stat-tile-label">{{ puffDraftActivePreview?'Active preview':'Active level' }}</span><span class="stat-tile-value" :style="{color:estBlue}"><span v-for="(part,i) in unitsUI((puffHomeActiveText || '—'))" :class="{unitUI:i%2}">{{part}}</span></span><span class="stat-tile-sub">Peak: {{ puffHomeActiveSummary ? formatPuffTimelineLevel(puffHomeActiveSummary.peak) : '—' }}</span></div>
+          <div data-home-tile="elapsed" v-show="homeReordering || !prefs.hidden.includes('elapsed')" :style="{ order: homeTileOrder.indexOf('elapsed') }" :data-home-dragging="homeDragId === 'elapsed'" :data-home-drop="homeDropIds.includes('elapsed')" class="stat-tile"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.elapsed" :aria-pressed="!prefs.hidden.includes('elapsed')" @click.stop="hideTile('elapsed')">{{prefs.hidden.includes('elapsed')?'+':'−'}}</button><span class="stat-tile-label">Elapsed</span><span class="stat-tile-value"><span v-for="(part,i) in unitsUI((puffHomeTiles.elapsed))" :class="{unitUI:i%2}">{{part}}</span></span><span class="stat-tile-sub">{{ homeTimelineTime ? 'At '+homeTimelineTime : puffLiveBudget ? (puffLiveBudget.remaining < puffSessionMax ? puffLiveBudget.remaining+' Puff left today' : puffLiveBudget.available >= puffSessionMax ? 'Full budget' : puffBudgetNextText ? puffSessionMax+' Puff budget: '+puffBudgetNextText : 'Full budget unavailable') : 'Since last entry' }}</span></div>
+          <div data-home-tile="awake" v-show="homeReordering || !prefs.hidden.includes('awake')" :style="{ order: homeTileOrder.indexOf('awake') }" :data-home-dragging="homeDragId === 'awake'" :data-home-drop="homeDropIds.includes('awake')" class="stat-tile"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.awake" :aria-pressed="!prefs.hidden.includes('awake')" @click.stop="hideTile('awake')">{{prefs.hidden.includes('awake')?'+':'−'}}</button>
             <span class="stat-tile-label">Wake</span>
             <input
               type="text"
@@ -3370,23 +3499,23 @@
             <span class="stat-tile-sub">Awake: {{ homeAwake }}</span>
           </div>
 
-          <div data-home-tile="total" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffHomeActiveAmount !== null}"><span class="stat-tile-value">{{ puffDraftActivePreview ? puffPreviewTotal : puffHomeTiles.total + puffHomeGhostCount }} Puff</span><span v-if="puffHomeActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + puffHomeActiveText">{{ puffHomeActiveText }}</span></div><span class="stat-tile-sub">{{ puffHomeGhostCount>0 ? 'Preview: +'+puffHomeGhostCount+' Puff' : puffDraftActivePreview ? 'Est. +'+puffDraftActivePreview.minutes+'m · preview' : puffHomeTiles.sessions+' sessions' }}</span></div>
-          <div data-home-tile="average" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><span class="stat-tile-label">{{ puffDraftActivePreview?'Avg preview':'Active avg.' }}</span><span class="stat-tile-value" :style="{color:estBlue}">{{ puffHomeActiveSummary ? formatPuffTimelineLevel(puffHomeActiveSummary.average) : '—' }}</span><span class="stat-tile-sub">Dose avg: {{ puffHomeTiles.average }}</span><span class="stat-tile-sub" style="margin-top:0">Interval: {{ puffHomeTiles.interval }}</span></div>
-          <div data-home-tile="target" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><span class="stat-tile-label">On target</span><span class="stat-tile-value">{{ puffLiveBudget || puffTarget ? (homeTimelineTime ? puffHomeTiles.total : puffLiveBudget ? puffLiveBudget.logged : puffTotal)+'/'+puffTarget : '—' }}</span><span class="stat-tile-sub">{{ homeTimelineTime ? (puffTarget || puffLiveBudget ? (puffHomeTiles.total>puffTarget?'Over: '+(puffHomeTiles.total-puffTarget):Math.max(0,puffTarget-puffHomeTiles.total)+' Puff left'):'No daily target') : puffLiveBudget ? (puffLiveBudget.logged>puffTarget ? 'Over: '+(puffLiveBudget.logged-puffTarget) : puffLiveBudget.remaining+' Puff left today') : puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
-          <div data-home-tile="log" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput" class="card">            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
+          <div data-home-tile="total" v-show="homeReordering || !prefs.hidden.includes('total')" :style="{ order: homeTileOrder.indexOf('total') }" :data-home-dragging="homeDragId === 'total'" :data-home-drop="homeDropIds.includes('total')" class="stat-tile"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.total" :aria-pressed="!prefs.hidden.includes('total')" @click.stop="hideTile('total')">{{prefs.hidden.includes('total')?'+':'−'}}</button><span class="stat-tile-label">Total</span><div class="stat-total-values" :class="{'has-active-level':puffHomeActiveAmount !== null}"><span class="stat-tile-value"><span v-for="(part,i) in unitsUI((puffDraftActivePreview ? puffPreviewTotal : puffHomeTiles.total + puffHomeGhostCount)+ ' Puff')" :class="{unitUI:i%2}">{{part}}</span></span><span v-if="puffHomeActiveAmount !== null" class="stat-total-active" :style="{color:estBlue}" :title="homeTimelineTitle" :aria-label="homeTimelineTitle + ': ' + puffHomeActiveText">{{ puffHomeActiveText }}</span></div><span class="stat-tile-sub">{{ puffHomeGhostCount>0 ? 'Preview: +'+puffHomeGhostCount+' Puff' : puffDraftActivePreview ? 'Est. +'+puffDraftActivePreview.minutes+'m · preview' : puffHomeTiles.sessions+' sessions' }}</span></div>
+          <div data-home-tile="average" v-show="homeReordering || !prefs.hidden.includes('average')" :style="{ order: homeTileOrder.indexOf('average') }" :data-home-dragging="homeDragId === 'average'" :data-home-drop="homeDropIds.includes('average')" class="stat-tile"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.average" :aria-pressed="!prefs.hidden.includes('average')" @click.stop="hideTile('average')">{{prefs.hidden.includes('average')?'+':'−'}}</button><span class="stat-tile-label">{{ puffDraftActivePreview?'Avg preview':'Active avg.' }}</span><span class="stat-tile-value" :style="{color:estBlue}"><span v-for="(part,i) in unitsUI((puffHomeActiveSummary ? formatPuffTimelineLevel(puffHomeActiveSummary.average) : '—'))" :class="{unitUI:i%2}">{{part}}</span></span><span class="stat-tile-sub">Dose avg: {{ puffHomeTiles.average }}</span><span class="stat-tile-sub" style="margin-top:0">Interval: {{ puffHomeTiles.interval }}</span></div>
+          <div data-home-tile="target" v-show="homeReordering || !prefs.hidden.includes('target')" :style="{ order: homeTileOrder.indexOf('target') }" :data-home-dragging="homeDragId === 'target'" :data-home-drop="homeDropIds.includes('target')" class="stat-tile"><button type="button" v-if="homeReordering" class="removeTile" :aria-label="'Toggle '+tileNames.target" :aria-pressed="!prefs.hidden.includes('target')" @click.stop="hideTile('target')">{{prefs.hidden.includes('target')?'+':'−'}}</button><span class="stat-tile-label">On target</span><span class="stat-tile-value"><span v-for="(part,i) in unitsUI((puffLiveBudget || puffTarget ? (homeTimelineTime ? puffHomeTiles.total : puffLiveBudget ? puffLiveBudget.logged : puffTotal)+'/'+puffTarget : '—'))" :class="{unitUI:i%2}">{{part}}</span></span><span class="stat-tile-sub">{{ homeTimelineTime ? (puffTarget || puffLiveBudget ? (puffHomeTiles.total>puffTarget?'Over: '+(puffHomeTiles.total-puffTarget):Math.max(0,puffTarget-puffHomeTiles.total)+' Puff left'):'No daily target') : puffLiveBudget ? (puffLiveBudget.logged>puffTarget ? 'Over: '+(puffLiveBudget.logged-puffTarget) : puffLiveBudget.remaining+' Puff left today') : puffTarget ? (puffTotal>puffTarget ? 'Over: '+(puffTotal-puffTarget) : 'Daily target') : 'No daily target' }}</span></div>
+          <div data-home-tile="log" v-show="homeReordering || !prefs.hidden.includes('log')" :style="{ order: homeTileOrder.indexOf('log') }" :data-home-dragging="homeDragId === 'log'" :data-home-drop="homeDropIds.includes('log')" @focusin="onDoseLogFocusIn" @focusout="onDoseLogFocusOut" @beforeinput.capture="onDoseLogBeforeInput" class="card"><button type="button" class="removeTile" v-if="homeReordering" :aria-label="'Toggle '+tileNames.log" :aria-pressed="!prefs.hidden.includes('log')" @click.stop="hideTile('log')">{{prefs.hidden.includes('log')?'+':'−'}}</button>            <div v-if="puffError" class="stash-meta" role="alert">{{ puffError }}</div>
             <div class="dose-rows-list">
-              <div v-for="(row, rIdx) in puffRows" :key="row.id" class="dose-row-pill">
+              <div v-for="(row, rIdx) in puffRows" :key="row.id" class="dose-row-pill" :class="{rowCurrent:ui.selected===rowKey(row),annotated:ui.notes[noteKey(row)]}" @pointerdown="startRow($event,row)" @pointerup="endRow($event,row)" @click="rowTap(row)" @contextmenu.prevent="row.time && (ui.actions=rowKey(row))">
                 <span class="dose-rail"><span class="dose-rail-dot"></span></span>
-                <input type="text" class="dose-pill-input" :id="'puff_time_'+row.id" maxlength="5" inputmode="numeric" enterkeyhint="done" placeholder="00:00" :value="row.time" :aria-label="'Time for entry '+(rIdx+1)" @input="formatPuffTableTime" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffRowTime($event,row)">
+                <input type="text" class="dose-pill-input" :id="'puff_time_'+row.id" maxlength="5" inputmode="numeric" enterkeyhint="done" placeholder="--:--" :value="row.time" :aria-label="'Time for entry '+(rIdx+1)" @input="formatPuffTableTime" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffRowTime($event,row)">
                 <span class="dose-pill-gap">{{ puffRowMeta[rIdx]?.gap }}</span>
                 <input type="text" class="dose-pill-input" :id="'puff_amount_'+row.id" inputmode="numeric" enterkeyhint="done" placeholder="0" :value="row.count" :aria-label="'Puff count for entry '+(rIdx+1)" @input="onPuffRowCountInput($event,row)" @beforeinput="onPuffCountBeforeInput" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffRowCount($event,row)">
                 <span class="dose-pill-rate" style="color:#666">{{ puffRowMeta[rIdx]?.rate }}</span>
-              </div>
+<button type="button" class="noteMark" v-if="ui.notes[noteKey(row)]" @click.stop="manage(row,'note')" aria-label="View note"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3H20V15L14 21H4ZM14 21V15H20M8 8H16M8 12H13"/></svg></button><div class="rowMenu" v-if="ui.actions===rowKey(row)" @click.stop><button type="button" class="ib" aria-label="Edit" title="Edit" @click.stop="manage(row,'edit')"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21L4 16L17 3L21 7L8 20ZM14 6L18 10"/></svg></button><button type="button" class="ib" aria-label="Note" title="Note" @click.stop="manage(row,'note')"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3H20V15L14 21H4ZM14 21V15H20M8 8H16M8 12H13"/></svg></button><button type="button" class="ib" aria-label="Delete" title="Delete" @click.stop="manage(row,'trash')"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17"/></svg></button><button @click="ui.actions=''">×</button></div>              </div>
               <div class="dose-row-pill" v-if="doseDate <= stashToday">
                 <span class="dose-rail"><span class="dose-rail-dot empty"></span></span>
                 <input type="text" class="dose-pill-input" id="puff_new_time" maxlength="5" inputmode="numeric" enterkeyhint="done" :placeholder="puffDraftTimeHint" :value="puffDraftTime" aria-label="New entry time" @input="onPuffDraftTimeInput" @keydown.enter.prevent="$event.target.blur()" @blur="commitPuffDraftTime">
                 <span class="dose-pill-gap"></span>
-                <input type="text" class="dose-pill-input" id="puff_new_amount" inputmode="numeric" enterkeyhint="done" placeholder="0" :value="puffDraftCount" aria-label="New puff count" @input="onPuffDraftCountInput" @beforeinput="onPuffCountBeforeInput" @keydown.enter.prevent="commitPuffDraft();$event.target.blur()" @blur="commitPuffDraft">
+                <input type="text" class="dose-pill-input" id="puff_new_amount" inputmode="numeric" enterkeyhint="done" placeholder="—" :value="puffDraftCount" aria-label="New puff count" @input="onPuffDraftCountInput" @beforeinput="onPuffCountBeforeInput" @keydown.enter.prevent="commitPuffDraft();$event.target.blur()" @blur="commitPuffDraft">
                 <span class="dose-pill-rate"></span>
               </div>
             </div>
@@ -3466,7 +3595,15 @@
       <div v-if="isPuff && puffPeriod" class="modal-overlay" @click.self="puffPeriod=null">
         <div class="modal-box main-view-box">
           <div class="modal-header"><span class="modal-title">{{ puffPeriod===7 ? 'Statistics' : 'Progress' }} · Puff</span><button type="button" class="modal-close" @click="puffPeriod=null">×</button></div>
-          <div class="puff-summary">{{ puffHistoryTotal }} Puff · {{ puffPeriod }}d</div>
+<div class="pair trio"><div v-for="(v,i) in milestones.summary">{{['First 7 logs','Latest 7','Change'][i]}}<strong>{{v}}</strong></div></div><div class="trendUI">
+<div class="inlineTools"><button aria-label="Previous period" :disabled="!ui.history" @click="ui.shift++;ui.idx=null">‹</button><button v-for="n in [1,7,30,90,0]" :class="{chosen:ui.history===n}" @click="ui.history=n;ui.shift=0;ui.idx=null">{{n?n+'d':'All'}}</button><button aria-label="Next period" :disabled="!ui.shift" @click="ui.shift--;ui.idx=null">›</button></div>
+<div class="facts">{{trend.rows[0].d}} — {{trend.rows.at(-1).d}}<strong>{{trend.unit}}</strong></div>
+<svg viewBox="0 0 320 105" width="100%" @pointerdown="inspectTrend" @pointermove="inspectTrend" style="touch-action:pan-y">
+<path d="M5 8H315M5 52H315M5 96H315" opacity=".14" stroke="currentColor"/>
+<path :d="trend.other" fill="none" stroke="#999" stroke-linecap="round" stroke-width="2"/>
+<path :d="trend.path" fill="none" :stroke="greenMain" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<g v-if="trend.rows[ui.idx]" :transform="'translate('+(5+310*ui.idx/Math.max(1,trend.n-1))+' 0)'"><path d="M0 4V99" stroke="currentColor" opacity=".5"/><circle v-if="trend.rows[ui.idx].v!=null" :cy="96-trend.rows[ui.idx].v/trend.max*88" r="4" :fill="greenMain"/></g></svg>
+<div class="facts"><span>{{trend.rows[ui.idx]?.d||'Daily total'}} · {{fmtUI(trend.rows[ui.idx]?.v)}}</span><button v-if="ui.history" @click="ui.compare=!ui.compare" :aria-pressed="ui.compare" :class="{chosen:ui.compare}">Previous {{ui.compare?fmtUI(trend.prev[ui.idx]?.v):''}}</button></div></div><template v-if="puffPeriod!==7"><details><summary>Milestones</summary><div class="facts">First log<strong>{{milestones.first||'—'}}</strong></div><div class="facts">First 7 days ended<strong>{{milestones.firstWeek||'—'}}</strong></div><div class="facts">Lowest 7-day average<strong>{{fmtUI(milestones.best?.avg)}} · {{milestones.best?.d||'—'}}</strong></div><div class="facts">Longest streak<strong>{{milestones.longest}} d</strong></div><div class="facts">Logged days<strong>{{milestones.count}}</strong></div></details></template>          <div class="puff-summary">{{ puffHistoryTotal }} Puff · {{ puffPeriod }}d · through {{doseDate}}</div>
           <div class="puff-history-row" v-for="row in puffHistory" :key="row.date">
             <span>{{ row.date }}</span><div class="puff-history-track"><div :style="{width: (row.total / Math.max(1,...puffHistory.map(x=>x.total))*100)+'%', background:greenMain}"></div></div><strong>{{ row.hasData ? row.total : '—' }}</strong>
           </div>
@@ -3485,23 +3622,20 @@
           <div v-if="stashInfo.visible">
             <div class="stash-hero">
               <div class="stash-hero-label">Remaining · {{ stashCountBothProfiles ? 'shared stock' : sheetName }}<template v-if="puffStashFactor"> · est.</template></div>
-              <div class="stash-hero-value" :style="{color: greenMain}">{{ formatMass(stashInfo.rem) }}</div>
-              <div class="stash-bar" role="progressbar" :aria-valuenow="Math.round(stashInfo.pct)" aria-valuemin="0" aria-valuemax="100" aria-label="Stock remaining" :title="formatMass(stashInfo.rem) + ' / ' + formatMass(stashInfo.refillMax)">
-                <span :style="{width: stashInfo.pct + '%', background: greenMain}"></span>
+              <div class="stash-hero-value" :style="{color: greenMain}">{{ formatMass(stockView.balance) }}</div>
+              <div class="stash-bar" role="progressbar" :aria-valuenow="Math.round((stockView.base?stockView.balance/stockView.base*100:0))" aria-valuemin="0" aria-valuemax="100" aria-label="Stock remaining" :title="formatMass(stockView.balance) + ' / ' + formatMass(stockView.base)">
+                <span :style="{width: (stockView.base?stockView.balance/stockView.base*100:0) + '%', background: greenMain}"></span>
               </div>
-            </div>
-            <div class="range-tabs stash-range-tabs" role="group" aria-label="Stash period">
+<small>of {{formatMass(stockView.base)}} · last refill</small></div>
+<div class="pair"><div>Est. remaining<strong>{{stockView.days==null?'—':'~'+stockView.days+' d'}}</strong></div><div>Est. depletion<strong>{{stockView.date||'—'}}</strong></div></div>            <div class="range-tabs stash-range-tabs" role="group" aria-label="Stash period">
               <button v-for="r in ['7d','30d','All']" :key="r" type="button" class="range-tab" :class="{active:stashRange===r}" :aria-pressed="stashRange===r" @click="setStashRange(r)">{{ r }}</button>
             </div>
             <div class="stash-details">
               <div><div class="stash-detail-label">Purchased</div><div class="stash-detail-value">{{ formatMass(stashInfo.periodAmount) }}</div></div>
               <div><div class="stash-detail-label">Consumed</div><div class="stash-detail-value">{{ formatMass(stashInfo.periodUsed) }}</div></div>
-              <div><div class="stash-detail-label">Last purchase</div><div class="stash-detail-value">{{ stashInfo.dateStr }}</div></div>
               <div><div class="stash-detail-label">Total cost</div><div class="stash-detail-value">{{ stashInfo.periodCostText }}</div></div>
-              <div><div class="stash-detail-label">Days since last purchase</div><div class="stash-detail-value">{{ stashInfo.elapsed }} d</div></div>
-              <div><div class="stash-detail-label" title="Based on recorded usage in the selected period, excluding today; incomplete logs can overestimate it.">Est. days remaining</div><div class="stash-detail-value">{{ stashInfo.daysLast === null ? '—' : '~' + stashInfo.daysLast + ' d' }}</div><div v-if="stashInfo.depletionDate" class="stash-detail-label" style="margin-top:3px;">~ {{ stashInfo.depletionDate }}</div></div>
             </div>
-            <div class="stash-goal">
+<details><summary>Stock until <span>{{stashGoalDate}}</span></summary>            <div class="stash-goal">
               <div><label class="stash-detail-label" for="stashGoalDate">Stock until (inclusive)</label>
                 <input id="stashGoalDate" class="modal-num-input" type="date" :value="stashGoalDate" :min="stashToday" @change="setStashGoalDate($event.target.value)">
               </div>
@@ -3513,15 +3647,14 @@
               </div>
             </div>
             <div v-if="stashGoalFeedback" class="stash-meta stash-goal-feedback" role="status">{{ stashGoalFeedback }}</div>
-          </div>
+</details>          </div>
           <div v-if="stashInfo.visible" class="stash-purchases">
-            <button type="button" class="stash-list-open" @click="openStashPurchases" aria-label="View all purchases"><span>Purchases</span><span>›</span></button>
-            <div class="stash-purchase-row stash-purchase-head"><span>Date</span><span>Amount</span><span>Cost</span></div>
-            <button type="button" v-for="entry in stashInfo.purchases.slice(-1)" :key="entry.id" class="stash-purchase-row" @click="beginStashEdit(entry)" :aria-label="'Edit purchase: '+entry.dateStr">
-              <span>{{ entry.dateStr }}</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}</span>
+<div class="inlineTools">            <button type="button" class="stash-list-open" @click="openStashPurchases" aria-label="View all purchases"><span>Purchases</span><span>›</span></button>
+<button type="button" class="ib" aria-label="Add purchase" title="Add purchase" @click.stop="openStashPurchaseForm"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button></div>            <button type="button" v-for="entry in stashInfo.purchases.slice(-1)" :key="entry.id" class="stash-purchase-row" @click="beginStashEdit(entry)" :aria-label="'Edit purchase: '+entry.dateStr">
+              <span>{{ entry.dateStr }} · {{stashInfo.elapsed}}d</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}</span>
             </button>
           </div>
-          <button type="button" class="settings-toggle-btn active stash-primary-action" @click="openStashPurchaseForm">Add purchase</button>
+          <button v-if="!stashInfo.visible" type="button" class="settings-toggle-btn active stash-primary-action" @click="openStashPurchaseForm">Add purchase</button>
           </template>
           <form v-else-if="stashPane === 'editor'" id="stashPurchaseForm" class="stash-form" @submit.prevent="saveStashPurchase">
             <div class="modal-inputs-row">
@@ -3535,15 +3668,20 @@
             <div class="stash-actions">
               <button type="submit" class="settings-toggle-btn active" :disabled="!canSaveStash">{{ stashEditingId !== null ? 'Save changes' : 'Add purchase' }}</button>
               <button type="button" class="settings-toggle-btn" @click="backStashPane">Cancel</button>
-              <button v-if="stashEditingId !== null" type="button" class="settings-toggle-btn stash-delete-btn" @click="deleteStashPurchase">Delete</button>
+              <button v-if="stashEditingId !== null" type="button" class="settings-toggle-btn stash-delete-btn" @click="deleteStashPurchase" aria-label="Delete purchase" title="Delete purchase"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17"/></svg></button>
             </div>
           </form>
           <template v-else>
-            <div class="stash-history-list">
+<input class="searchBox" type="search" v-model="ui.q" placeholder="Search date, amount or cost" aria-label="Search purchases">
+<details><summary>Monthly cost</summary><div v-for="m in stockView.month" class="costline"><span>{{m.key}}</span><i :style="{width:m.pct+'%'}"></i><strong>{{m.v.toFixed(2)}}</strong></div></details>
+<details v-if="stashCountBothProfiles"><summary>Logged usage · {{stashRange}}</summary><div class="facts" v-for="(v,p) in stockView.profiles">{{p}}<strong>{{formatMass(v)}}</strong></div></details>
+<details><summary>Inventory count</summary><small>Local adjustment to Stash display only. Stock targets use original records.</small>
+<div class="inlineTools"><input class="searchBox" inputmode="decimal" placeholder="Measured g" v-model="ui.measure"><button @click="correctStock">Save</button></div>
+<div v-for="e in stockView.events" class="facts">{{e.day}}<strong>{{e.measured}} g · {{e.delta.toFixed(3)}} g</strong></div></details>            <div class="stash-history-list">
               <div v-if="stashInfo.visible" class="stash-purchases">
                 <div class="stash-purchase-row stash-purchase-head"><span>Date</span><span>Amount</span><span>Cost</span></div>
-                <button type="button" v-for="entry in stashInfo.purchases" :key="entry.id" class="stash-purchase-row" :aria-label="'Edit purchase: ' + entry.dateStr + ', ' + formatMass(entry.amount)" @click="beginStashEdit(entry)">
-                  <span>{{ entry.dateStr }}</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}</span>
+                <button type="button" v-for="entry in stockView.history" :key="entry.id" class="stash-purchase-row" :aria-label="'Edit purchase: ' + entry.dateStr + ', ' + formatMass(entry.amount)" @click="beginStashEdit(entry)">
+                  <span>{{ entry.dateStr }}</span><span>{{ formatMass(entry.amount) }}</span><span>{{ stashEntryCost(entry) }}<small v-if="entry.cost!=null">{{(entry.cost/entry.amount).toFixed(2)}} {{entry.currency}}/g</small></span>
                 </button>
               </div>
             </div>
@@ -3562,10 +3700,7 @@
             <span class="cal-month-label" style="cursor: pointer;" @click="resetCalendarMonth" title="Return to current month">{{ calendarMonthLabel }}</span>
             <button type="button" class="stats-period-btn" @click="shiftCalendarMonth(1)" aria-label="Next month">&gt;</button>
           </div>
-          <div v-if="cleanCounter.visible && progressViewingNow" class="clean-banner" style="margin-bottom: 10px;">
-            <span>Clean: {{ cleanCounter.daysText }} · {{ cleanCounter.last30Text }} of last 30</span>
-            <span class="clean-banner-sub">{{ cleanCounter.savedText }}</span>
-          </div>
+
           <div class="progress-expand-panel">
                 <div v-if="!useActiveTracking && progressHistoryChart.referenceHasPlan" class="journey-bar-track">
                   <div class="journey-bar-fill" :style="{ width: taperProgress.pct + '%', minWidth: taperProgress.pct > 0 ? '3px' : '0', background: taperProgress.isEst ? estBlue : greenMain }"></div>
@@ -3605,12 +3740,12 @@
                       <line x1="37" :y1="tick.y" x2="328" :y2="tick.y" :stroke="themeMode === 'light' ? '#e2e4e8' : '#292929'" stroke-width="1"/>
                       <text x="32" :y="tick.y + 3" text-anchor="end" fill="#777" font-size="8.5">{{ tick.label }}</text>
                     </g>
-                    <path v-if="progressHistoryChart.targetPath" :d="progressHistoryChart.targetPath" fill="none" :stroke="greenMain" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4,2"/>
-                    <path v-if="useActiveTracking && progressHistoryChart.maxTargetPath" :d="progressHistoryChart.maxTargetPath" fill="none" stroke="#ffb74d" stroke-width="1.5" stroke-dasharray="4,2"/>
-                    <path v-if="useActiveTracking && progressHistoryChart.peakPath" :d="progressHistoryChart.peakPath" fill="none" stroke="#ffb74d" stroke-width="1.2" stroke-linejoin="round"/>
-                    <path v-if="progressHistoryChart.actualPath" :d="progressHistoryChart.actualPath" fill="none" :stroke="estBlue" stroke-width="2" stroke-linejoin="round"/>
-                    <circle v-for="p in progressHistoryChart.actualPoints" :key="p.date" :cx="p.x" :cy="p.actualY" r="2" :fill="estBlue"/>
-                    <circle v-for="p in progressHistoryChart.isolatedTargets" :key="p.date" :cx="p.x" :cy="p.targetY" r="2" :fill="greenMain"/>
+                    <path v-show="!ui.series.target" v-if="progressHistoryChart.targetPath" :d="progressHistoryChart.targetPath" fill="none" :stroke="greenMain" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4,2"/>
+                    <path v-show="!ui.series.max" v-if="useActiveTracking && progressHistoryChart.maxTargetPath" :d="progressHistoryChart.maxTargetPath" fill="none" stroke="#ffb74d" stroke-width="1.5" stroke-dasharray="4,2"/>
+                    <path v-show="!ui.series.peak" v-if="useActiveTracking && progressHistoryChart.peakPath" :d="progressHistoryChart.peakPath" fill="none" stroke="#ffb74d" stroke-width="1.2" stroke-linejoin="round"/>
+                    <path v-show="!ui.series.actual" v-if="progressHistoryChart.actualPath" :d="progressHistoryChart.actualPath" fill="none" :stroke="estBlue" stroke-width="2" stroke-linejoin="round"/>
+                    <circle v-show="!ui.series.actual" v-for="p in progressHistoryChart.actualPoints" :key="p.date" :cx="p.x" :cy="p.actualY" r="2" :fill="estBlue"/>
+                    <circle v-show="!ui.series.target" v-for="p in progressHistoryChart.isolatedTargets" :key="p.date" :cx="p.x" :cy="p.targetY" r="2" :fill="greenMain"/>
                     <g v-if="progressChartSelection" pointer-events="none">
                       <line :x1="progressChartSelection.x" y1="10" :x2="progressChartSelection.x" y2="120" :stroke="themeMode === 'light' ? '#777' : '#aaa'" stroke-width="1" stroke-dasharray="2,2"/>
                       <circle v-if="progressChartSelection.targetY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.targetY" r="3.5" :fill="greenMain" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
@@ -3620,18 +3755,22 @@
                   </svg>
                   <div v-else class="chart-empty" style="padding: 10px 0;">{{ useActiveTracking ? 'No logged dose history for this month.' : 'No recorded rate or plan for this month.' }}</div>
                   <div class="mini-svg-meta" v-if="progressHistoryChart.hasData">
-                    <span :style="{ color: greenMain }">— {{ useActiveTracking ? 'Avg goal' : 'Plan' }}<span v-if="progressChartSelection">: <strong :style="{ color: greenMain }">{{ progressChartSelection.targetText }}</strong></span></span>
-                    <span :style="{ color: estBlue }">— {{ useActiveTracking ? 'Avg.' : 'Actual' }}<span v-if="progressChartSelection">: <strong :style="{ color: estBlue }">{{ progressChartSelection.actualText }}</strong></span></span>
-                    <span v-if="useActiveTracking" style="color:#ffb74d">— Peak<span v-if="progressChartSelection">: {{ progressChartSelection.peakText }}</span></span>
-                    <span v-if="useActiveTracking && progressHistoryChart.maxTargetPath" style="color:#ffb74d">╌ Max goal<span v-if="progressChartSelection">: {{ progressChartSelection.maxTargetText }}</span></span>
-                  </div>
+                    <button class="seriesBtn" :aria-pressed="!ui.series.target" @click="ui.series.target=!ui.series.target" :style="{ color: greenMain }">— {{ useActiveTracking ? 'Avg goal' : 'Plan' }}<span v-if="progressChartSelection">: <strong :style="{ color: greenMain }">{{ progressChartSelection.targetText }}</strong></span></button>                    <button class="seriesBtn" :aria-pressed="!ui.series.actual" @click="ui.series.actual=!ui.series.actual" :style="{ color: estBlue }">— {{ useActiveTracking ? 'Avg.' : 'Actual' }}<span v-if="progressChartSelection">: <strong :style="{ color: estBlue }">{{ progressChartSelection.actualText }}</strong></span></button>                    <button class="seriesBtn" :aria-pressed="!ui.series.peak" @click="ui.series.peak=!ui.series.peak" v-if="useActiveTracking" style="color:#ffb74d">— Peak<span v-if="progressChartSelection">: {{ progressChartSelection.peakText }}</span></button>                    <button class="seriesBtn" :aria-pressed="!ui.series.max" @click="ui.series.max=!ui.series.max" v-if="useActiveTracking && progressHistoryChart.maxTargetPath" style="color:#ffb74d">╌ Max goal<span v-if="progressChartSelection">: {{ progressChartSelection.maxTargetText }}</span></button>                  </div>
                 </div>
                 <div class="progress-saved-footer">
                   <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }} · 30d: <strong :style="{ color: useActiveTracking ? estBlue : progressConsistency30d.color }">{{ useActiveTracking ? activeProgress30d.text : progressConsistency30d.shortText }}</strong></span>
                   <strong class="progress-saved-val" :style="{ color: taperSavings.color }">{{ taperSavings.text }}</strong>
                 </div>
           </div>
-          <div class="stats-compare-box progress-compare-box">
+<details><summary>Daily totals · compare periods</summary><div class="pair trio"><div v-for="(v,i) in milestones.summary">{{['First 7 logs','Latest 7','Change'][i]}}<strong>{{v}}</strong></div></div><div class="trendUI">
+<div class="inlineTools"><button aria-label="Previous period" :disabled="!ui.history" @click="ui.shift++;ui.idx=null">‹</button><button v-for="n in [1,7,30,90,0]" :class="{chosen:ui.history===n}" @click="ui.history=n;ui.shift=0;ui.idx=null">{{n?n+'d':'All'}}</button><button aria-label="Next period" :disabled="!ui.shift" @click="ui.shift--;ui.idx=null">›</button></div>
+<div class="facts">{{trend.rows[0].d}} — {{trend.rows.at(-1).d}}<strong>{{trend.unit}}</strong></div>
+<svg viewBox="0 0 320 105" width="100%" @pointerdown="inspectTrend" @pointermove="inspectTrend" style="touch-action:pan-y">
+<path d="M5 8H315M5 52H315M5 96H315" opacity=".14" stroke="currentColor"/>
+<path :d="trend.other" fill="none" stroke="#999" stroke-linecap="round" stroke-width="2"/>
+<path :d="trend.path" fill="none" :stroke="greenMain" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<g v-if="trend.rows[ui.idx]" :transform="'translate('+(5+310*ui.idx/Math.max(1,trend.n-1))+' 0)'"><path d="M0 4V99" stroke="currentColor" opacity=".5"/><circle v-if="trend.rows[ui.idx].v!=null" :cy="96-trend.rows[ui.idx].v/trend.max*88" r="4" :fill="greenMain"/></g></svg>
+<div class="facts"><span>{{trend.rows[ui.idx]?.d||'Daily total'}} · {{fmtUI(trend.rows[ui.idx]?.v)}}</span><button v-if="ui.history" @click="ui.compare=!ui.compare" :aria-pressed="ui.compare" :class="{chosen:ui.compare}">Previous {{ui.compare?fmtUI(trend.prev[ui.idx]?.v):''}}</button></div></div></details><details><summary>Milestones</summary><div class="facts">Saved · selected period<strong>{{taperSavings.text}}</strong></div><div class="facts">First log<strong>{{milestones.first||'—'}}</strong></div><div class="facts">First 7 days ended<strong>{{milestones.firstWeek||'—'}}</strong></div><div class="facts">Lowest 7-day average<strong>{{fmtUI(milestones.best?.avg)}} · {{milestones.best?.d||'—'}}</strong></div><div class="facts">Longest streak<strong>{{milestones.longest}} d</strong></div><div class="facts">Logged days<strong>{{milestones.count}}</strong></div></details>          <div class="stats-compare-box progress-compare-box">
             <div class="progress-compare-header">
               <span class="peak-title">{{ progressCompareMetric === 'awake' ? 'Last completed day' : 'Today' }}</span>
               <div class="range-tabs progress-compare-metrics" role="group" aria-label="Comparison metric">
@@ -3642,7 +3781,7 @@
             </div>
             <div class="compare-item">
               <div class="compare-row" @click="toggleCompare('daily')">
-                <span class="compare-label">{{ comparisons.daily.label }}</span>
+                <span class="compare-label">1d</span>
                 <span v-if="expandedCompare !== 'daily'" class="compare-vals">
                   <span v-if="dailyCompareLoading && progressCompareMetric !== 'awake' && (progressCompareMetric === 'total' ? comparisons.daily.dose.text === '-' : comparisons.daily.rate.text === '-')" style="color:#666;">...</span>
                   <template v-else>
@@ -3683,7 +3822,7 @@
 
             <div class="compare-item">
               <div class="compare-row" @click="toggleCompare('week')">
-                <span class="compare-label">Weekly</span>
+                <span class="compare-label">7d</span>
                 <span v-if="expandedCompare !== 'week'" class="compare-vals">
                   <span v-if="progressCompareMetric === 'total'" :style="{ color: comparisons.week.dose.color }">{{ comparisons.week.dose.text }}</span>
                   <span v-else-if="progressCompareMetric === 'rate'" :style="{ color: comparisons.week.rate.color }">{{ comparisons.week.rate.text }}</span>
@@ -3721,7 +3860,7 @@
 
             <div class="compare-item">
               <div class="compare-row" @click="toggleCompare('month')">
-                <span class="compare-label">Monthly</span>
+                <span class="compare-label">30d</span>
                 <span v-if="expandedCompare !== 'month'" class="compare-vals">
                   <span v-if="progressCompareMetric === 'total'" :style="{ color: comparisons.month.dose.color }">{{ comparisons.month.dose.text }}</span>
                   <span v-else-if="progressCompareMetric === 'rate'" :style="{ color: comparisons.month.rate.color }">{{ comparisons.month.rate.text }}</span>
@@ -3801,19 +3940,10 @@
       <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
         <div class="modal-box settings-modal-box">
           <div class="modal-header">
-            <span class="modal-title">Settings · {{ sheetName }}<template v-if="lifestyleModesEnabled"> - {{ activeDayTypeLabel }}</template></span>
-            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
+<span class="modal-title">Settings</span>            <button type="button" class="modal-close" @click="showSettingsModal = false">×</button>
           </div>
 
-          <div class="settings-toggle-row">
-            <label style="margin: 0;">Unit</label>
-            <div class="settings-pill-group">
-              <button type="button" class="settings-pill-btn circle" :class="{ active: unitMode === 'g' }" @click="setUnitMode('g')">g</button>
-              <button type="button" class="settings-pill-btn" :class="{ active: unitMode === 'mg' }" @click="setUnitMode('mg')">mg</button>
-              <button v-if="canUsePuff" type="button" class="settings-pill-btn" :class="{ active: isPuff }" @click="setUnitMode('puff')">Puff</button>
-            </div>
-          </div>
-          <div v-if="isPuff" class="modal-input-block" style="margin-bottom:10px;">
+<div class="scope">{{sheetName}} · {{activeSubstance.name}}<span v-if="lifestyleModesEnabled"> · {{activeDayTypeLabel}}</span></div><section class="section"><button type="button" class="sectionHead" :aria-expanded="ui.section==='Taper'" @click="ui.section=ui.section==='Taper'?'':'Taper'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7H9M9 4V10M13 7H21M3 17H13M17 14V20M17 17H21"/></svg><span>Taper</span><b>›</b></button><div class="sectionBody" v-if="ui.section==='Taper'"><template v-if="isPuff">          <div v-if="isPuff" class="modal-input-block" style="margin-bottom:10px;">
             <label for="puffTarget">{{ puffStockBudget ? 'Daily stock budget (Puff)' : 'Personal daily tracking target (Puff)' }}</label>
             <input id="puffTarget" class="modal-num-input" type="text" inputmode="numeric" placeholder="—" :value="puffStockBudget ? puffTarget : puffTarget || ''" :readonly="!!puffStockBudget" @change="setPuffTarget" @keydown.enter.prevent="$event.target.blur()">
           </div>
@@ -3823,8 +3953,7 @@
           </div>
           <div v-if="isPuff && puffStashFactor" class="stash-meta">1 Puff ≈ {{ puffStashFactor.toFixed(5) }} g · mass estimate</div>
           <div v-if="isPuff && puffThcReferenceEnabled" class="stash-meta">THC reference: assumed 13.4% THC, based on <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6676961/" target="_blank" rel="noopener noreferrer">Spindle et al.</a> (infrequent users). Simplified curve; not a blood test or a guide to driving, sobriety or redosing.</div>
-          <template v-if="!isPuff">
-          <div class="modal-section">
+</template><template v-else>          <div class="modal-section">
             <div class="slider-header">
               <label for="settingsQuitDaysSlider" style="margin: 0;">Quit in</label>
               <span class="slider-value">{{ settingsForm.quitDays }} days · {{ settingsQuitDateText }}</span>
@@ -3937,8 +4066,7 @@
               >
             </div>
           </div>
-
-          <div v-if="useActiveTracking" class="modal-inputs-row">
+<details><summary>Advanced</summary>          <div v-if="useActiveTracking" class="modal-inputs-row">
             <div class="modal-input-block">
               <label for="settingsRefillRateInput">Refill R ({{ rateUnitLabel }})</label>
               <input
@@ -3973,6 +4101,63 @@
             Max is below avg.
           </div>
           <div class="modal-inputs-row">
+            <div class="modal-input-block">
+              <label for="settingsHalfLifeInput" title="Models how long the effect lingers, not the ~day-long elimination half-life">Effect half-life (h)</label>
+              <input
+                type="text"
+                id="settingsHalfLifeInput"
+                class="modal-num-input"
+                inputmode="decimal"
+                enterkeyhint="done"
+                :value="settingsForm.halfLife"
+                @input="settingsForm.halfLife = String($event.target.value || '').replace(',', '.').replace(/[^0-9.]/g, ''); autoSaveSettings()"
+                @keydown.enter.prevent="$event.target.blur()"
+              >
+            </div>
+          </div>
+</details></template>          <template v-if="!isPuff">
+          <div class="settings-toggle-row">
+            <label style="margin: 0;"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4V20M16 4V20"/></svg> Taper hold</label>
+            <button
+              type="button"
+              class="settings-toggle-btn" role="switch" :aria-checked="settingsForm.hold"
+              :class="{ 'hold-active': settingsForm.hold }"
+              @click="toggleSettingsHold"
+            >
+              {{ settingsForm.hold ? 'ON' : 'OFF' }}
+            </button>
+          </div>
+
+          <div class="settings-toggle-row">
+            <label style="margin: 0;">Drop mode</label>
+            <div class="settings-pill-group">
+              <button type="button" class="settings-pill-btn" :class="{ active: settingsForm.dropMode !== 'pct' }" @click="setDropMode('fixed')">Fixed</button>
+              <button type="button" class="settings-pill-btn" :class="{ active: settingsForm.dropMode === 'pct' }" @click="setDropMode('pct')">%</button>
+            </div>
+          </div>
+          </template>
+</div></section><section class="section"><button type="button" class="sectionHead" :aria-expanded="ui.section==='Substances'" @click="ui.section=ui.section==='Substances'?'':'Substances'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20L16 8M6 18Q0 3 21 3Q21 23 6 18Z"/></svg><span>Substances</span><b>›</b></button><div class="sectionBody" v-if="ui.section==='Substances'">          <div class="settings-toggle-row">
+            <label style="margin: 0;">Unit</label>
+            <div class="settings-pill-group">
+              <button type="button" class="settings-pill-btn circle" :class="{ active: unitMode === 'g' }" @click="setUnitMode('g')">g</button>
+              <button type="button" class="settings-pill-btn" :class="{ active: unitMode === 'mg' }" @click="setUnitMode('mg')">mg</button>
+              <button v-if="canUsePuff" type="button" class="settings-pill-btn" :class="{ active: isPuff }" @click="setUnitMode('puff')">Puff</button>
+            </div>
+          </div>
+          <div class="settings-toggle-row">
+            <label id="substancesToggleLabel" style="margin: 0;">Substances</label>
+            <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="substancesToggleLabel" :aria-checked="substancesVisible" :class="{ active: substancesVisible }" @click="toggleSubstancesVisible">{{ substancesVisible ? 'ON' : 'OFF' }}</button>
+          </div>
+<details><summary>Substance icons</summary><div v-for="sub in substanceList">{{sub.name}}<div class="opts"><button v-for="k in ['','leaf','drop','star','circle','moon','sun','box']" :aria-label="k||'Default'" :class="{chosen:(general.icons[sub.id]||'')===k}" @click="general.icons[sub.id]=k"><svg v-if="k" class="ico" viewBox="0 0 24 24"><path :d="symbols[k]"/></svg><span v-else>Auto</span></button></div></div></details>          <div v-if="isCustomSubstance && !isPuff" class="stash-meta">Device-local log. Set only your own personal tracking targets. The effect model is off until you enter a half-life; it is a simplified estimate, not a measured level.</div>
+</div></section><section class="section"><button type="button" class="sectionHead" :aria-expanded="ui.section==='Profiles & lifestyle'" @click="ui.section=ui.section==='Profiles & lifestyle'?'':'Profiles & lifestyle'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 8A4 4 0 1 1 7 8A4 4 0 1 1 15 8M3 21Q3 15 11 15T19 21M18 4Q23 8 18 12M20 15L22 19"/></svg><span>Profiles & lifestyle</span><b>›</b></button><div class="sectionBody" v-if="ui.section==='Profiles & lifestyle'">          <div class="settings-toggle-row">
+            <label id="lifestyleModesLabel" style="margin: 0;">Lifestyle modes</label>
+            <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="lifestyleModesLabel" :aria-checked="lifestyleModesEnabled" :class="{ active: lifestyleModesEnabled }" @click="toggleLifestyleModes">{{ lifestyleModesEnabled ? 'ON' : 'OFF' }}</button>
+          </div>
+          <div v-if="lifestyleModesEnabled" class="settings-toggle-row">
+            <label style="margin: 0;">Modes config</label>
+            <button type="button" class="settings-toggle-btn" @click="openModesConfig" aria-label="Edit modes"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21L4 16L17 3L21 7L8 20ZM14 6L18 10"/></svg></button>
+          </div>
+<small>Switch profiles using the initial on Home.</small></div></section><section class="section"><button type="button" class="sectionHead" :aria-expanded="ui.section==='Stash'" @click="ui.section=ui.section==='Stash'?'':'Stash'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M8 5L16 10"/></svg><span>Stash</span><b>›</b></button><div class="sectionBody" v-if="ui.section==='Stash'"><template v-if="!isPuff">          <div class="modal-inputs-row">
             <div class="modal-input-block">
               <label for="settingsPriceFtInput">Price ({{ settingsForm.currency }})</label>
               <input
@@ -4015,100 +4200,38 @@
               </select>
             </div>
           </div>
-
-          <div class="modal-inputs-row">
-            <div class="modal-input-block">
-              <label for="settingsHalfLifeInput" title="Models how long the effect lingers, not the ~day-long elimination half-life">Effect half-life (h)</label>
-              <input
-                type="text"
-                id="settingsHalfLifeInput"
-                class="modal-num-input"
-                inputmode="decimal"
-                enterkeyhint="done"
-                :value="settingsForm.halfLife"
-                @input="settingsForm.halfLife = String($event.target.value || '').replace(',', '.').replace(/[^0-9.]/g, ''); autoSaveSettings()"
-                @keydown.enter.prevent="$event.target.blur()"
-              >
-            </div>
-          </div>
-
-          </template>
-          <div class="settings-toggle-row">
-            <label id="lifestyleModesLabel" style="margin: 0;">Lifestyle modes</label>
-            <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="lifestyleModesLabel" :aria-checked="lifestyleModesEnabled" :class="{ active: lifestyleModesEnabled }" @click="toggleLifestyleModes">{{ lifestyleModesEnabled ? 'ON' : 'OFF' }}</button>
-          </div>
-          <div v-if="lifestyleModesEnabled" class="settings-toggle-row">
-            <label style="margin: 0;">Modes config</label>
-            <button type="button" class="settings-toggle-btn" @click="openModesConfig">Edit ›</button>
-          </div>
-          <div class="settings-toggle-row">
-            <label id="substancesToggleLabel" style="margin: 0;">Substances</label>
-            <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="substancesToggleLabel" :aria-checked="substancesVisible" :class="{ active: substancesVisible }" @click="toggleSubstancesVisible">{{ substancesVisible ? 'ON' : 'OFF' }}</button>
-          </div>
-          <div class="settings-toggle-row">
-            <label style="margin: 0;">Appearance</label>
-            <div class="settings-pill-group">
-              <button type="button" class="settings-pill-btn" :class="{ active: themeMode === 'dark' }" @click="setThemeMode('dark')">Dark</button>
-              <button type="button" class="settings-pill-btn" :class="{ active: themeMode === 'light' }" @click="setThemeMode('light')">Light</button>
-            </div>
-          </div>
-
-
-
-          <div class="settings-toggle-row">
-            <label id="stashBothProfilesLabel" style="margin: 0;">Stash usage counted for both profiles</label>
+</template>          <div class="settings-toggle-row">
+            <label id="stashBothProfilesLabel" style="margin: 0;">Shared stock · both profiles</label>
             <button type="button" class="settings-toggle-btn" role="switch" aria-labelledby="stashBothProfilesLabel" :aria-checked="stashCountBothProfiles" :class="{ active: stashCountBothProfiles }" @click="toggleStashCountBothProfiles">{{ stashCountBothProfiles ? 'ON' : 'OFF' }}</button>
           </div>
-
-          <template v-if="!isPuff">
-          <div class="settings-toggle-row">
-            <label style="margin: 0;">Taper hold</label>
-            <button
-              type="button"
-              class="settings-toggle-btn"
-              :class="{ 'hold-active': settingsForm.hold }"
-              @click="toggleSettingsHold"
-            >
-              {{ settingsForm.hold ? 'ON' : 'OFF' }}
-            </button>
-          </div>
-
-          <div class="settings-toggle-row">
-            <label style="margin: 0;">Drop mode</label>
-            <div class="settings-pill-group">
-              <button type="button" class="settings-pill-btn" :class="{ active: settingsForm.dropMode !== 'pct' }" @click="setDropMode('fixed')">Fixed</button>
-              <button type="button" class="settings-pill-btn" :class="{ active: settingsForm.dropMode === 'pct' }" @click="setDropMode('pct')">%</button>
-            </div>
-          </div>
-          </template>
-          <div class="settings-toggle-row">
-            <label style="margin: 0;">Backup</label>
-            <div class="settings-pill-group">
-              <button type="button" class="settings-pill-btn" @click="exportBackup">Export</button>
-              <label class="settings-pill-btn" style="cursor: pointer; margin: 0;">Import<input type="file" accept="application/json" style="display: none;" @change="importBackup"></label>
-            </div>
-          </div>
-          <div v-if="droppedWrites.length" class="settings-toggle-row">
-            <label style="margin: 0;">Failed sync: {{ droppedWrites.length }}</label>
-            <button type="button" class="settings-toggle-btn" @click="retryDropped">Retry</button>
-          </div>
-          <div v-if="isCustomSubstance && !isPuff" class="stash-meta">Device-local log. Set only your own personal tracking targets. The effect model is off until you enter a half-life; it is a simplified estimate, not a measured level.</div>
-          <div v-if="!isPuff" class="settings-toggle-row" :style="!isCustomSubstance ? 'margin-bottom: 10px;' : 'margin-bottom: 0;'">
+</div></section><section class="section"><button type="button" class="sectionHead" :aria-expanded="ui.section==='Appearance'" @click="ui.section=ui.section==='Appearance'?'':'Appearance'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4H22V18H2ZM12 18V21M8 21H16"/></svg><span>Appearance</span><b>›</b></button><div class="sectionBody" v-if="ui.section==='Appearance'"><div class="inlineTools"><strong>Home · {{sheetName}}</strong><div style="display:flex;gap:6px;align-items:center;"><button type="button" class="settings-toggle-btn" @click.stop="showSettingsModal = false; activeTab = 'home'; homeReordering = true">Edit layout</button><button type="button" class="ib" aria-label="Reset layout" title="Reset layout" @click.stop="resetUI"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"/></svg></button></div></div>
+<div class="opts"><button v-for="(label,id) in tileNames" :class="{chosen:!prefs.hidden.includes(id)}" @click="hideTile(id)" :aria-pressed="!prefs.hidden.includes(id)">{{label}}</button></div><div class="settings-toggle-row"><label>Compact</label><button class="settings-toggle-btn" role="switch" aria-label="Compact" :aria-checked="prefs.compact" :class="{active:prefs.compact}" @click="prefs.compact=!prefs.compact"></button></div><div class="settings-toggle-row"><label>Active value in Total</label><button class="settings-toggle-btn" role="switch" aria-label="Active value in Total" :aria-checked="prefs.duplicate" :class="{active:prefs.duplicate}" @click="prefs.duplicate=!prefs.duplicate"></button></div><small>All profiles · this device</small><div class="inlineTools">Theme<div><button type="button" class="ib" :class="{chosen:general.theme==='light'}" aria-label="Light" title="Light" @click.stop="general.theme='light'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12 M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5"/></svg></button><button type="button" class="ib" :class="{chosen:general.theme==='dark'}" aria-label="Dark" title="Dark" @click.stop="general.theme='dark'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3A8 8 0 0 0 21 13Z"/></svg></button><button type="button" class="ib" :class="{chosen:general.theme==='system'}" aria-label="System" title="System" @click.stop="general.theme='system'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4H22V18H2ZM12 18V21M8 21H16"/></svg></button></div></div><div class="settings-toggle-row"><label>Haptics</label><button class="settings-toggle-btn" role="switch" aria-label="Haptics" :aria-checked="general.touch" :class="{active:general.touch}" @click="general.touch=!general.touch"></button></div><div class="settings-toggle-row"><label>Reduce motion</label><button class="settings-toggle-btn" role="switch" aria-label="Reduce motion" :aria-checked="general.motion" :class="{active:general.motion}" @click="general.motion=!general.motion"></button></div><div class="settings-toggle-row"><label>Colorblind cues</label><button class="settings-toggle-btn" role="switch" aria-label="Colorblind cues" :aria-checked="general.contrast" :class="{active:general.contrast}" @click="general.contrast=!general.contrast"></button></div></div></section><template v-if="!isPuff"><section class="section"><button type="button" class="sectionHead" :aria-expanded="ui.section==='Notifications'" @click="ui.section=ui.section==='Notifications'?'':'Notifications'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM10 21H14"/></svg><span>Notifications</span><b>›</b></button><div class="sectionBody" v-if="ui.section==='Notifications'">          <div v-if="!isPuff" class="settings-toggle-row" :style="!isCustomSubstance ? 'margin-bottom: 10px;' : 'margin-bottom: 0;'">
             <label style="margin: 0;">Notifications</label>
             <button
               type="button"
-              class="settings-toggle-btn"
+              class="settings-toggle-btn" role="switch" :aria-checked="settingsForm.notifications"
               :class="{ active: settingsForm.notifications }"
               @click="toggleSettingsNotifications"
             >
               {{ settingsForm.notifications ? 'ON' : 'OFF' }}
             </button>
           </div>
-          <div v-if="!isCustomSubstance" class="modal-input-block" style="margin-bottom: 0;">
+</div></section></template><section class="section"><button type="button" class="sectionHead" :aria-expanded="ui.section==='Data & backup'" @click="ui.section=ui.section==='Data & backup'?'':'Data & backup'"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6C3 1 21 1 21 6S3 11 3 6V18C3 23 21 23 21 18V6M3 12C3 17 21 17 21 12"/></svg><span>Data & backup</span><b>›</b></button><div class="sectionBody" v-if="ui.section==='Data & backup'"><div class="facts"><span>Last Sheets upload · device</span><strong>{{ui.sync?new Date(ui.sync).toLocaleString():'—'}}</strong></div>          <div class="settings-toggle-row">
+            <label style="margin: 0;">Backup</label>
+            <div class="settings-pill-group">
+              <button type="button" class="settings-pill-btn" @click="exportBackup"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V16M7 11L12 16L17 11M4 16V21H20V16"/></svg>Export</button>
+              <label class="settings-pill-btn" style="cursor: pointer; margin: 0;"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3M7 8L12 3L17 8M4 16V21H20V16"/></svg>Import<input type="file" accept="application/json" style="display: none;" @change="importBackup"></label>
+            </div>
+          </div>
+          <div v-if="droppedWrites.length" class="settings-toggle-row">
+            <label style="margin: 0;">Failed sync: {{ droppedWrites.length }}</label>
+            <button type="button" class="settings-toggle-btn" @click="retryDropped" aria-label="Retry"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10A9 9 0 1 1 5 18M3 4V10H9"/></svg></button>
+          </div>
+<button class="settings-toggle-btn" @click="csvUI">Export daily CSV · {{sheetName}}</button><div class="settings-toggle-row"><label>Daily local backup</label><button class="settings-toggle-btn" role="switch" aria-label="Daily local backup" :aria-checked="general.backup" :class="{active:general.backup}" @click="general.backup=!general.backup"></button></div><small>Latest copy on this device while open · {{activeSubstance.name}}</small><div class="inlineTools"><button @click="snapshot">Back up now</button><button v-if="ui.backup" @click="exportSnapshot">↓ {{ui.backup.slice(0,10)}}</button></div><details v-if="!isCustomSubstance"><summary>Advanced</summary>          <div v-if="!isCustomSubstance" class="modal-input-block" style="margin-bottom: 0;">
             <label for="settingsApiToken">API token</label>
             <input type="password" id="settingsApiToken" class="modal-num-input" :value="apiToken" @input="onApiToken">
           </div>
-
+</details></div></section><div class="scope">Taper · 2026.12.22 · UI 3</div>
         </div>
       </div>
 
@@ -4298,16 +4421,16 @@
       <div v-if="showStatsModal" class="modal-overlay" @click.self="showStatsModal = false">
         <div class="modal-box modal-box-wide main-view-box">
           <div class="modal-header">
-            <span class="modal-title">Statistics<span v-if="isCustomSubstance"> · {{ activeSubstance.name }}</span></span>
+            <span class="modal-title">{{tabNames[patternsPage+1]}}<span v-if="isCustomSubstance"> · {{ activeSubstance.name }}</span></span>
             <button type="button" class="modal-close" @click="showStatsModal = false">×</button>
           </div>
 
 
 
           <div v-if="patternsPage !== 3" class="stats-folder-tabs">
-            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">Week</button>
-            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">Month</button>
-            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 0 }" @click="setStatsRange(0)">All</button>
+            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 7 }" @click="setStatsRange(7)">7d</button>
+            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 30 }" @click="setStatsRange(30)">30d</button>
+<button type="button" class="stats-folder-tab" :class="{active:activeStatsRange===90}" @click="setStatsRange(90)">90d</button>            <button type="button" class="stats-folder-tab" :class="{ active: activeStatsRange === 0 }" @click="setStatsRange(0)">All</button>
           </div>
 
           <div class="stats-tab-body" :class="{ 'tab-left': patternsPage !== 3 && activeStatsRange === 7, 'tab-right': patternsPage !== 3 && activeStatsRange === 0 }">
@@ -4525,7 +4648,7 @@
             <!-- Page 1: Weekday averages & Over-limit timing -->
             <div v-else-if="patternsPage === 1">
               <div class="weekday-bars">
-                <div v-for="wd in patternStats.weekdays" :key="wd.label" class="weekday-col">
+                <div v-for="wd in patternStats.weekdays" :key="wd.label" class="weekday-col" tabindex="0" role="button" :aria-pressed="ui.weekday===wd.label" @click="ui.weekday=wd.label" @keydown.enter="ui.weekday=wd.label">
                   <span class="weekday-val">{{ wd.valText }}</span>
                   <div class="weekday-track">
                     <div class="weekday-fill" :class="{ peak: wd.isPeak }" :style="{ height: wd.pct + '%' }"></div>
@@ -4533,7 +4656,7 @@
                   <span class="weekday-lbl">{{ wd.label }}</span>
                 </div>
               </div>
-              <div class="timing-bars">
+<div class="facts">{{ui.weekday ? ui.weekday+' · '+(patternStats.weekdays.find(w=>w.label===ui.weekday)?.valText||'—') : ''}}</div><small>Over target · hours since waking</small>              <div class="timing-bars">
                 <div v-for="tb in patternStats.timingBuckets" :key="tb.label" class="timing-row">
                   <span class="timing-lbl">{{ tb.label }}</span>
                   <div class="timing-track">
@@ -4545,27 +4668,27 @@
             </div>
 
             <!-- Page 2: Dose Spread Candlestick (Min / Avg / Max) -->
-            <div v-else-if="patternsPage === 2" class="mini-svg-box">
+            <div v-else-if="patternsPage === 2" class="mini-svg-box spread-panel">
               <div class="peak-header-top" style="margin-bottom: 6px;">
                 <span class="peak-title">Daily dose spread (Min · Avg · Max)</span>
                 <span v-if="doseRangeCandles.hasData" class="peak-title dose-spread-header-value">{{ selectedSpreadBar ? selectedSpreadBar.date : 'Last cap: ' + formatMass(doseRangeCandles.capRef) }}</span>
               </div>
               <div v-if="!doseRangeCandles.hasData" class="chart-empty" style="padding: 16px 0;">{{ doseSpreadLoading || historyLoading ? 'Loading...' : 'No dose data in period.' }}</div>
-              <div v-else style="overflow-x: auto;">
-              <svg class="dose-spread-interactive-chart" :viewBox="'0 0 ' + doseRangeCandles.width + ' 96'" width="100%" height="96" :style="{ display: 'block', minWidth: doseRangeCandles.width > 280 ? doseRangeCandles.width + 'px' : '0', cursor: 'crosshair' }" @click.stop="onSpreadChartClick">
-                <line x1="28" :y1="doseRangeCandles.capY" :x2="doseRangeCandles.width - 8" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.75" />
-                <text x="24" y="13" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMaxLbl }}</text>
-                <text x="24" y="74" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMinLbl }}</text>
+              <div v-else class="spread-viewport" :ref="measureSpread">
+              <svg class="dose-spread-interactive-chart" :viewBox="'0 0 ' + doseRangeCandles.width + ' 178'" width="100%" height="178" :style="{ display: 'block', width: doseRangeCandles.width + 'px', cursor: 'crosshair' }" @click.stop="onSpreadChartClick">
+                <line x1="35" :y1="doseRangeCandles.capY" :x2="doseRangeCandles.width - 8" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.75" />
+                <text x="30" y="16" fill="var(--secondary)" font-size="10" text-anchor="end">{{ doseRangeCandles.yMaxLbl }}</text>
+                <text x="30" y="151" fill="var(--secondary)" font-size="10" text-anchor="end">{{ doseRangeCandles.yMinLbl }}</text>
                 <g v-for="c in doseRangeCandles.bars" :key="c.date" role="button" tabindex="0"
                   :aria-label="c.date + ': Min ' + formatMass(c.minA) + ', Avg ' + formatMass(c.avgA) + ', Max ' + formatMass(c.maxA)"
                   :aria-pressed="selectedSpreadBar?.date === c.date"
                   @keydown.enter.prevent.stop="selectSpreadDate(c.date)" @keydown.space.prevent.stop="selectSpreadDate(c.date)">
-                  <line v-if="selectedSpreadBar?.date === c.date" :x1="c.x" y1="8" :x2="c.x" y2="78" :stroke="themeMode === 'light' ? '#555' : '#bbb'" stroke-width="1" stroke-dasharray="2,2"/>
+                  <line v-if="selectedSpreadBar?.date === c.date" :x1="c.x" y1="8" :x2="c.x" y2="154" :stroke="themeMode === 'light' ? '#555' : '#bbb'" stroke-width="1" stroke-dasharray="2,2"/>
                   <line :x1="c.x" :y1="c.maxY" :x2="c.x" :y2="c.minY" :stroke="c.overCap ? '#ef5350' : '#5EA8F0'" stroke-width="3.2" stroke-linecap="round" opacity="0.78" />
                   <circle :cx="c.x" :cy="c.avgY" r="3.2" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
 
                 </g>
-                <text v-for="tick in doseRangeCandles.ticks" :key="tick.date" :x="tick.x" y="90" fill="#777" font-size="8" text-anchor="middle">{{ tick.label }}</text>
+                <text v-for="tick in doseRangeCandles.ticks" :key="tick.date" :x="tick.x" y="172" fill="var(--secondary)" font-size="10" text-anchor="middle">{{ tick.label }}</text>
               </svg>
               </div>
               <div v-if="doseRangeCandles.hasData" class="mini-svg-meta dose-spread-readout"
@@ -4615,15 +4738,16 @@
           </div>
           </div>
           <div class="range-tabs stats-view-tabs" role="group" aria-label="Statistics view">
-            <button type="button" class="range-tab" :class="{ active: patternsPage === -1 }" :aria-pressed="patternsPage === -1" @click="setPatternsPage(-1)">Overview</button>
-            <button type="button" class="range-tab" :class="{ active: patternsPage === 3 }" :aria-pressed="patternsPage === 3" @click="setPatternsPage(3)" title="Today pacing">Pacing</button>
-            <button type="button" class="range-tab" :class="{ active: patternsPage === 0 }" :aria-pressed="patternsPage === 0" @click="setPatternsPage(0)" title="Peak usage times">Peak times</button>
-            <button type="button" class="range-tab" :class="{ active: patternsPage === 1 }" :aria-pressed="patternsPage === 1" @click="setPatternsPage(1)" title="Weekday averages &amp; over-limit timing">Weekdays</button>
-            <button type="button" class="range-tab" :class="{ active: patternsPage === 2 }" :aria-pressed="patternsPage === 2" @click="setPatternsPage(2)">Dose spread</button>
+            <button aria-label="Overview" type="button" class="range-tab" :class="{ active: patternsPage === -1 }" :aria-pressed="patternsPage === -1" @click="setPatternsPage(-1)"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V12M12 20V4M20 20V9"/></svg></button>
+            <button aria-label="Pacing" type="button" class="range-tab" :class="{ active: patternsPage === 3 }" :aria-pressed="patternsPage === 3" @click="setPatternsPage(3)" title="Today pacing"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19V4M3 19H22M6 14L11 9L15 12L22 5"/></svg></button>
+            <button aria-label="Peak times" type="button" class="range-tab" :class="{ active: patternsPage === 0 }" :aria-pressed="patternsPage === 0" @click="setPatternsPage(0)" title="Peak usage times"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3H21V21H3ZM9 3V21M15 3V21M3 9H21M3 15H21"/></svg></button>
+            <button aria-label="Weekdays" type="button" class="range-tab" :class="{ active: patternsPage === 1 }" :aria-pressed="patternsPage === 1" @click="setPatternsPage(1)" title="Weekday averages &amp; over-limit timing"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M7 14H8M12 14H13M17 14H18M7 17H8M12 17H13"/></svg></button>
+            <button aria-label="Dose spread" type="button" class="range-tab" :class="{ active: patternsPage === 2 }" :aria-pressed="patternsPage === 2" @click="setPatternsPage(2)"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3V7M4 7H8V15H4ZM6 15V21M17 4V10M15 10H19V18H15ZM17 18V21"/></svg></button>
           </div>
         </div>
       </div>
-    </div>
+<div v-if="ui.toast" class="feedback" role="status">{{ui.toast}} <button v-if="ui.undo" @click="doUndo">Undo</button></div>
+<div class="modal-overlay noteBox" v-if="ui.note" @click.self="ui.note=null"><div class="modal-box"><div class="modal-header">Local note<button class="modal-close" @click="ui.note=null">×</button></div><textarea v-model="ui.note.text" maxlength="500" aria-label="Entry note"></textarea><button class="settings-toggle-btn" @click="saveNote">Save</button></div></div>    </div>
 
     <script>
       const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
@@ -5144,7 +5268,7 @@
 
       function triggerLocalVibration(pattern) {
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          navigator.vibrate(pattern);
+if(window.uiTouch!==false)navigator.vibrate(pattern);
         }
       }
 
@@ -5179,6 +5303,7 @@
         callApi(
           job.params,
           () => {
+window.dispatchEvent(new Event('ui-sync'));
             localWriteQueue.value.shift();
             saveKratomQueue(WRITE_QUEUE_KEY, localWriteQueue.value);
             isProcessingQueue = false;
@@ -5454,6 +5579,7 @@
           const updatePuffTimelinePointer=e=>{
             const rect=e.currentTarget.getBoundingClientRect();
             const x=Math.max(0,Math.min(100,(e.clientX-rect.left)/Math.max(1,rect.width)*100));
+const snap=puffTimelineDots.value.find(d=>Math.abs(d.x-x)*rect.width/100<=9);if(snap){puffTimelineSelection.value=snap;return}
             const minutes=Math.min(1439,Math.floor(x/100*1440));
             const time=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
             const count=puffRows.value.filter(r=>parseTimeToMinutes(r.time)<=minutes).reduce((sum,r)=>sum+r.count,0);
@@ -5580,7 +5706,7 @@
             try {
               appStorage.setItem(PUFF_KEY,JSON.stringify(rows));
               if(record){puffUndoStack.value=[...puffUndoStack.value.slice(-49),puffLog.value];puffRedoStack.value=[];}
-              puffLog.value=rows; return true;
+              puffLog.value=rows;if(record){flash('✓ Saved locally');tickUI()} return true;
             }
             catch (_) {puffError.value='Could not save entry.';return false;}
           };
@@ -5975,7 +6101,7 @@
             safeStorageSet(STASH_RANGE_KEY,r);
           };
           let stashEditorReturnPane='summary';
-          const onStashWheel=e=>{if(stashPane.value==='summary')e.preventDefault();};
+const onStashWheel=()=>{};
           const openStashPurchases=()=>{ stashPane.value='history'; };
           const openStashPurchaseForm=()=>{
             stashEditorReturnPane=stashPane.value==='history'?'history':'summary';
@@ -7858,6 +7984,27 @@
             if(date===getTodayDateStr()&&!isUserModified.value&&stats.value?.found)applyDoseRecommendation(stats.value,null,true);
           };
           const activeDailyGramTarget=computed(()=>getDailyTargetRate(doseDate.value,sheetName.value,activeDayType.value)*(16+getBufferHoursForDay(sheetName.value,activeDayType.value)));
+          const estimatedEndOfDayTotal = computed(() => {
+            nowTick.value;
+            settingsVersion.value;
+            historyCacheVersion.value;
+            const logged = calendarDayTotal.value;
+            if (!useActiveTracking || doseDate.value < getTodayDateStr()) return logged;
+            const cap = currentCap.value;
+            if (!(cap > 0) || !stats.value || !Array.isArray(stats.value.allDoses)) return logged;
+            const validDoses = stats.value.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null);
+            const now = new Date();
+            const nowM = now.getHours() * 60 + now.getMinutes();
+            const plan = buildScrubGhostPlan(validDoses, nowM, cap);
+            let added = plan.reduce((sum, g) => sum + g.amtNum, 0);
+            const maxSlots = Math.max(8, currentMaxDoses.value);
+            if (validDoses.length + plan.length < maxSlots && nowM < 1439) {
+              const simDoses = [...validDoses, ...plan.map(g => ({ time: g.time, amount: String(g.amtNum), hasData: true }))];
+              const tail = activeSuggestionFor(1439, simDoses);
+              if (tail && tail > 0) added += tail;
+            }
+            return Math.round((logged + added) * 100) / 100;
+          });
           // Forward model comparison only; never invert a goal into a dose.
           const activePlanDisplay=computed(()=>{
             nowTick.value;
@@ -7973,7 +8120,7 @@
           };
           const activeOnTarget=computed(()=>{
             const d=activeTodaySummary.value,b=activeTimeBelow(d,activeMaxTarget.value??activeLevelTarget.value);
-            return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:activeAvgExceeded.value||activeMaxExceeded.value?'#ef5350':''};
+            const pct=b===null?null:Math.round(b/d.minutes*100);return {text:pct===null?'—':pct+'%',color:pct!==null&&pct<85?'#ef5350':''};
           });
           const activeRangeSummary=computed(()=>activeTargetRange(tileRange.value,doseDate.value));
           const activeProgress30d=computed(()=>activeTargetRange(30,progressRefDate.value||getTodayDateStr()));
@@ -8765,7 +8912,7 @@
 
           const timelineNowPosition = computed(() => {
             nowTick.value;
-            if (isPastDate.value) return null;
+            if (isPastDate.value || doseDate.value > getTodayDateStr()) return null;
             const now = new Date();
             const nowM = now.getHours() * 60 + now.getMinutes();
             const pct = Math.min(100, Math.max(0, (nowM / 1440) * 100));
@@ -8890,13 +9037,29 @@
             const plan = [];
             const slots = Math.max(0, Math.max(8, currentMaxDoses.value) - validDoses.length);
             const simDoses = validDoses.slice();
-            let cursorMin = nowM + 1;
+            let usedTotal = validDoses.reduce((sum, d) => sum + getParsedAmount(d.amount), 0);
+            const dailyBudget = activeDailyGramTarget.value;
+            const maxTarget = activeMaxTarget.value;
+            const hl = currentHalfLife.value;
+            const prevShifted = getPrevDayShiftedDoses(doseDate.value);
+            let cursorMin = nowM;
             while (plan.length < slots && cursorMin <= 1439) {
-              const hitMin = findActiveTargetMinute(simDoses, cursorMin, 1439, cap);
+              if (dailyBudget > 0 && usedTotal + cap > dailyBudget + 0.005) break;
+              let hitMin = findActiveTargetMinute(simDoses, cursorMin, 1439, cap);
               if (hitMin === null) break;
+              if (maxTarget !== null && hl > 0) {
+                const simHist = [...prevShifted, ...simDoses.map(d => ({ time: d.time, amount: String(d.amount), _mins: parseTimeToMinutes(d.time) }))];
+                while (hitMin <= 1439) {
+                  const peak = calcActiveLevelAtMinute([...simHist, { time: '', amount: String(cap), _mins: hitMin }], hitMin + ABSORPTION_MIN, hl);
+                  if (peak <= maxTarget + 0.005) break;
+                  hitMin += 5;
+                }
+                if (hitMin > 1439) break;
+              }
               const time = `${String(Math.floor(hitMin / 60)).padStart(2, '0')}:${String(hitMin % 60).padStart(2, '0')}`;
               plan.push({ time, minute: hitMin, pinned: true, amtNum: cap, percent: Math.min(100, Math.max(0, (hitMin / 1440) * 100)), size: 12 });
               simDoses.push({ time, amount: String(cap), hasData: true });
+              usedTotal += cap;
               cursorMin = hitMin + 1;
             }
             return plan;
@@ -8922,8 +9085,11 @@
             const nowM = now.getHours() * 60 + now.getMinutes();
 
             if(useActiveTracking){
-              isScrubbingPast.value=isPastDate.value||scrubMin<=nowM;
-              if(!isPastDate.value && doseDate.value===getTodayDateStr() && scrubMin>nowM && stats.value && stats.value.found){
+              const isFutureDay=doseDate.value>getTodayDateStr();
+              const futureWakeM=isFutureDay?parseTimeToMinutes((wakeTime.value||stats.value?.wakeTime||'').trim()):null;
+              isScrubbingPast.value=isPastDate.value||(!isFutureDay&&scrubMin<=nowM);
+              const canPlanFuture=!isPastDate.value&&((doseDate.value===getTodayDateStr()&&scrubMin>nowM)||(isFutureDay&&futureWakeM!==null&&scrubMin>=futureWakeM));
+              if(canPlanFuture && stats.value && stats.value.found){
                 const validDoses=(stats.value.allDoses||[]).filter(d=>d.hasData&&getParsedAmount(d.amount)>0&&d.time);
                 const cap=currentCap.value;
                 const remainingSlots=Math.max(0, currentMaxDoses.value - validDoses.length);
@@ -8933,7 +9099,8 @@
                     ghostTimelineDots.value=[{time:scrubStr,minute:scrubMin,pinned:false,amtNum:previewAmount,percent:scrubMin/14.4,size:12}];
                   }
                 } else if(cap>0){
-                  if(!scrubGhostPlan)scrubGhostPlan=buildScrubGhostPlan(validDoses,nowM,cap);
+                  const planStart=isFutureDay?Math.min(1439,futureWakeM+20):nowM;
+                  if(!scrubGhostPlan)scrubGhostPlan=buildScrubGhostPlan(validDoses,planStart,cap);
                   ghostTimelineDots.value=scrubGhostPlan.filter(g=>g.minute<=scrubMin);
                 }
               }
@@ -9021,7 +9188,7 @@
             let bestPxDist = Infinity;
             for (const dot of dots) {
               const dotCenterPx = (dot.percent / 100) * rect.width;
-              const hitRadiusPx = (dot.size / 2) + 2;
+              const hitRadiusPx = Math.max(10, (dot.size / 2) + 2);
               const pxDist = Math.abs(pointerPx - dotCenterPx);
               if (pxDist <= hitRadiusPx && pxDist < bestPxDist) {
                 bestPxDist = pxDist;
@@ -9031,10 +9198,12 @@
             selectedTimelineDot.value = touchedDot;
           };
 
+          let timelineDownX = 0;
           const onTimelinePointerDown = (e) => {
             if(homeReordering.value||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
             if(useActiveTracking){ghostTimelineDots.value=[];inspectedTimelineGhost.value=null;}
             scrubGhostPlan=null;
+            timelineDownX = e.clientX;
             timelineManualDraft=isUserModified.value?amount.value:null;
             isScrubbingTimeline = true;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
@@ -9052,7 +9221,7 @@
             scrubGhostPlan = null;
             isScrubbingTimeline = false;
             isScrubbingPast.value = false;
-            selectedTimelineDot.value = null;
+            if (e.type === 'pointerup' && Math.abs((e.clientX ?? timelineDownX) - timelineDownX) <= 6 && selectedTimelineDot.value) { linkDot(selectedTimelineDot.value); } else { selectedTimelineDot.value = null; }
             timelineScrubPercent.value = null;
             if (timelineScrubTime.value !== null || ghostTimelineDots.value.length > 0) {
               timelineScrubTime.value = null;
@@ -9096,7 +9265,7 @@
           let homeDropId = null;
           const saveHomeOrder = order => {
             homeTileOrder.value = order;
-            try { nativeStorage.setItem(HOME_LAYOUT_KEY, JSON.stringify(order)); } catch (_) {}
+prefs.order=[...order];
           };
           const reorderHomeTiles = (source, target) => {
             if (!source || !target || source === target) return;
@@ -10189,6 +10358,7 @@
             stats.value = buildSubmittedStats(stats.value,submitTime,amountVal);
             tableDoses.value = stats.value.allDoses.map(d => ({ ...d }));
             saveToLocalCache(sheetName.value, doseDate.value, stats.value);
+tickUI();flash('✓ Saved locally');
             applyDoseRecommendation(stats.value);
             checkAndScheduleDoseNotifications();
 
@@ -10729,6 +10899,12 @@
               }
             }
             if (!rowWillChange) return;
+if(item.savedTime && item.savedAmount && cleanAmt>0){
+              const prevKey=noteKey(item),nextKey=noteKey({time:normTime,amount:normAmtStr});
+              if(prevKey!==nextKey && ui.notes[prevKey] && !ui.notes[nextKey]){
+                ui.notes[nextKey]=ui.notes[prevKey];delete ui.notes[prevKey];storeUI('notes:'+prefKey(),ui.notes);
+              }
+            }
             pushUndoSnapshot();
 
             for (let k = 1; k <= 8; k++) {
@@ -10757,6 +10933,7 @@
             }
 
             recomputeLocalTableSummary();
+if(cleanAmt>0){tickUI();flash('✓ Saved locally')}
           };
 
           /* --- SETTINGS MODAL --- */
@@ -11552,7 +11729,7 @@
             expandedCompare.value = null;
             expandedCompareCost.value = null;
             showSummaryCost.value = false;
-            loadStatsComparisonData();
+activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffset.value=prefs.offset;setPatternsPage(prefs.page);Object.assign(chartLines,prefs.lines);Object.assign(activeStatsMetrics,prefs.metrics);            loadStatsComparisonData();
           };
 
           const loadStatsComparisonData = () => {
@@ -11902,13 +12079,13 @@
               ];
             }
             if (type === 'total') {
-              const target = getDailyTargetRate(date, profile, activeDayType.value) * (16 + getBufferHoursForDay(profile, activeDayType.value));
-              const diff = total === null ? null : total - target;
+              const estEod = estimatedEndOfDayTotal.value;
+              const rem = (total === null || estEod === null) ? null : Math.max(0, estEod - total);
               const avg = pastAvg('total');
               return [
                 row('Logged total', formatMass(total)),
-                row('Daily target', formatMass(target)),
-                row('Difference', diff === null ? '-' : formatMassSigned(diff), deltaColor(diff)),
+                row('Est. end of day', formatMass(estEod)),
+                row('Remaining est.', rem === null ? '-' : formatMass(rem)),
                 row('Doses logged', data ? String(doseRows.length) : '-'),
                 row('Previous day', formatMass(readHistorical(1, 'total'))),
                 row('Previous 7d avg.', formatMass(avg)),
@@ -13412,6 +13589,20 @@
 
           // Dose spread uses the same date window as Statistics, or seven days ending
           // on the selected Home date for the Average tile.
+          const spreadWidth=ref(300);
+          let spreadObserver,spreadElement;
+          const measureSpread=el=>{
+            if(el===spreadElement)return;
+            spreadObserver?.disconnect();
+            spreadElement=el;
+            if(!el)return;
+            const update=()=>{if(el===spreadElement && el.clientWidth) spreadWidth.value=el.clientWidth};
+            update();
+            if(typeof ResizeObserver!=='undefined'){
+              spreadObserver=new ResizeObserver(update);
+              spreadObserver.observe(el);
+            }
+          };
           const buildDoseSpread = (dates, filter = 'all', wide = false) => {
             historyCacheVersion.value;
             settingsVersion.value;
@@ -13439,16 +13630,16 @@
             const capRef = wide ? last.cap : currentCap.value;
             const yMax = Math.max(capRef * 1.12, ...barsRaw.map(b => b.maxA * 1.08), 0.5);
             const yMin = Math.max(0, Math.min(capRef, ...barsRaw.map(b => b.minA)) * 0.85);
-            const yTop = 10, yBot = 74;
+            const yTop = 12, yBot = 148;
             const toY = v => yBot - ((v - yMin) / Math.max(0.01, yMax - yMin)) * (yBot - yTop);
-            const width = wide && dates.length > 31 ? Math.max(280, 64 + (dates.length - 1) * 9) : 280;
+            const width = Math.max(spreadWidth.value, dates.length > 31 ? 64 + (dates.length - 1) * 9 : 0);
             const xStart = 44, xEnd = width - 20;
             const xFor = i => (dates.length === 1 ? (xStart+xEnd)/2 : xStart + i/(dates.length-1)*(xEnd-xStart)).toFixed(1);
             const bars = barsRaw.map(b => ({
               ...b, x: xFor(b.index),
               minY: toY(b.minA).toFixed(1), maxY: toY(b.maxA).toFixed(1), avgY: toY(b.avgA).toFixed(1)
             }));
-            const tickStep = dates.length <= 7 ? 1 : Math.max(1, Math.ceil(39 / ((xEnd - xStart) / Math.max(1, dates.length - 1))));
+            const tickStep = dates.length <= 7 ? 1 : Math.max(1, Math.ceil(43 / ((xEnd - xStart) / Math.max(1, dates.length - 1))));
             const ticks = dates.map((date,i) => ({date, i, x: xFor(i), label: dates.length <= 7 ? date.slice(8) : date.slice(5)}))
               .filter(t => t.i === dates.length - 1 || (t.i % tickStep === 0 && dates.length - 1 - t.i >= tickStep));
             return { hasData: true, bars, ticks, width, capRef, capY: toY(capRef).toFixed(1),
@@ -13470,7 +13661,7 @@
               const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
               x=p.matrixTransform(svg.getScreenCTM().inverse()).x;
             } catch (_) {
-              const r=svg.getBoundingClientRect(), scale=Math.min(r.width/chart.width,r.height/96);
+              const r=svg.getBoundingClientRect(), scale=Math.min(r.width/chart.width,r.height/178);
               if (!(scale>0)) return;
               x=(e.clientX-r.left-(r.width-chart.width*scale)/2)/scale;
             }
@@ -13788,7 +13979,7 @@
             const o = {};
             for (let i = 0; i < appStorage.length; i++) { const k = appStorage.key(i); if (k.startsWith('taper_') && !SKIP_KEYS.includes(k)) o[k] = appStorage.getItem(k); }
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, substance: activeSubstance, at: new Date().toISOString(), data: o })], { type: 'application/json' }));
+            a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, substance: activeSubstance, at: new Date().toISOString(), data: o, extras:extraUI() })], { type: 'application/json' }));
             a.download = 'taper-backup-' + activeSubstance.name.replace(/[^a-zA-Z0-9_-]/g,'_') + '-' + getTodayDateStr() + '.json';
             a.click();
             setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -13804,6 +13995,7 @@
                   throw new Error('Switch to '+String(backupName)+' before importing this backup.');
                 }
                 Object.entries(j.data || {}).forEach(([k, v]) => { if (k.startsWith('taper_') && !SKIP_KEYS.includes(k)) appStorage.setItem(k, v); });
+for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='ui3:stock:'+activeSubstance.id||k.startsWith('ui3:notes:'+activeSubstance.id+':')||k.startsWith('ui3:'+activeSubstance.id+':')))nativeStorage.setItem(k,v);
                 location.reload();
               } catch (err) { reportAppError('ERR_IMPORT', 'Backup import failed', {}, err); }
             };
@@ -13873,7 +14065,9 @@
           const homeTimelineMinute=computed(()=>homeTimelineTime.value===null?null:parseTimeToMinutes(homeTimelineTime.value));
           const homeFutureScrub=computed(()=>{
             nowTick.value;
-            if(doseDate.value!==getTodayDateStr()||homeTimelineMinute.value===null)return false;
+            if(homeTimelineMinute.value===null)return false;
+            if(doseDate.value>getTodayDateStr())return true;
+            if(doseDate.value!==getTodayDateStr())return false;
             const now=new Date();
             return homeTimelineMinute.value>now.getHours()*60+now.getMinutes();
           });
@@ -14292,7 +14486,7 @@
           const homeActiveOnTarget=computed(()=>{
             if(homeTimelineMinute.value===null&&!homeDoseActivePreview.value)return activeOnTarget.value;
             const d=homeActiveSummary.value,b=activeTimeBelow(d,activeMaxTarget.value??activeLevelTarget.value);
-            return {text:b===null?'—':Math.round(b/d.minutes*100)+'%',color:homeActiveAvgExceeded.value||homeActiveMaxExceeded.value?'#ef5350':''};
+            const pct=b===null?null:Math.round(b/d.minutes*100);return {text:pct===null?'—':pct+'%',color:pct!==null&&pct<85?'#ef5350':''};
           });
           // Same time-weighted active-trend display for puff mode. This is
           // an estimate from the existing reference model, not dose advice.
@@ -14682,7 +14876,132 @@
             }
           });
 
+          // Presentation preferences and local journal extensions
+          const readUI=(key,fallback={})=>{try{return JSON.parse(nativeStorage.getItem('ui3:'+key))??fallback}catch{return fallback}};
+          const prefKey=()=>activeSubstance.id+':'+sheetName.value;
+          const defaults=()=>({hidden:[],order:validHomeOrder(savedHomeOrder)?savedHomeOrder:[...defaultHomeOrder],compact:false,duplicate:true,metric:"total",page:-1,range:7,offset:0,lines:{actual:true,target:false,ma7:false},metrics:{total:true,awake:false,rate:false}});
+          const prefs=reactive({...defaults(),...readUI(prefKey())});
+          const general=reactive({theme:themeMode.value,touch:true,motion:false,contrast:false,icons:{},backup:false,...readUI('global')});
+          const ui=reactive({weekday:null,section:'',edit:false,toast:'',undo:false,selected:'',actions:'',note:null,q:'',measure:'',history:30,compare:false,idx:null,shift:0,backup:'',sync:readUI('sync',''),series:{},notes:readUI('notes:'+prefKey()),adjust:readUI('stock:'+activeSubstance.id,[])});
+          const tabNames=['Overview','Peak times','Weekdays','Dose spread','Pacing'];
+          const tileNames=computed(()=>({dose:'Slider',timeline:'Timeline',rate:isPuff.value||useActiveTracking?'Active level':'Rate',elapsed:'Elapsed',awake:'Wake',total:'Total',average:'Average',target:'On target',log:'Entries'}));
+          let toastTimer,swipe,held;
+          function flash(message,undo=false){clearTimeout(toastTimer);ui.toast=message;ui.undo=undo;toastTimer=setTimeout(()=>{ui.toast='';ui.undo=false},undo?3000:1800)}
+          function storeUI(k,v){try{nativeStorage.setItem('ui3:'+k,JSON.stringify(v));return true}catch{flash('Storage full · export your data');return false}}
+          const tickUI=()=>{if(general.touch)navigator.vibrate?.(12)};
+          const media=window.matchMedia('(prefers-color-scheme: dark)');
+          const paint=()=>{window.uiTouch=general.touch;const t=general.theme==='system'?(media.matches?'dark':'light'):general.theme;if(themeMode.value!==t)setThemeMode(t);
+            const c=document.documentElement.classList;c.toggle('dense',prefs.compact);c.toggle('still',general.motion);c.toggle('accessible',general.contrast)};
+          media.addEventListener?.('change',paint);
+          Vue.watch(general,()=>{storeUI('global',general);paint()},{deep:true});
+          Vue.watch(prefs,()=>{storeUI(prefKey(),prefs);paint()},{deep:true,flush:'sync'});
+          function restoreLayout(){homeTileOrder.value=validHomeOrder(prefs.order)?[...prefs.order]:[...defaultHomeOrder]}
+          restoreLayout();
+          Vue.watch(sheetName,()=>{Object.assign(prefs,{...defaults(),...readUI(prefKey())});restoreLayout();ui.notes=readUI('notes:'+prefKey());backNow();ui.edit=false;ui.section='';ui.actions='';ui.note=null;ui.selected='';ui.toast='';ui.undo=false});
+          Vue.watch(doseDate,()=>{backNow();ui.selected=ui.actions=ui.toast='';ui.note=null;ui.undo=false});
+          Vue.watch(homeReordering,on=>{ui.edit=on;if(on)tickUI()});
+          Vue.watch(showSettingsModal,on=>{if(!on)ui.section=''});
+          Vue.watch(puffPeriod,n=>{if(n){ui.history=n;ui.shift=0;ui.idx=null;ui.compare=false}});
+          Vue.watch(showStashView,()=>{ui.q='';ui.measure=''});
+          Vue.watch(showStatsModal,on=>{if(on){activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffset.value=prefs.offset;setPatternsPage(prefs.page);Object.assign(chartLines,prefs.lines);Object.assign(activeStatsMetrics,prefs.metrics)}else{ui.compare=false}});
+          Vue.watch(()=>JSON.stringify([patternsPage.value,activeStatsMetric.value,activeStatsRange.value,statsPeriodOffset.value,chartLines,activeStatsMetrics]),()=>{
+            if(showStatsModal.value)Object.assign(prefs,{metric:activeStatsMetric.value,page:patternsPage.value,range:activeStatsRange.value,offset:statsPeriodOffset.value,lines:{...chartLines},metrics:{...activeStatsMetrics}})});
+          const hideTile=id=>{prefs.hidden=prefs.hidden.includes(id)?prefs.hidden.filter(x=>x!==id):[...prefs.hidden,id]};
+          const resetUI=()=>{prefs.hidden=[];prefs.order=[...defaultHomeOrder];restoreLayout();flash('Layout reset')};
+          const shortDate=computed(()=>new Date(doseDate.value+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(doseDate.value.slice(0,4)!==getTodayDateStr().slice(0,4)?{year:'2-digit'}:{})}));
+          const rowKey=r=>doseDate.value+'|'+(isPuff.value?'p'+r.id:'g'+r.doseNumber);
+          const noteKey=r=>doseDate.value+'|'+(isPuff.value?'p'+r.id:'g'+(r.savedTime||r.time)+'/'+(r.savedAmount||r.amount));
+          function rowTap(r){if(!r?.time||homeReordering.value||ui.actions)return;ui.selected=rowKey(r);
+            if(isPuff.value)puffTimelineSelection.value=puffTimelineDots.value.find(d=>d.id===r.id)||null;
+            else selectedTimelineDot.value=timelineDots.value.find(d=>d.time===normalizeTimeStr(r.time)&&d.amount===getParsedAmount(r.amount).toFixed(2))||null}
+          function linkDot(dot){if(!dot)return;const r=isPuff.value?puffRows.value.find(r=>r.id===dot.id):activeTableDoses.value.find(r=>normalizeTimeStr(r.time)===dot.time&&getParsedAmount(r.amount).toFixed(2)===dot.amount);
+            if(r){ui.selected=rowKey(r);Vue.nextTick(()=>document.querySelector('.rowCurrent')?.scrollIntoView({block:'nearest'}))}}
+          function startRow(e,r){if(!r.time||homeReordering.value||(!isPuff.value&&!r.savedAmount))return;swipe={x:e.clientX,y:e.clientY,id:e.pointerId,key:rowKey(r)}}
+          function endRow(e,r){const s=swipe;swipe=null;if(s?.id!==e.pointerId||s.key!==rowKey(r)||Math.abs(s.y-e.clientY)>28)return;
+            if(s.x-e.clientX>38)ui.actions=s.key;else if(e.clientX-s.x>25)ui.actions=''}
+          function manage(r,action){ui.actions='';if(action==='edit'){document.getElementById(isPuff.value?'puff_amount_'+r.id:'t_amount_'+r.doseNumber)?.focus();return}
+            if(action==='note'){ui.note={key:noteKey(r),text:ui.notes[noteKey(r)]||''};return}
+            if(isPuff.value){if(!deletePuffEntry(r))return}else{r.time='';r.amount='';commitTableRowIfChanged(r)}
+            ui.selected='';tickUI();flash('Entry removed',true)}
+          function saveNote(){const n=ui.note;ui.notes[n.key]=n.text.trim();if(storeUI('notes:'+prefKey(),ui.notes)){ui.note=null;flash('Note saved')}}
+          function backNow(){ui.selected='';selectedTimelineDot.value=null;puffTimelineSelection.value=null;inspectedTimelineGhost.value=null}
+          function doUndo(){if(isPuff.value)undoPuffRows();else executeUndo();ui.toast='';ui.undo=false}
+          function historic(prof){
+            historyCacheVersion.value;const today=getTodayDateStr();
+            if(isPuff.value){const m=new Map();for(const r of puffLog.value)if(r.profile===prof&&r.date<=today)m.set(r.date,(m.get(r.date)||0)+r.count);return m}
+            const m=getProfileUsageByDate(prof,'1900-01-01',today);
+            if(!m.get(today))m.delete(today);
+            return m
+          }
+          const dailyUI=computed(()=>Array.from(historic(sheetName.value)).filter(([d,v])=>/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(v)).sort(([a],[b])=>a.localeCompare(b)));
+          const fmtUI=n=>n==null?'—':isPuff.value?+n.toFixed(1)+' Puff':formatMass(n);
+          const milestones=computed(()=>{
+            const a=dailyUI.value,m=new Map(a);let longest=0,run=0,firstWeek='',best=null;
+            for(const [d] of a){run=m.has(getDateStrOffset(1,d))?run+1:1;longest=Math.max(longest,run);
+              if(run>=7&&d<getTodayDateStr()){firstWeek ||=d;const avg=Array.from({length:7},(_,i)=>m.get(getDateStrOffset(i,d))).reduce((s,v)=>s+v,0)/7;if(!best||avg<best.avg)best={avg,d}}}
+            const mean=b=>b.reduce((s,[,v])=>s+v,0)/b.length,first=mean(a.slice(0,7)),last=mean(a.slice(-7));
+            return {first:a[0]?.[0],firstWeek,longest,best,count:a.length,summary:a.length?[fmtUI(first),fmtUI(last),first?((last/first-1)*100).toFixed(1)+'%':'—']:['—','—','—']}});
+          const trend=computed(()=>{
+            const a=dailyUI.value,m=new Map(a),end=getDateStrOffset(ui.shift*ui.history),n=ui.history||Math.max(1,1+Math.round((Date.parse(end)-Date.parse(a[0]?.[0]||end))/86400000));
+            const list=offset=>Array.from({length:n},(_,i)=>{const d=getDateStrOffset(n-1-i+offset,end);return {d,v:m.get(d)}});
+            const rows=list(0),prev=ui.history&&ui.compare?list(n):[],max=[...rows,...prev].reduce((x,r)=>Math.max(x,r.v||0),1);
+            const path=arr=>arr.map(({v},i)=>v==null?'':((arr[i-1]?.v==null?'M':'L')+(5+310*i/Math.max(1,n-1))+','+(96-v/max*88)+'h0.3')).join(' ');
+            return {rows,prev,path:path(rows),other:path(prev),n,max,unit:fmtUI(max)}});
+          function inspectTrend(e){const b=e.currentTarget.getBoundingClientRect();ui.idx=Math.max(0,Math.min(trend.value.n-1,Math.round(((e.clientX-b.left)/b.width*320-5)/310*(trend.value.n-1))))}
+          function downloadUI(data,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+          function csvUI(){downloadUI('\uFEFFDate,'+(isPuff.value?'Puff':'Grams')+'\r\n'+dailyUI.value.map(r=>r.join(',')).join('\r\n'),'daily-'+sheetName.value+'-'+getTodayDateStr()+'.csv','text/csv')}
+          const backupKey='snapshot:'+activeSubstance.id;
+          function snapshot(){const o={};for(let i=0;i<appStorage.length;i++){const k=appStorage.key(i);if(k?.startsWith('taper_')&&!SKIP_KEYS.includes(k))o[k]=appStorage.getItem(k)}
+            const at=new Date().toISOString();if(storeUI(backupKey,{at,substance:activeSubstance,v:1,data:o,extras:extraUI()}))ui.backup=at}
+          function extraUI(){let o={};for(const k of Object.keys(nativeStorage))if(k.startsWith('ui3:')&&k.includes(':'+activeSubstance.id+':')||k==='ui3:stock:'+activeSubstance.id)o[k]=nativeStorage.getItem(k);return o}
+          function exportSnapshot(){const b=readUI(backupKey,null);if(b)downloadUI(JSON.stringify(b),'snapshot-'+b.at.slice(0,10)+'.json','application/json')}
+          function checkBackup(){if(general.backup&&ui.backup.slice(0,10)!==new Date().toISOString().slice(0,10))snapshot()}
+          Vue.watch(()=>general.backup,checkBackup);
+          Vue.onMounted(()=>{paint();ui.backup=readUI(backupKey).at||'';checkBackup();setInterval(checkBackup,3600000);
+            document.addEventListener('focusin',e=>{if(e.target.matches('.dose-pill-input'))setTimeout(()=>{if(document.activeElement===e.target)e.target.scrollIntoView({block:'nearest'})},300)});
+            document.addEventListener('pointerdown',e=>{if(!e.target.closest('.dose-row-pill'))ui.actions='';
+              const b=e.target.closest('button[aria-label],button[title]');if(!b||b.closest('[data-home-tile]'))return;
+              held=setTimeout(()=>flash(b.title||b.getAttribute('aria-label')),600)});
+            for(const k of ['pointerup','pointercancel','pointermove'])document.addEventListener(k,()=>clearTimeout(held));
+            window.addEventListener('ui-sync',()=>{ui.sync=new Date().toISOString();storeUI('sync',ui.sync)})});
+          function dragStart(e){
+            if(!homeReordering.value)return;
+            const tile=e.target.closest('[data-home-tile]');if(!tile||e.button!==0||e.isPrimary===false||e.target.closest('button,input,nav,textarea,select'))return;
+            const grid=tile.parentElement,g={id:tile.dataset.homeTile,x:e.clientX,y:e.clientY,grid,pointerId:e.pointerId,scrollArea:grid.closest('.dose-container')||document.scrollingElement};
+            clearHomeGesture();homeGesture=g;
+            const begin=()=>{if(homeGesture!==g)return;
+              g.active=true;homeDragId.value=g.id;
+              try{grid.setPointerCapture(g.pointerId)}catch{}
+              g.scrollTimer=setInterval(()=>scrollHomeDrag(g),32)};
+            e.preventDefault();begin();
+          }
+          function dragMove(e){const g=homeGesture;if(!g||e.pointerId!==g.pointerId)return;
+            if(!g.active){if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>7)clearHomeGesture();return}
+            g.dragPoint={x:e.clientX,y:e.clientY};updateHomeDrop(g,e.clientX,e.clientY);stopHomeEvent(e)}
+          function dragEnd(e){const g=homeGesture;if(!g||e.pointerId!==g.pointerId||!e.isTrusted&&e.type==='pointercancel')return;
+            if(g.active){if(e.type==='pointerup'&&homeDropId)reorderHomeTiles(g.id,homeDropId);stopHomeEvent(e)}
+            clearHomeGesture()}
+          Vue.onMounted(()=>{window.addEventListener('pointermove',dragMove,true);for(const t of ['pointerup','pointercancel'])window.addEventListener(t,dragEnd,true)});
+          const stockView=computed(()=>{
+            const s=stashInfo.value,group=stashCountBothProfiles.value?'both':sheetName.value,events=ui.adjust.filter(a=>a.group===group),delta=events.reduce((sum,a)=>sum+a.delta,0);
+            const balance=Math.max(0,s.rem+delta),base=Math.max(balance,s.refillMax+events.filter(a=>a.day<s.dateStr).reduce((sum,a)=>sum+a.delta,0));
+            const totals={},profiles={},q=ui.q.toLowerCase();
+            const history=s.purchases.filter(p=>[p.dateStr,p.amount,p.cost,p.currency].join(' ').toLowerCase().includes(q));
+            for(const p of s.purchases){if(p.cost==null)continue;const k=p.dateStr.slice(0,7)+' · '+p.currency;totals[k]=(totals[k]||0)+p.cost}
+            const month=Object.entries(totals).reverse().map(([key,v])=>({key,v,pct:100*v/Math.max(1,...Object.entries(totals).filter(([k])=>k.slice(7)===key.slice(7)).map(([,x])=>x))}));
+            if(stashCountBothProfiles.value&&s.visible){const today=getTodayDateStr(),start=stashRange.value==='All'?s.purchases[0].dateStr:getDateStrOffset(parseInt(stashRange.value)-1,today);
+              for(const p of ['Zoli','Kori'])profiles[p]=[...getProfileUsageByDate(p,start,today).values()].reduce((a,b)=>a+b,0)}
+            const days=s.daysLast!=null&&s.rem>0?Math.round(s.daysLast*balance/s.rem*10)/10:null;
+            return {group,events,balance,base,month,history,profiles,days,date:delta?(days==null?'':getDateStrOffset(-Math.ceil(days))):s.depletionDate}
+          });
+          function correctStock(){const n=Number(ui.measure.trim().replace(',','.'));if(!/^\d+([.,]\d+)?$/.test(ui.measure.trim())||!Number.isFinite(n))return flash('Enter grams');
+            const s=stockView.value,items=[...ui.adjust,{day:getTodayDateStr(),group:s.group,delta:n-s.balance,measured:n,at:Date.now()}];
+            if(storeUI('stock:'+activeSubstance.id,items)){ui.adjust=items;ui.measure='';flash('Inventory count saved')}}
+
+ function unitsUI(text){return String(text??'—').split(/(ng\/mL|ng\/ml|mg\/h|g\/h|mg|Puff|%|g|h|m)(?=\s|$)/g)}
+ const symbols={"chart": "M4 20V12M12 20V4M20 20V9", "line": "M3 19V4M3 19H22M6 14L11 9L15 12L22 5", "grid": "M3 3H21V21H3ZM9 3V21M15 3V21M3 9H21M3 15H21", "calendar": "M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M7 14H8M12 14H13M17 14H18M7 17H8M12 17H13", "spread": "M6 3V7M4 7H8V15H4ZM6 15V21M17 4V10M15 10H19V18H15ZM17 18V21", "moon": "M21 13A9 9 0 1 1 11 3A8 8 0 0 0 21 13Z", "sun": "M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12 M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5", "screen": "M2 4H22V18H2ZM12 18V21M8 21H16", "plus": "M5 12H19M12 5V19", "edit": "M3 21L4 16L17 3L21 7L8 20ZM14 6L18 10", "trash": "M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17", "note": "M4 3H20V15L14 21H4ZM14 21V15H20M8 8H16M8 12H13", "box": "M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M8 5L16 10", "leaf": "M4 20L16 8M6 18Q0 3 21 3Q21 23 6 18Z", "drop": "M12 2Q5 11 5 15A7 7 0 0 0 19 15Q19 11 12 2Z", "star": "M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z", "circle": "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12Z", "users": "M15 8A4 4 0 1 1 7 8A4 4 0 1 1 15 8M3 21Q3 15 11 15T19 21M18 4Q23 8 18 12M20 15L22 19", "sliders": "M3 7H9M9 4V10M13 7H21M3 17H13M17 14V20M17 17H21", "bell": "M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM10 21H14", "db": "M3 6C3 1 21 1 21 6S3 11 3 6V18C3 23 21 23 21 18V6M3 12C3 17 21 17 21 12", "up": "M12 16V3M7 8L12 3L17 8M4 16V21H20V16", "down": "M12 3V16M7 11L12 16L17 11M4 16V21H20V16", "retry": "M3 10A9 9 0 1 1 5 18M3 4V10H9", "copy": "M9 9H21V21H9ZM15 6V3H3V15H6", "pause": "M8 4V20M16 4V20", "minus": "M5 12H19", "reset": "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"};
           return {
+ unitsUI,symbols,prefs,general,ui,shortDate,tabNames,tileNames,hideTile,resetUI,dragStart,linkDot,rowKey,noteKey,rowTap,startRow,endRow,manage,saveNote,doUndo,backNow,trend,milestones,fmtUI,inspectTrend,csvUI,snapshot,exportSnapshot,stockView,correctStock,flash,
             appUpdateAvailable, appReloading, appUpdateStatus, reloadAppUpdate,
             homeTiles, homeTimelineTime, homeTimelineMinute, homeGhostTotal, puffHomeGhostCount, homeDoseActivePreview, puffDraftActivePreview, homeTimelineActiveAmount, homeTimelineTitle, homeAwake, homeActiveSummary, homeActivePeak, homeActiveAvgExceeded, homeActiveMaxExceeded, homeActiveOnTarget, puffHomeActiveSummary, puffHomeTiles, puffHomeActiveAmount, puffHomeActiveText, homeTileOrder, homeReordering, homeDragId, homeDropIds,
             onHomePointerDown, onHomePointerMove, onHomePointerUp, onHomePointerCancel,
@@ -14694,9 +15013,9 @@
             currentCap, currentRecRate, currentMaxDoses, currentHalfLife, maxQuitDays, settingsQuitDateText, onQuitDaysInput, syncQuitDaysFromStep, setDropMode,
             stashInfo, showStashView, stashForm, stashToday, canSaveStash, resetStashForm, saveStashPurchase, stashEntryCost, stashCountBothProfiles, toggleStashCountBothProfiles, stashEditingId, beginStashEdit, deleteStashPurchase, stashPane, onStashWheel, openStashPurchases, openStashPurchaseForm, backStashPane, stashRange, setStashRange,
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
-            timelineHalfLifePath, dailyLimitReached, sliderValue, sliderReadout, sliderDeficit, sliderComparison, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
+            timelineHalfLifePath, dailyLimitReached, sliderValue, sliderReadout, sliderDeficit, sliderComparison, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, estimatedEndOfDayTotal, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
-            peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
+            measureSpread, peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, visibleInspectedGhost, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
