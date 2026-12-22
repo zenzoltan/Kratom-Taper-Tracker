@@ -8027,11 +8027,23 @@
               samples.push({ x: (m / 1440) * 100, lvl });
             }
             let projSamples=null;
-            if(draft){
-              const rows=[...combined,draft],ps=new Set();
-              for(let m=0;m<=1440;m+=15)if(m>=draft._mins)ps.add(m);
-              for(const off of [0,5,10,15,20,ABSORPTION_MIN]){const t=draft._mins+off;if(t<=1440)ps.add(t);}
-              projSamples=Array.from(ps).sort((a,b)=>a-b).map(m=>({x:(m/1440)*100,lvl:calcActiveLevelAtMinute(rows,m,hl)}));
+            const ghostRows = (useActiveTracking && homeFutureScrub.value && !isUserModified.value)
+              ? ghostTimelineDots.value.filter(g => g.pinned && g.amtNum > 0 && typeof g.minute === 'number').map(g => ({ _mins: g.minute, time: g.time, amount: String(g.amtNum) }))
+              : [];
+            const extraRows = [...ghostRows, ...(draft ? [draft] : [])];
+            if (extraRows.length > 0) {
+              const rows = [...combined, ...extraRows];
+              const projStart = Math.min(...extraRows.map(d => d._mins));
+              const ps = new Set();
+              ps.add(projStart);
+              for (let m = 0; m <= 1440; m += 15) if (m >= projStart) ps.add(m);
+              for (const d of extraRows) {
+                for (const off of [0, 5, 10, 15, 20, ABSORPTION_MIN]) {
+                  const t = d._mins + off;
+                  if (t >= projStart && t <= 1440) ps.add(t);
+                }
+              }
+              projSamples = Array.from(ps).sort((a, b) => a - b).map(m => ({ x: (m / 1440) * 100, lvl: calcActiveLevelAtMinute(rows, m, hl) }));
             }
             if (hasCarryover) {
               for (const d of prevShifted) {
@@ -13938,21 +13950,16 @@
             return Math.round((g-avg)*scale)/scale;
           });
           // ===== Token bucket (primary dose model) =====
-          // Budget refills continuously, 24h a day, at R = D/1440 per minute,
-          // where D is the planned daily total (rate x (16 + buffer) hours).
+          // Budget refills at the waking-hour rate R = rate/60 per minute.
           // No midnight reset: only the refill rate steps down per day.
           // Storage is cap: a single suggestion never exceeds the per-dose cap,
           // and taking a full dose immediately resets the balance to 0 so
           // back-to-back full doses cannot happen right after waking.
-          // Guarantee: in any window [t1,t2] intake <= storage + integral(R dt),
-          // so the long-run daily total equals D and falls whenever D falls.
           const refillRateDraft = ref(null);
           const refillRateSettingDisplay = computed(() => {
             if (refillRateDraft.value !== null) return refillRateDraft.value;
             const rate = parseFloat(String(settingsForm.rate || '').replace(',', '.')) || 0;
-            const buf = getBufferHoursForDay(sheetName.value, activeDayType.value);
-            const rPerHour = (rate * (16 + buf)) / 24;
-            return formatDisplayAmountStr(rPerHour.toFixed(2));
+            return formatDisplayAmountStr(rate.toFixed(2));
           });
           const beginRefillRateEdit = (e) => {
             refillRateDraft.value = refillRateSettingDisplay.value;
@@ -13964,9 +13971,7 @@
             const num = parseFloat(clean);
             if (!Number.isFinite(num) || num < 0) return;
             const rGramsPerHour = isMg.value ? num / 1000 : num;
-            const buf = getBufferHoursForDay(sheetName.value, activeDayType.value);
-            const mappedRate = (rGramsPerHour * 24) / (16 + buf);
-            settingsForm.rate = mappedRate.toFixed(4).replace(/\.?0+$/, '') || '0';
+            settingsForm.rate = rGramsPerHour.toFixed(4).replace(/\.?0+$/, '') || '0';
             syncQuitDaysFromStep();
             autoSaveSettings('rate');
           };
@@ -13990,8 +13995,13 @@
             let source = 'today';
 
             if (rows.length > 0 && dayTotal > 0) {
-              // Calibrate R directly to the actual daily total (total / 24).
-              rPerHour = dayTotal / 24;
+              const wakeM = parseTimeToMinutes((wakeTime.value || stats.value?.wakeTime || '').trim()) ?? parseTimeToMinutes(rows[0].time);
+              const awakeRows = wakeM !== null ? rows.filter(d => parseTimeToMinutes(d.time) >= wakeM) : rows;
+              const useRows = awakeRows.length > 0 ? awakeRows : rows;
+              const awakeTotal = useRows.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+              const lastM = parseTimeToMinutes(useRows[useRows.length - 1].time);
+              const awakeH = (wakeM !== null && lastM !== null && lastM > wakeM) ? (lastM - wakeM) / 60 : 0;
+              rPerHour = awakeH >= 1 ? (awakeTotal / awakeH) : (dayTotal / dayHours);
             } else {
               const totals = [];
               for (let k = 1; k <= 7; k++) {
@@ -14007,11 +14017,11 @@
                 return;
               }
               const avgDaily = totals.reduce((a, b) => a + b, 0) / totals.length;
-              rPerHour = avgDaily / 24;
+              rPerHour = avgDaily / dayHours;
               source = `${totals.length}d avg`;
             }
 
-            const mappedRate = Math.ceil(((rPerHour * 24) / dayHours) * 10000) / 10000;
+            const mappedRate = Math.ceil(rPerHour * 10000) / 10000;
             settingsForm.rate = mappedRate.toFixed(4).replace(/\.?0+$/, '') || '0';
             refillRateDraft.value = null;
             syncQuitDaysFromStep();
@@ -14036,7 +14046,7 @@
             }
 
             const finalDaily = mappedRate * dayHours;
-            const parts = [`${formatRate(finalDaily / 24)} (${formatMass(finalDaily)}/d)`];
+            const parts = [`${formatRate(mappedRate)} (${formatMass(finalDaily)}/d)`];
             if (avgVal !== null) parts.push(`Avg ${formatMass(avgVal)}`);
             if (peakVal !== null) parts.push(`Max ${formatMass(peakVal)}`);
             calibrateFeedback.value = `${parts.join(' · ')} · ${source}`;
@@ -14062,14 +14072,16 @@
                   .slice()
                   .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
                 if (valid.length > 0) {
-                  const total = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
                   const wakeM = parseTimeToMinutes((pd.wakeTime || '').trim()) ?? parseTimeToMinutes(valid[0].time);
-                  const lastM = parseTimeToMinutes(valid[valid.length - 1].time);
+                  const awakeRows = wakeM !== null ? valid.filter(d => parseTimeToMinutes(d.time) >= wakeM) : valid;
+                  const useRows = awakeRows.length > 0 ? awakeRows : valid;
+                  const awakeTotal = useRows.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+                  const lastM = parseTimeToMinutes(useRows[useRows.length - 1].time);
                   const awakeH = (wakeM !== null && lastM !== null && lastM > wakeM) ? (lastM - wakeM) / 60 : 0;
                   if (awakeH >= 1) {
-                    rates.push(total / awakeH);
-                  } else if (total > 0) {
-                    rates.push(total / 16);
+                    rates.push(awakeTotal / awakeH);
+                  } else if (awakeTotal > 0) {
+                    rates.push(awakeTotal / dayHours);
                   }
                 }
               }
@@ -14096,7 +14108,7 @@
               syncQuitDaysFromStep();
               autoSaveSettings('rate');
               const finalDaily = mappedRate * dayHours;
-              parts.push(`${formatRate(finalDaily / 24)} (${formatMass(finalDaily)}/d)`);
+              parts.push(`${formatRate(mappedRate)} (${formatMass(finalDaily)}/d)`);
             }
 
             if (activeAvgs.length) {
@@ -14125,7 +14137,7 @@
             const dt = isCurrent ? activeDayType.value : normalizeDayType(profile, ds, data?.dayType);
             const rate = Math.max(0, Number(getDailyTargetRate(ds, profile, dt)) || 0);
             const daily = rate * (16 + getBufferHoursForDay(profile, dt));
-            return { data, daily };
+            return { data, rate, daily };
           };
           const tokenContext = computed(() => {
             historyCacheVersion.value; settingsVersion.value;
@@ -14134,7 +14146,7 @@
             for (let k = TOKEN_LOOKBACK_DAYS; k >= 0; k--) {
               const ds = TaperCore.dsOf(base - k);
               const plan = tokenDayPlan(ds, k === 0, k);
-              days.push({ start: (base - k) * 1440, daily: plan.daily, perMin: plan.daily / 1440 });
+              days.push({ start: (base - k) * 1440, daily: plan.daily, perMin: plan.rate / 60 });
               if (k > 0 && plan.data && Array.isArray(plan.data.allDoses)) {
                 for (const d of plan.data.allDoses) {
                   const m = parseTimeToMinutes(d.time), a = getParsedAmount(d.amount);
