@@ -3962,9 +3962,12 @@
                 @blur="finishActiveTargetEdit(kind,$event)" @keydown.enter.prevent="$event.target.blur()">
             </div>
           </div>
-          <div v-if="useActiveTracking" class="settings-toggle-row">
-            <label style="margin: 0;">Calibrate R<span v-if="calibrateFeedback" style="display:block;font-size:10px;color:#81c784;text-transform:none;letter-spacing:0;margin-top:2px;">{{ calibrateFeedback }}</span></label>
-            <button type="button" class="settings-toggle-btn" @click="calibrateForToday">Calibrate for today</button>
+          <div v-if="useActiveTracking" class="settings-toggle-row" style="flex-wrap:wrap;gap:6px;">
+            <label style="margin: 0;flex:1 1 auto;">Calibrate<span v-if="calibrateFeedback" style="display:block;font-size:10px;color:#81c784;text-transform:none;letter-spacing:0;margin-top:2px;">{{ calibrateFeedback }}</span></label>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" class="settings-toggle-btn" @click="calibrateForToday">Today</button>
+              <button type="button" class="settings-toggle-btn" @click="calibrateForLastWeek">Last week</button>
+            </div>
           </div>
           <div v-if="useActiveTracking && activeMaxTarget!==null && activeLevelTarget!==null && activeMaxTarget<activeLevelTarget" class="stash-meta" style="margin:0 0 8px;color:#ffb74d">
             Max is below avg.
@@ -14039,6 +14042,80 @@
             calibrateFeedback.value = `${parts.join(' · ')} · ${source}`;
             setTimeout(() => { if (calibrateFeedback.value) calibrateFeedback.value = ''; }, 5000);
           };
+          const calibrateForLastWeek = () => {
+            const todayStr = getTodayDateStr();
+            const profile = sheetName.value;
+            const dt = activeDayType.value;
+            const buf = getBufferHoursForDay(profile, dt);
+            const dayHours = 16 + buf;
+            const rates = [];
+            const activeAvgs = [];
+            const activePeaks = [];
+
+            for (let k = 1; k <= 7; k++) {
+              const ds = getDateStrOffset(k, todayStr);
+              let pd = safeStorageGet(`taper_fast_cache_v24_${profile}_${ds}`, true);
+              if (k === 1 && (!pd || !pd.found) && prevDayStats.value && prevDayStats.value.dateStr === ds) pd = prevDayStats.value;
+              if (pd && Array.isArray(pd.allDoses)) {
+                const valid = pd.allDoses
+                  .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+                  .slice()
+                  .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+                if (valid.length > 0) {
+                  const total = valid.reduce((s, d) => s + getParsedAmount(d.amount), 0);
+                  const wakeM = parseTimeToMinutes((pd.wakeTime || '').trim()) ?? parseTimeToMinutes(valid[0].time);
+                  const lastM = parseTimeToMinutes(valid[valid.length - 1].time);
+                  const awakeH = (wakeM !== null && lastM !== null && lastM > wakeM) ? (lastM - wakeM) / 60 : 0;
+                  if (awakeH >= 1) {
+                    rates.push(total / awakeH);
+                  } else if (total > 0) {
+                    rates.push(total / 16);
+                  }
+                }
+              }
+              const s = activeDaySummary(ds);
+              if (s && Number.isFinite(s.average) && s.average > 0) activeAvgs.push(s.average);
+              if (s && Number.isFinite(s.peak) && s.peak > 0) activePeaks.push(s.peak);
+            }
+
+            if (!rates.length && !activeAvgs.length) {
+              calibrateFeedback.value = 'No last-week data found';
+              setTimeout(() => { if (calibrateFeedback.value) calibrateFeedback.value = ''; }, 5000);
+              return;
+            }
+
+            const date = doseDate.value || todayStr;
+            const effectiveDate = getEffectiveDateForMode(date, getModeSettings(profile, dt, date));
+            const parts = [];
+
+            if (rates.length) {
+              const avgRate = rates.reduce((a, b) => a + b, 0) / rates.length;
+              const mappedRate = Math.ceil(avgRate * 10000) / 10000;
+              settingsForm.rate = mappedRate.toFixed(4).replace(/\.?0+$/, '') || '0';
+              refillRateDraft.value = null;
+              syncQuitDaysFromStep();
+              autoSaveSettings('rate');
+              const finalDaily = mappedRate * dayHours;
+              parts.push(`${formatRate(finalDaily / 24)} (${formatMass(finalDaily)}/d)`);
+            }
+
+            if (activeAvgs.length) {
+              const avgVal = Math.ceil((activeAvgs.reduce((a, b) => a + b, 0) / activeAvgs.length) * 100) / 100;
+              activeTargetDraft.avg = null;
+              queueDoseMeta(activeGoalPrefix('avg', profile, dt) + date, { anchor: { date, effectiveDate, amount: avgVal } });
+              parts.push(`Avg ${formatMass(avgVal)}`);
+            }
+
+            if (activePeaks.length) {
+              const peakVal = Math.ceil((activePeaks.reduce((a, b) => a + b, 0) / activePeaks.length) * 100) / 100;
+              activeTargetDraft.max = null;
+              queueDoseMeta(activeGoalPrefix('max', profile, dt) + date, { anchor: { date, effectiveDate, amount: peakVal } });
+              parts.push(`Max ${formatMass(peakVal)}`);
+            }
+
+            calibrateFeedback.value = `${parts.join(' · ')} · ${Math.max(rates.length, activeAvgs.length)}d rate`;
+            setTimeout(() => { if (calibrateFeedback.value) calibrateFeedback.value = ''; }, 5000);
+          };
 
           const TOKEN_LOOKBACK_DAYS = 3;
           const tokenDayPlan = (ds, isCurrent, k) => {
@@ -14627,7 +14704,7 @@
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
-            refillRateSettingDisplay, beginRefillRateEdit, onRefillRateInput, finishRefillRateEdit, calibrateForToday, calibrateFeedback,
+            refillRateSettingDisplay, beginRefillRateEdit, onRefillRateInput, finishRefillRateEdit, calibrateForToday, calibrateForLastWeek, calibrateFeedback,
             isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffDraftSuggestedTime, puffDraftTimeHint, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, puffIsDragging, clearPuffResetTimer, schedulePuffAutoReset, onPuffMainInput, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffThcReferenceEnabled, puffTimelineLevelAt, puffTimelineSelectedLevelText, formatPuffTimelineLevel, puffTimelineActiveText, puffTimelineActiveAmount, puffTimelineActiveTitle, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
