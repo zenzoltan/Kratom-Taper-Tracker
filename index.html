@@ -3031,6 +3031,12 @@
       .weekday-col[aria-pressed=true] .weekday-fill{outline:1px solid currentColor;outline-offset:2px}
       .weekday-col[role=button]{cursor:pointer}
       @media(max-width:365px){#app .stat-tile{padding-inline:6px}#app .stat-tile.timeline-card{padding:0}#app .stat-tile .stat-tile-label{font-size:9px}#app .stat-tile-value{font-size:13px}.pair strong{font-size:13px}.facts{font-size:10px}.stats-grid .dose-row-pill{grid-template-columns:24px minmax(0,1fr) 46px minmax(0,1fr) 50px;gap:4px}}
+          .stats-chart-panel:has(.spread-panel){padding-inline:0;min-width:0}
+      .stats-patterns-panel:has(.spread-panel),.spread-panel,.spread-viewport{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+      .spread-viewport{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+      .spread-panel .peak-header-top{flex-wrap:wrap;gap:4px}
+      .spread-panel .dose-spread-header-value{margin-left:auto}
+      .spread-panel .dose-spread-interactive-chart{max-width:none;height:178px}
     </style>
   </head>
   <body>
@@ -4660,27 +4666,27 @@
             </div>
 
             <!-- Page 2: Dose Spread Candlestick (Min / Avg / Max) -->
-            <div v-else-if="patternsPage === 2" class="mini-svg-box">
+            <div v-else-if="patternsPage === 2" class="mini-svg-box spread-panel">
               <div class="peak-header-top" style="margin-bottom: 6px;">
                 <span class="peak-title">Daily dose spread (Min · Avg · Max)</span>
                 <span v-if="doseRangeCandles.hasData" class="peak-title dose-spread-header-value">{{ selectedSpreadBar ? selectedSpreadBar.date : 'Last cap: ' + formatMass(doseRangeCandles.capRef) }}</span>
               </div>
               <div v-if="!doseRangeCandles.hasData" class="chart-empty" style="padding: 16px 0;">{{ doseSpreadLoading || historyLoading ? 'Loading...' : 'No dose data in period.' }}</div>
-              <div v-else style="overflow-x: auto;">
-              <svg class="dose-spread-interactive-chart" :viewBox="'0 0 ' + doseRangeCandles.width + ' 96'" width="100%" height="96" :style="{ display: 'block', minWidth: doseRangeCandles.width > 280 ? doseRangeCandles.width + 'px' : '0', cursor: 'crosshair' }" @click.stop="onSpreadChartClick">
-                <line x1="28" :y1="doseRangeCandles.capY" :x2="doseRangeCandles.width - 8" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.75" />
-                <text x="24" y="13" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMaxLbl }}</text>
-                <text x="24" y="74" fill="#777" font-size="8" text-anchor="end">{{ doseRangeCandles.yMinLbl }}</text>
+              <div v-else class="spread-viewport" :ref="measureSpread">
+              <svg class="dose-spread-interactive-chart" :viewBox="'0 0 ' + doseRangeCandles.width + ' 178'" width="100%" height="178" :style="{ display: 'block', width: doseRangeCandles.width + 'px', cursor: 'crosshair' }" @click.stop="onSpreadChartClick">
+                <line x1="35" :y1="doseRangeCandles.capY" :x2="doseRangeCandles.width - 8" :y2="doseRangeCandles.capY" :stroke="greenMain" stroke-width="1" stroke-dasharray="3,3" opacity="0.75" />
+                <text x="30" y="16" fill="var(--secondary)" font-size="10" text-anchor="end">{{ doseRangeCandles.yMaxLbl }}</text>
+                <text x="30" y="151" fill="var(--secondary)" font-size="10" text-anchor="end">{{ doseRangeCandles.yMinLbl }}</text>
                 <g v-for="c in doseRangeCandles.bars" :key="c.date" role="button" tabindex="0"
                   :aria-label="c.date + ': Min ' + formatMass(c.minA) + ', Avg ' + formatMass(c.avgA) + ', Max ' + formatMass(c.maxA)"
                   :aria-pressed="selectedSpreadBar?.date === c.date"
                   @keydown.enter.prevent.stop="selectSpreadDate(c.date)" @keydown.space.prevent.stop="selectSpreadDate(c.date)">
-                  <line v-if="selectedSpreadBar?.date === c.date" :x1="c.x" y1="8" :x2="c.x" y2="78" :stroke="themeMode === 'light' ? '#555' : '#bbb'" stroke-width="1" stroke-dasharray="2,2"/>
+                  <line v-if="selectedSpreadBar?.date === c.date" :x1="c.x" y1="8" :x2="c.x" y2="154" :stroke="themeMode === 'light' ? '#555' : '#bbb'" stroke-width="1" stroke-dasharray="2,2"/>
                   <line :x1="c.x" :y1="c.maxY" :x2="c.x" :y2="c.minY" :stroke="c.overCap ? '#ef5350' : '#5EA8F0'" stroke-width="3.2" stroke-linecap="round" opacity="0.78" />
                   <circle :cx="c.x" :cy="c.avgY" r="3.2" :fill="c.overCap ? '#ef5350' : (themeMode === 'light' ? '#1c1c1e' : '#ffffff')" />
 
                 </g>
-                <text v-for="tick in doseRangeCandles.ticks" :key="tick.date" :x="tick.x" y="90" fill="#777" font-size="8" text-anchor="middle">{{ tick.label }}</text>
+                <text v-for="tick in doseRangeCandles.ticks" :key="tick.date" :x="tick.x" y="172" fill="var(--secondary)" font-size="10" text-anchor="middle">{{ tick.label }}</text>
               </svg>
               </div>
               <div v-if="doseRangeCandles.hasData" class="mini-svg-meta dose-spread-readout"
@@ -13546,6 +13552,20 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
 
           // Dose spread uses the same date window as Statistics, or seven days ending
           // on the selected Home date for the Average tile.
+          const spreadWidth=ref(300);
+          let spreadObserver,spreadElement;
+          const measureSpread=el=>{
+            if(el===spreadElement)return;
+            spreadObserver?.disconnect();
+            spreadElement=el;
+            if(!el)return;
+            const update=()=>{if(el===spreadElement && el.clientWidth) spreadWidth.value=el.clientWidth};
+            update();
+            if(typeof ResizeObserver!=='undefined'){
+              spreadObserver=new ResizeObserver(update);
+              spreadObserver.observe(el);
+            }
+          };
           const buildDoseSpread = (dates, filter = 'all', wide = false) => {
             historyCacheVersion.value;
             settingsVersion.value;
@@ -13573,16 +13593,16 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
             const capRef = wide ? last.cap : currentCap.value;
             const yMax = Math.max(capRef * 1.12, ...barsRaw.map(b => b.maxA * 1.08), 0.5);
             const yMin = Math.max(0, Math.min(capRef, ...barsRaw.map(b => b.minA)) * 0.85);
-            const yTop = 10, yBot = 74;
+            const yTop = 12, yBot = 148;
             const toY = v => yBot - ((v - yMin) / Math.max(0.01, yMax - yMin)) * (yBot - yTop);
-            const width = wide && dates.length > 31 ? Math.max(280, 64 + (dates.length - 1) * 9) : 280;
+            const width = Math.max(spreadWidth.value, dates.length > 31 ? 64 + (dates.length - 1) * 9 : 0);
             const xStart = 44, xEnd = width - 20;
             const xFor = i => (dates.length === 1 ? (xStart+xEnd)/2 : xStart + i/(dates.length-1)*(xEnd-xStart)).toFixed(1);
             const bars = barsRaw.map(b => ({
               ...b, x: xFor(b.index),
               minY: toY(b.minA).toFixed(1), maxY: toY(b.maxA).toFixed(1), avgY: toY(b.avgA).toFixed(1)
             }));
-            const tickStep = dates.length <= 7 ? 1 : Math.max(1, Math.ceil(39 / ((xEnd - xStart) / Math.max(1, dates.length - 1))));
+            const tickStep = dates.length <= 7 ? 1 : Math.max(1, Math.ceil(43 / ((xEnd - xStart) / Math.max(1, dates.length - 1))));
             const ticks = dates.map((date,i) => ({date, i, x: xFor(i), label: dates.length <= 7 ? date.slice(8) : date.slice(5)}))
               .filter(t => t.i === dates.length - 1 || (t.i % tickStep === 0 && dates.length - 1 - t.i >= tickStep));
             return { hasData: true, bars, ticks, width, capRef, capY: toY(capRef).toFixed(1),
@@ -13604,7 +13624,7 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
               const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
               x=p.matrixTransform(svg.getScreenCTM().inverse()).x;
             } catch (_) {
-              const r=svg.getBoundingClientRect(), scale=Math.min(r.width/chart.width,r.height/96);
+              const r=svg.getBoundingClientRect(), scale=Math.min(r.width/chart.width,r.height/178);
               if (!(scale>0)) return;
               x=(e.clientX-r.left-(r.width-chart.width*scale)/2)/scale;
             }
@@ -14956,7 +14976,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             showCalendarModal, calendarMonthLabel, calendarMonthData, openCalendarModal, shiftCalendarMonth, resetCalendarMonth, selectCalendarDate,
             timelineHalfLifePath, dailyLimitReached, sliderValue, sliderReadout, sliderDeficit, sliderComparison, sliderCanSave, activeSuggestion, activeSuggestionShown, activeOverShown, activeOverExcess, doseInputFocused, timelineActiveAmount, timelineActiveTitle, useActiveTracking, activeLevelText, activeLevelTarget, activeMaxTarget, activePlanDisplay, activeGap, activeGapDisplay, activeAvgExceeded, activeMaxExceeded, activeTargetSettingDisplay, beginActiveTargetEdit, onActiveTargetInput, finishActiveTargetEdit, activeRowText, activeTodaySummary, activePrevious7, activeTrackingBaseline, activeDailyGramTarget, activeOnTarget, activeRangeSummary, activeProgressSummary, activeProgress30d, cleanCounter, heatmapCells, heatmapSummary, jumpToHeatmapDate, patternStats,
             patternsPage, setPatternsPage, selectedPeakCell, selectedSpreadBar, selectSpreadDate, onSpreadChartClick,
-            peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
+            measureSpread, peakUsageMatrix, dailyPacingChart, pacingSelection, onPacingPointerDown, onPacingPointerMove, onPacingPointerEnd, pacingDayOffset, pacingDate, pacingIsToday, shiftPacingDay, resetPacingDay, pacingLoading, doseRangeCandles, doseSpreadLoading,
             softHoldSuggestion, applySoftHold2Days, dismissSoftHold, rollingConsistency30d, getParsedAmount, actualDayRate, rateColor, isAmountNegative, isDraggingDose, doseFillPercent, doseFillColor, doseFillStrong, doseFillHighContrast, liveAwake, targetBedtimeText, liveElapsed, elapsedCountdown, preview,
             timelineAwakeWindow, timelineWakePosition, timelineZeroDebtPosition, timelineCapReachedPosition, timelineNextMaxPosition, doseTargetTimeline, timelineNowPosition, timelineDots, ghostTimelineDots, visibleInspectedGhost, timelineHourLabels,
             selectedTimelineDot, activeSelectedDot, getTimelineDotReadoutColor, selectTimelineDot, timelineScrubPercent, timelineScrubTime, isScrubbingPast, onTimelinePointerDown, onTimelinePointerMove, onTimelinePointerUp,
