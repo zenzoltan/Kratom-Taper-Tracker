@@ -14849,7 +14849,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             if(showStatsModal.value)Object.assign(prefs,{metric:activeStatsMetric.value,page:patternsPage.value,range:activeStatsRange.value,offset:statsPeriodOffset.value,lines:{...chartLines},metrics:{...activeStatsMetrics}})});
           const hideTile=id=>{prefs.hidden=prefs.hidden.includes(id)?prefs.hidden.filter(x=>x!==id):[...prefs.hidden,id]};
           const resetUI=()=>{prefs.hidden=[];prefs.order=[...defaultHomeOrder];restoreLayout();flash('Layout reset')};
-          const shortDate=computed(()=>new Date(doseDate.value+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',...(doseDate.value.slice(0,4)!==getTodayDateStr().slice(0,4)?{year:'2-digit'}:{})}));
+          const shortDate=computed(()=>new Date(doseDate.value+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(doseDate.value.slice(0,4)!==getTodayDateStr().slice(0,4)?{year:'2-digit'}:{})}));
           const rowKey=r=>doseDate.value+'|'+(isPuff.value?'p'+r.id:'g'+r.doseNumber);
           const noteKey=r=>doseDate.value+'|'+(isPuff.value?'p'+r.id:'g'+(r.savedTime||r.time)+'/'+(r.savedAmount||r.amount));
           function rowTap(r){if(!r?.time||homeReordering.value||ui.actions)return;ui.selected=rowKey(r);
