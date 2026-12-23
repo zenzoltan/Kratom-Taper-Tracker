@@ -14479,6 +14479,18 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             if (start === null) return null;
             const cap = capOverride !== null ? capOverride : currentCap.value;
             if (!(cap > 0)) return 0;
+            const maxT = activeMaxTarget.value;
+            const hl = currentHalfLife.value;
+            if (maxT !== null && hl > 0) {
+              const rows = [
+                ...getPrevDayShiftedDoses(doseDate.value),
+                ...(prior || []).filter(d => d.hasData !== false && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+                  .map(d => ({ time: d.time, amount: String(getParsedAmount(d.amount)), _mins: parseTimeToMinutes(d.time) }))
+              ];
+              const lvlAtPeak = calcActiveLevelAtMinute(rows, start + ABSORPTION_MIN, hl);
+              const vMax = Math.min(cap, maxT - lvlAtPeak);
+              return Math.max(0, Math.floor(vMax * 100 + 1e-9) / 100);
+            }
             const v = Math.min(cap, tokenBalanceAt(start, prior, capOverride).balance);
             return Math.max(0, Math.floor(v * 100 + 1e-9) / 100);
           }
