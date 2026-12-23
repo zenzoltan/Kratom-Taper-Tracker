@@ -4076,19 +4076,19 @@
           </div>
 <div v-if="useActiveTracking" class="modal-section">
             <div class="slider-header">
-              <label for="settingsSpeedSlider" style="margin: 0;">Speed</label>
-              <span class="slider-value">{{ formatRate(parseFloat(String(settingsForm.rate || '0').replace(',', '.')) || 0) }}</span>
+              <label for="settingsSpeedSlider" style="margin: 0;">Refill time</label>
+              <span class="slider-value">{{ refillTimeDisplay }}</span>
             </div>
             <input
               type="range"
               id="settingsSpeedSlider"
               class="settings-slider"
-              :style="{ '--slider-pct': Math.min(100, Math.max(0, (((parseFloat(String(settingsForm.rate || '0').replace(',', '.')) || 0) - 0.1) / 3.9) * 100)) + '%' }"
-              min="0.1"
-              max="4"
-              step="0.01"
-              :value="parseFloat(String(settingsForm.rate || '0').replace(',', '.')) || 0.1"
-              @input="settingsForm.rate = Number($event.target.value).toFixed(2); syncQuitDaysFromStep(); autoSaveSettings('rate')"
+              :style="{ '--slider-pct': Math.min(100, Math.max(0, ((refillMinutesSetting - 90) / 630) * 100)) + '%' }"
+              min="90"
+              max="720"
+              step="1"
+              :value="refillMinutesSetting"
+              @input="onRefillMinutesInput($event.target.value)"
             >
           </div>
           <details><summary>Advanced</summary>          <div v-if="useActiveTracking" class="modal-inputs-row">
@@ -14282,6 +14282,26 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             syncQuitDaysFromStep();
             autoSaveSettings('rate');
           };
+          const refillMinutesSetting = computed(() => {
+            const cap = parseFloat(String(settingsForm.max || '0').replace(',', '.')) || currentCap.value || 0;
+            const rate = parseFloat(String(settingsForm.rate || '0').replace(',', '.')) || 0;
+            if (!(cap > 0) || !(rate > 0)) return 210;
+            return Math.min(720, Math.max(90, Math.round((cap / rate) * 60)));
+          });
+          const refillTimeDisplay = computed(() => {
+            const mins = refillMinutesSetting.value;
+            const h = Math.floor(mins / 60), m = mins % 60;
+            return h > 0 ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m + 'm';
+          });
+          const onRefillMinutesInput = (val) => {
+            const mins = Math.min(720, Math.max(90, Math.round(Number(val) || 210)));
+            const cap = parseFloat(String(settingsForm.max || '0').replace(',', '.')) || currentCap.value || 0;
+            if (!(cap > 0)) return;
+            settingsForm.rate = (cap / (mins / 60)).toFixed(4).replace(/\.?0+$/, '') || '0';
+            refillRateDraft.value = null;
+            syncQuitDaysFromStep();
+            autoSaveSettings('rate');
+          };
           const finishRefillRateEdit = () => {
             refillRateDraft.value = null;
           };
@@ -15192,7 +15212,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             showOnboarding, obForm, skipOnboarding, finishOnboarding, landingState, setLanding,
             activeSubstance, isCustomSubstance, substanceList, showSubstances, newSubstanceName, substanceError, openSubstances, switchSubstance, addSubstance, stashGoalDate, setStashGoalDate, stashGoal, applyStashGoalTargets, stashGoalFeedback,
             themeMode, setThemeMode, greenMain, greenSoft, estBlue, unitMode, setUnitMode, isMg, unitLabel, rateUnitLabel,
-            refillRateSettingDisplay, beginRefillRateEdit, onRefillRateInput, finishRefillRateEdit, calibrateForToday, calibrateForLastWeek, calibrateFeedback,
+            refillMinutesSetting, refillTimeDisplay, onRefillMinutesInput, refillRateSettingDisplay, beginRefillRateEdit, onRefillRateInput, finishRefillRateEdit, calibrateForToday, calibrateForLastWeek, calibrateFeedback,
             isPuff, canUsePuff, puffStashFactor, puffMassSix, setPuffMassSix, puffSessionMax, setPuffSessionMax, puffStockBudget, puffLiveBudget, puffBudgetPreview, puffBudgetNextText, puffDraftSuggestedTime, puffDraftTimeHint, puffEntryValue, puffManualEntry, puffBudgetFill, puffPreviewTotal, puffIsDragging, clearPuffResetTimer, schedulePuffAutoReset, onPuffMainInput, onPuffDoseDown, onPuffDoseMove, onPuffDoseEnd, onPuffDoseClick, puffCount, puffTime, updatePuffTime, markPuffTime, puffEditing, puffError, puffPeriod, puffRows, puffTotal, puffHistory, puffHistoryTotal, puffTarget, setPuffTarget, puffCounters, puffEffectEnvelope, puffEffectAt, puffEffectMax, puffThcReferenceEnabled, puffTimelineLevelAt, puffTimelineSelectedLevelText, formatPuffTimelineLevel, puffTimelineActiveText, puffTimelineActiveAmount, puffTimelineActiveTitle, puffTimelineDots, puffTimelinePath, puffTimelineSelection, onPuffTimelineDown, onPuffTimelineMove, onPuffTimelineEnd, puffDraftTime, puffDraftCount, puffRowMeta, puffCanUndo, puffCanRedo, undoPuffRows, redoPuffRows, formatPuffTableTime, onPuffDraftTimeInput, commitPuffRowTime, commitPuffRowCount, onPuffRowCountInput, onPuffDraftCountInput, onPuffCountBeforeInput, commitPuffDraft, commitPuffDraftTime, savePuffEntry, resetPuffEntry, editPuffEntry, deletePuffEntry,
             formatMass, formatMassSigned, formatRate, formatRateSigned, formatDisplayAmountStr, parseUserMassInputToGramStr, cleanDisplayMass,
             formatAmountStr, formatTimeStr, normalizeTimeStr, cleanDisplay,
