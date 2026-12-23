@@ -10624,7 +10624,7 @@ tickUI();flash('✓ Saved locally');
               if (activeId === 't_amount_' + item.doseNumber) return;
               if (item.time && item.time.trim() && getParsedAmount(item.amount) <= 0) {
                 const sugAmt = getTableSuggestedAmount(item);
-                if (!useActiveTracking && sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
+                if (sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
               }
               commitTableRowIfChanged(item);
             }, 60);
@@ -10688,7 +10688,7 @@ tickUI();flash('✓ Saved locally');
                 if (sugTime) item.time = sugTime;
               } else if (getParsedAmount(item.amount) <= 0 && item.time && item.time.trim() && !(item.savedAmount && getParsedAmount(item.savedAmount) > 0)) {
                 const sugAmt = getTableSuggestedAmount(item);
-                if (!useActiveTracking && sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
+                if (sugAmt && parseFloat(sugAmt) > 0) item.amount = sugAmt;
               }
               commitTableRowIfChanged(item);
             }, 60);
@@ -10745,8 +10745,15 @@ tickUI();flash('✓ Saved locally');
 
           const getTableSuggestedTime = (item) => {
             if(useActiveTracking){
-              if(!item||item.savedTime||doseDate.value!==getTodayDateStr()||getParsedAmount(item.amount)<=0)return '';
-              return new Date().toTimeString().slice(0,5);
+              if(!item||item.savedTime||getParsedAmount(item.amount)<=0)return '';
+              const amtVal = getParsedAmount(item.amount);
+              const prevDoses = (tableDoses.value || []).filter(d => d.doseNumber < item.doseNumber && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(normalizeTimeStr(d.time)) !== null).map(d => ({ ...d, time: normalizeTimeStr(d.time), hasData: true }));
+              const wakeM = parseTimeToMinutes(getBaseWakeTime(stats.value) || '');
+              const lastPrevM = prevDoses.reduce((mx, d) => Math.max(mx, parseTimeToMinutes(d.time)), -1);
+              const fromMin = lastPrevM >= 0 ? lastPrevM + 1 : (wakeM !== null ? Math.min(1439, wakeM + 20) : 0);
+              const hitMin = findActiveTargetMinute(prevDoses, fromMin, 1439, amtVal, Math.max(currentCap.value || 0, amtVal));
+              if (hitMin === null) return '';
+              return `${String(Math.floor(hitMin / 60)).padStart(2, '0')}:${String(hitMin % 60).padStart(2, '0')}`;
             }
             if (!item || !stats.value || !stats.value.found) return '';
             const amtVal = getParsedAmount(item.amount);
@@ -10780,8 +10787,13 @@ tickUI();flash('✓ Saved locally');
 
           const getTableSuggestedAmount = (item) => {
             if(useActiveTracking){
-              if(!item||item.savedAmount||!isUserModified.value||!sliderCanSave.value||parseTimeToMinutes(normalizeTimeStr(item.time))===null)return '';
-              return sliderValue.value;
+              if(!item||item.savedAmount)return '';
+              const normTime = normalizeTimeStr(item.time);
+              const targetM = parseTimeToMinutes(normTime);
+              if(targetM===null)return '';
+              const prior = (tableDoses.value || []).filter(d => d.doseNumber !== item.doseNumber && getParsedAmount(d.amount) > 0 && d.time).map(d => ({ ...d, time: normalizeTimeStr(d.time), hasData: true })).filter(d => { const dm = parseTimeToMinutes(d.time); return dm !== null && dm <= targetM; });
+              const v = activeSuggestionFor(targetM, prior);
+              return v !== null && v > 0 ? v.toFixed(2) : '';
             }
             if (!item || !item.time || !stats.value || !stats.value.found) return '';
             const normTime = normalizeTimeStr(item.time);
