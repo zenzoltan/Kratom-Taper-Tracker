@@ -4077,7 +4077,7 @@
           </div>
 <div v-if="useActiveTracking" class="modal-section">
             <div class="slider-header">
-              <label for="settingsSpeedSlider" style="margin: 0;">Refill time</label>
+              <label for="settingsSpeedSlider" style="margin: 0;">Refill time <span style="color:#888;font-weight:500;">/ {{ formatRate(parseFloat(String(settingsForm.rate || '0').replace(',', '.')) || 0) }}</span></label>
               <input
                 type="text"
                 class="modal-num-input"
