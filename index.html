@@ -14296,7 +14296,18 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             const dt = activeDayType.value;
             const effectiveDate = getEffectiveDateForMode(date, getModeSettings(profile, dt, date));
             const avgRaw = Number.isFinite(rollingHome.value) && rollingHome.value > 0 ? rollingHome.value : activeTodaySummary.value?.average;
-            const peakRaw = activeTodaySummary.value?.peak;
+            const hlToday = currentHalfLife.value;
+            let peakRaw = activeTodaySummary.value?.peak;
+            if (rows.length > 0 && hlToday > 0) {
+              const prevShifted = getPrevDayShiftedDoses(date);
+              const allRowsForPeaks = [...prevShifted, ...rows.map(d => ({ time: d.time, amount: String(getParsedAmount(d.amount)), _mins: parseTimeToMinutes(d.time) }))];
+              const dosePeaks = rows
+                .map(d => calcActiveLevelAtMinute(allRowsForPeaks, parseTimeToMinutes(d.time) + ABSORPTION_MIN, hlToday))
+                .filter(v => Number.isFinite(v) && v > 0);
+              if (dosePeaks.length > 0) {
+                peakRaw = dosePeaks.reduce((a, b) => a + b, 0) / dosePeaks.length;
+              }
+            }
             const avgVal = Number.isFinite(avgRaw) && avgRaw > 0 ? Math.ceil(avgRaw * 100) / 100 : null;
             const peakVal = Number.isFinite(peakRaw) && peakRaw > 0 ? Math.ceil(peakRaw * 100) / 100 : null;
             if (avgVal !== null) {
