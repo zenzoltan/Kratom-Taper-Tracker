@@ -3312,7 +3312,8 @@
             <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
               <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily peak' : 'Estimated maximum goal'"/>
               <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily average' : 'Active reference target, not a safety limit'"/>
-              <line v-if="timelineHalfLifePath.currentY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.currentY" :y2="timelineHalfLifePath.currentY" :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Current active level"/>
+              <line v-if="timelineHalfLifePath.currentY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.currentY" :y2="timelineHalfLifePath.currentY" :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Current active average"/>
+              <line v-if="timelineHalfLifePath.avgPeakY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.avgPeakY" :y2="timelineHalfLifePath.avgPeakY" :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'" stroke-width="1" stroke-dasharray="2,2" vector-effect="non-scaling-stroke" aria-label="Average of today's dose peaks"/>
               <path
                 :d="timelineHalfLifePath.fill"
                 :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
@@ -8269,6 +8270,21 @@ const onStashWheel=()=>{};
                   prevA = curA;
                 }
                 return yForLevel(sumA / 1440);
+              })(),
+              avgPeakY:(() => {
+                if (!(hl > 0)) return null;
+                const peakRows = extraRows.length ? [...combined, ...extraRows] : combined;
+                const todayPeakDoses = peakRows.filter(d => {
+                  const dm = (typeof d._mins === 'number') ? d._mins : parseTimeToMinutes(d.time);
+                  return dm !== null && dm >= 0 && dm <= 1440 && getParsedAmount(d.amount) > 0;
+                });
+                if (!todayPeakDoses.length) return null;
+                const vals = todayPeakDoses.map(d => {
+                  const dm = (typeof d._mins === 'number') ? d._mins : parseTimeToMinutes(d.time);
+                  return calcActiveLevelAtMinute(peakRows, dm + ABSORPTION_MIN, hl);
+                }).filter(v => Number.isFinite(v) && v > 0);
+                if (!vals.length) return null;
+                return yForLevel(vals.reduce((a, b) => a + b, 0) / vals.length);
               })()
             };
           });
