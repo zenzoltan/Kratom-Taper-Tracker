@@ -3312,6 +3312,7 @@
             <svg v-if="timelineHalfLifePath" class="timeline-hl-svg" viewBox="0 0 100 16" preserveAspectRatio="none">
               <line v-if="timelineHalfLifePath.maxTargetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.maxTargetY" :y2="timelineHalfLifePath.maxTargetY" stroke="#ffb74d" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily peak' : 'Estimated maximum goal'"/>
               <line v-if="timelineHalfLifePath.targetY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.targetY" :y2="timelineHalfLifePath.targetY" :stroke="greenMain" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" :aria-label="isPastDate ? 'Estimated daily average' : 'Active reference target, not a safety limit'"/>
+              <line v-if="timelineHalfLifePath.currentY!==null" x1="0" x2="100" :y1="timelineHalfLifePath.currentY" :y2="timelineHalfLifePath.currentY" :stroke="themeMode === 'light' ? '#1d76f2' : '#5EA8F0'" stroke-width="1" stroke-dasharray="4,3" vector-effect="non-scaling-stroke" aria-label="Current active level"/>
               <path
                 :d="timelineHalfLifePath.fill"
                 :fill="themeMode === 'light' ? 'rgba(29, 118, 242, 0.38)' : 'rgba(94, 168, 240, 0.26)'"
@@ -8245,7 +8246,8 @@ const onStashWheel=()=>{};
               stroke: hasBase ? `M ${pts.join(' L ')}` : '',
               projStroke: projSamples ? `M ${projSamples.map(toProjPt).join(' L ')}` : null,
               targetY:timelineReferences.value.avg!==null?16-timelineReferences.value.avg/maxLvl*14.5:null,
-              maxTargetY:timelineReferences.value.peak!==null?16-timelineReferences.value.peak/maxLvl*14.5:null
+              maxTargetY:timelineReferences.value.peak!==null?16-timelineReferences.value.peak/maxLvl*14.5:null,
+              currentY:(currentMinute!==null && hasBase)?yForLevel(calcActiveLevelAtMinute(combined,currentMinute,hl)):null
             };
           });
           const cleanCounter = computed(() => {
