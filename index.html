@@ -2986,7 +2986,7 @@
       #app .timeline-dot.selected{outline:none;box-shadow:none;transform:translate(-50%, -50%) scale(1.32)}
       #app .timeline-dot.ghost{background:transparent;border:1.5px dashed var(--secondary)}
       #app .timeline-selected-readout{max-width:73%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .accessible .dose-rail-dot.over,.accessible .timeline-dot.over{border-radius:2px!important;outline:1px solid var(--primary)}
+      
       .accessible .bed-over{outline:2px dashed var(--red)}
       #app .home-reordering .removeTile{position:absolute;right:0;top:0;pointer-events:auto;background:var(--chosen);width:28px;height:28px;border-radius:50%;font-size:17px;z-index:8}
       .home-reordering>[data-home-tile]{box-shadow:0 5px 15px #0002}
@@ -10557,7 +10557,6 @@ tickUI();flash('✓ Saved locally');
               item.amount = val.substring(0, dotIdx);
             } else {
               item.amount = '';
-              focusDoseLogField('t_time_'+item.doseNumber,true);
             }
           };
 
@@ -10586,9 +10585,7 @@ tickUI();flash('✓ Saved locally');
             const digits = buildSmartTimeDigits(e.target.value);
             item.time = digits.length >= 3 ? `${digits.substring(0, 2)}:${digits.substring(2, 4)}` : digits;
             e.target.value = item.time;
-            if (isIOSLogEditing && isNativeDelete(e) && !item.time && item.doseNumber>1) {
-              focusDoseLogField('t_amount_'+(item.doseNumber-1),true);
-            } else if (digits.length >= 4 && !isNativeDelete(e)) {
+            if (digits.length >= 4 && !isNativeDelete(e)) {
               focusDoseLogField('t_amount_'+item.doseNumber,true);
             }
           };
@@ -10648,7 +10645,6 @@ tickUI();flash('✓ Saved locally');
           const onTableAmountInput = (e, item) => {
             if(!String(e.target.value||'').trim()){
               item.amount='';
-              focusDoseLogField('t_time_'+item.doseNumber,true);
               return;
             }
             if (isMg.value) {
