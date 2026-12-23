@@ -14830,7 +14830,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             const n=new Date();return base+n.getHours()*60+n.getMinutes();
           });
           const rolling24h=computed(()=>TaperCore.rollingTotal(coreDoses.value,coreNowAbs.value));
-          const calendarDayTotal=computed(()=>TaperCore.calendarTotal(coreDoses.value,doseDate.value,coreNowAbs.value));
+          const calendarDayTotal=computed(()=>TaperCore.calendarTotal(coreDoses.value,doseDate.value));
           const rolling24Shown=computed(()=>useActiveTracking&&!isPuff.value&&!homeDoseActivePreview.value);
           const consAvgText=computed(()=>{
             historyCacheVersion.value;
