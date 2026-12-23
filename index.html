@@ -9089,10 +9089,10 @@ const onStashWheel=()=>{};
             const prevShifted = getPrevDayShiftedDoses(doseDate.value);
             let cursorMin = nowM;
             while (plan.length < slots && cursorMin <= 1439) {
-              if (activeLevelTarget.value === null && dailyBudget > 0 && usedTotal + cap > dailyBudget + 0.005) break;
+              // Daily pacing is naturally governed by Speed (token bucket) + Max peak ceiling
               let hitMin = findActiveTargetMinute(simDoses, cursorMin, 1439, cap);
               if (hitMin === null) break;
-              if (activeLevelTarget.value === null && maxTarget !== null && hl > 0) {
+              if (maxTarget !== null && hl > 0) {
                 const simHist = [...prevShifted, ...simDoses.map(d => ({ time: d.time, amount: String(d.amount), _mins: parseTimeToMinutes(d.time) }))];
                 while (hitMin <= 1439) {
                   const peak = calcActiveLevelAtMinute([...simHist, { time: '', amount: String(cap), _mins: hitMin }], hitMin + ABSORPTION_MIN, hl);
@@ -9105,7 +9105,7 @@ const onStashWheel=()=>{};
               plan.push({ time, minute: hitMin, pinned: true, amtNum: cap, percent: Math.min(100, Math.max(0, (hitMin / 1440) * 100)), size: 12 });
               simDoses.push({ time, amount: String(cap), hasData: true });
               usedTotal += cap;
-              cursorMin = hitMin + (activeLevelTarget.value !== null ? 120 : 1);
+              cursorMin = hitMin + 1;
             }
             return plan;
           };
@@ -14539,31 +14539,18 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
           // The old hidden bucketAnchor peak ceiling is no longer applied here
           // so Settings (MAX and DAILY TARGET BASIS) directly control the suggestion.
           function calcBlendedRoom(start, prior) {
-            const avgT = activeLevelTarget.value;
+            const cap = currentCap.value;
+            const tokenBal = tokenBalanceAt(start, prior, cap).balance;
+            const maxT = activeMaxTarget.value;
             const hl = currentHalfLife.value;
-            if (!(hl > 0) || avgT === null) return null;
+            if (maxT === null || !(hl > 0)) return tokenBal;
             const rows = [
               ...getPrevDayShiftedDoses(doseDate.value),
               ...(prior || []).filter(d => d.hasData !== false && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
                 .map(d => ({ time: d.time, amount: String(getParsedAmount(d.amount)), _mins: parseTimeToMinutes(d.time) }))
             ];
-            const unit = [{ time: '', amount: '1', _mins: start }];
-            let integral = 0, prevLvl = 0;
-            for (let m = start + 5; m <= 1440; m += 5) {
-              const v = calcActiveLevelAtMinute(unit, m, hl);
-              integral += (v + prevLvl) * 0.5 * 5;
-              prevLvl = v;
-            }
-            const k = integral / 1440;
-            if (k <= 0.001) return null;
-            let sum0 = 0, prev0 = calcActiveLevelAtMinute(rows, 0, hl);
-            for (let m = 15; m <= 1440; m += 15) {
-              const cur = calcActiveLevelAtMinute(rows, m, hl);
-              sum0 += (cur + prev0) * 0.5 * 15;
-              prev0 = cur;
-            }
-            const avg0 = sum0 / 1440;
-            return (avgT - avg0) / k;
+            const peakRoom = maxT - calcActiveLevelAtMinute(rows, start + ABSORPTION_MIN, hl);
+            return Math.min(tokenBal, peakRoom);
           }
           function activeSuggestionFor(start, prior, capOverride = null) {
             if (start === null) return null;
