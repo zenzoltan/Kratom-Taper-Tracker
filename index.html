@@ -14514,33 +14514,12 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
               ...(prior || []).filter(d => d.hasData !== false && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
                 .map(d => ({ time: d.time, amount: String(getParsedAmount(d.amount)), _mins: parseTimeToMinutes(d.time) }))
             ];
-            let vMax = null;
-            if (maxT !== null) {
-              vMax = maxT - calcActiveLevelAtMinute(rows, start + ABSORPTION_MIN, hl);
-            }
-            let vAvg = null;
+            const vMax = maxT !== null ? (maxT - calcActiveLevelAtMinute(rows, start + ABSORPTION_MIN, hl)) : null;
             if (avgT !== null) {
-              const unit = [{ time: '', amount: '1', _mins: start }];
-              let integral = 0, prevLvl = 0;
-              for (let m = start + 5; m <= 1440; m += 5) {
-                const v = calcActiveLevelAtMinute(unit, m, hl);
-                integral += (v + prevLvl) * 0.5 * 5;
-                prevLvl = v;
-              }
-              const k = integral / 1440;
-              if (k > 0.001) {
-                let sum0 = 0, prev0 = calcActiveLevelAtMinute(rows, 0, hl);
-                for (let m = 15; m <= 1440; m += 15) {
-                  const cur = calcActiveLevelAtMinute(rows, m, hl);
-                  sum0 += (cur + prev0) * 0.5 * 15;
-                  prev0 = cur;
-                }
-                const avg0 = sum0 / 1440;
-                vAvg = (avgT - avg0) / k;
-              }
+              const lvlNow = calcActiveLevelAtMinute(rows, start, hl);
+              if (lvlNow > avgT + 0.005) return avgT - lvlNow;
             }
-            if (vMax !== null && vAvg !== null) return Math.min(vMax, vAvg);
-            return vMax !== null ? vMax : vAvg;
+            return vMax !== null ? vMax : currentCap.value;
           }
           function activeSuggestionFor(start, prior, capOverride = null) {
             if (start === null) return null;
