@@ -14409,14 +14409,12 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
                   .filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
                   .slice()
                   .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
-                const capVal = currentCap.value > 0 ? currentCap.value : 0;
-                const fullThresh = capVal > 0 ? capVal - 0.15 : 0;
                 for (let i = 1; i < valid.length; i++) {
-                  const prevAmt = getParsedAmount(valid[i - 1].amount);
                   const curAmt = getParsedAmount(valid[i].amount);
                   const gapMin = parseTimeToMinutes(valid[i].time) - parseTimeToMinutes(valid[i - 1].time);
-                  if (gapMin >= 30 && gapMin <= 600 && fullThresh > 0 && prevAmt >= fullThresh && curAmt >= fullThresh) {
-                    rates.push(capVal / (gapMin / 60));
+                  if (gapMin >= 45 && gapMin <= 480) {
+                    const pairRate = curAmt / (gapMin / 60);
+                    if (pairRate >= 0.2 && pairRate <= 4.0) rates.push(pairRate);
                   }
                 }
               }
