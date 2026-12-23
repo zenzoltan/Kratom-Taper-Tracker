@@ -14361,7 +14361,18 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
               }
               const s = activeDaySummary(ds);
               if (s && Number.isFinite(s.average) && s.average > 0) activeAvgs.push(s.average);
-              if (s && Number.isFinite(s.peak) && s.peak > 0) activePeaks.push(s.peak);
+              const hlWeek = currentHalfLife.value;
+              if (hlWeek > 0 && pd && Array.isArray(pd.allDoses)) {
+                const validForPeaks = pd.allDoses.filter(d => d.hasData && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null);
+                if (validForPeaks.length > 0) {
+                  const prevShiftedW = getPrevDayShiftedDoses(ds);
+                  const allRowsW = [...prevShiftedW, ...validForPeaks.map(d => ({ time: d.time, amount: String(getParsedAmount(d.amount)), _mins: parseTimeToMinutes(d.time) }))];
+                  for (const d of validForPeaks) {
+                    const pk = calcActiveLevelAtMinute(allRowsW, parseTimeToMinutes(d.time) + ABSORPTION_MIN, hlWeek);
+                    if (Number.isFinite(pk) && pk > 0) activePeaks.push(pk);
+                  }
+                }
+              } else if (s && Number.isFinite(s.peak) && s.peak > 0) activePeaks.push(s.peak);
             }
 
             if (!rates.length && !activeAvgs.length) {
