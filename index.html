@@ -8247,7 +8247,17 @@ const onStashWheel=()=>{};
               projStroke: projSamples ? `M ${projSamples.map(toProjPt).join(' L ')}` : null,
               targetY:timelineReferences.value.avg!==null?16-timelineReferences.value.avg/maxLvl*14.5:null,
               maxTargetY:timelineReferences.value.peak!==null?16-timelineReferences.value.peak/maxLvl*14.5:null,
-              currentY:(currentMinute!==null && hasBase)?yForLevel(calcActiveLevelAtMinute(combined,currentMinute,hl)):null
+              currentY:(() => {
+                const avgRows = extraRows.length ? [...combined, ...extraRows] : combined;
+                if (!avgRows.length && !hasCarryover) return null;
+                let sumA = 0, prevA = calcActiveLevelAtMinute(avgRows, 0, hl);
+                for (let m = 15; m <= 1440; m += 15) {
+                  const curA = calcActiveLevelAtMinute(avgRows, m, hl);
+                  sumA += (curA + prevA) * 0.5 * 15;
+                  prevA = curA;
+                }
+                return yForLevel(sumA / 1440);
+              })()
             };
           });
           const cleanCounter = computed(() => {
@@ -14537,7 +14547,23 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
               ...(prior || []).filter(d => d.hasData !== false && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
                 .map(d => ({ time: d.time, amount: String(getParsedAmount(d.amount)), _mins: parseTimeToMinutes(d.time) }))
             ];
-            return avgT - calcActiveLevelAtMinute(rows, start, hl);
+            const unit = [{ time: '', amount: '1', _mins: start }];
+            let integral = 0, prevLvl = 0;
+            for (let m = start + 5; m <= 1440; m += 5) {
+              const v = calcActiveLevelAtMinute(unit, m, hl);
+              integral += (v + prevLvl) * 0.5 * 5;
+              prevLvl = v;
+            }
+            const k = integral / 1440;
+            if (k <= 0.001) return null;
+            let sum0 = 0, prev0 = calcActiveLevelAtMinute(rows, 0, hl);
+            for (let m = 15; m <= 1440; m += 15) {
+              const cur = calcActiveLevelAtMinute(rows, m, hl);
+              sum0 += (cur + prev0) * 0.5 * 15;
+              prev0 = cur;
+            }
+            const avg0 = sum0 / 1440;
+            return (avgT - avg0) / k;
           }
           function activeSuggestionFor(start, prior, capOverride = null) {
             if (start === null) return null;
