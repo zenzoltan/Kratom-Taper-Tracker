@@ -3039,7 +3039,12 @@
       .spread-panel .peak-header-top{flex-wrap:wrap;gap:4px}
       .spread-panel .dose-spread-header-value{margin-left:auto}
       .spread-panel .dose-spread-interactive-chart{max-width:none;height:178px}
-    </style>
+    
+      .top-row .date-display-wrap { flex-direction:column; gap:1px; }
+      .top-row .date-weekday { font-size:9px; line-height:11px; font-weight:500; letter-spacing:0.65px; text-transform:uppercase; color:#999; white-space:nowrap; pointer-events:none; }
+      .top-row .date-display-text { font-size:clamp(13px,3.8vw,16px); line-height:19px; font-weight:650; }
+      html.light-mode .top-row .date-weekday { color:#666; }
+</style>
   </head>
   <body>
     <div id="app" v-cloak>
@@ -3088,7 +3093,7 @@
           >
             <button type="button" class="date-nav-btn" @click="shiftDate(-1)"><</button>
             <div class="date-display-wrap" style="cursor: pointer;" @click="onDateOverlayClick">
-              <span class="date-display-text">{{ shortDate }}</span>
+              <span class="date-weekday">{{ shortDate.split(',')[0] }}</span><span class="date-display-text">{{ shortDate.split(',').slice(1).join(',').trim() }}</span>
             </div>
             <button type="button" class="date-nav-btn" @click="shiftDate(1)">></button>
           </div>
@@ -14970,7 +14975,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             if(showStatsModal.value)Object.assign(prefs,{metric:activeStatsMetric.value,page:patternsPage.value,range:activeStatsRange.value,offset:statsPeriodOffset.value,lines:{...chartLines},metrics:{...activeStatsMetrics}})});
           const hideTile=id=>{prefs.hidden=prefs.hidden.includes(id)?prefs.hidden.filter(x=>x!==id):[...prefs.hidden,id]};
           const resetUI=()=>{prefs.hidden=[];prefs.order=[...defaultHomeOrder];restoreLayout();flash('Layout reset')};
-          const shortDate=computed(()=>new Date(doseDate.value+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(doseDate.value.slice(0,4)!==getTodayDateStr().slice(0,4)?{year:'2-digit'}:{})}));
+          const shortDate=computed(()=>new Date(doseDate.value+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',...(doseDate.value.slice(0,4)!==getTodayDateStr().slice(0,4)?{year:'2-digit'}:{})}));
           const rowKey=r=>doseDate.value+'|'+(isPuff.value?'p'+r.id:'g'+r.doseNumber);
           const noteKey=r=>doseDate.value+'|'+(isPuff.value?'p'+r.id:'g'+(r.savedTime||r.time)+'/'+(r.savedAmount||r.amount));
           function rowTap(r){if(!r?.time||homeReordering.value||ui.actions)return;ui.selected=rowKey(r);
