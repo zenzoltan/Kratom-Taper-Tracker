@@ -14528,7 +14528,17 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
           // Suggestion = min(cap, token balance).
           // The old hidden bucketAnchor peak ceiling is no longer applied here
           // so Settings (MAX and DAILY TARGET BASIS) directly control the suggestion.
-          function calcBlendedRoom() { return null; }
+          function calcBlendedRoom(start, prior) {
+            const avgT = activeLevelTarget.value;
+            const hl = currentHalfLife.value;
+            if (!(hl > 0) || avgT === null) return null;
+            const rows = [
+              ...getPrevDayShiftedDoses(doseDate.value),
+              ...(prior || []).filter(d => d.hasData !== false && getParsedAmount(d.amount) > 0 && d.time && parseTimeToMinutes(d.time) !== null)
+                .map(d => ({ time: d.time, amount: String(getParsedAmount(d.amount)), _mins: parseTimeToMinutes(d.time) }))
+            ];
+            return avgT - calcActiveLevelAtMinute(rows, start, hl);
+          }
           function activeSuggestionFor(start, prior, capOverride = null) {
             if (start === null) return null;
             const cap = capOverride !== null ? capOverride : currentCap.value;
