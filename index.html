@@ -14554,6 +14554,18 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
               return d.hasData&&getParsedAmount(d.amount)>0&&m!==null&&m<=minute;
             });
             const replay=historical||(cursor!==null&&minute<timelineActiveMinute.value);
+            const maxT = activeMaxTarget.value, hl = currentHalfLife.value;
+            if (maxT !== null && hl > 0) {
+              const allRowsForMax = [
+                ...getPrevDayShiftedDoses(doseDate.value),
+                ...prior.map(d => ({ time: d.time, amount: String(getParsedAmount(d.amount)), _mins: parseTimeToMinutes(d.time) }))
+              ];
+              const diff = maxT - calcActiveLevelAtMinute(allRowsForMax, minute + ABSORPTION_MIN, hl);
+              if (diff < -0.005) return { value: diff.toFixed(diff > -0.01 ? 3 : 2), reason: 'Max EQ' };
+              const shownMax = replay ? activeSuggestionFor(minute, prior) : activeSuggestion.value;
+              if (shownMax === null) return { value: '—', reason: '' };
+              return { value: Math.max(0, shownMax).toFixed(2), reason: shownMax > 0 ? '' : 'Max EQ' };
+            }
             const bal=tokenBalanceAt(minute,prior).balance;
             if(bal<-0.005)return {value:bal.toFixed(bal>-.01?3:2),reason:'Budget'};
             const shown=replay?activeSuggestionFor(minute,prior):activeSuggestion.value;
