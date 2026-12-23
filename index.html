@@ -14901,7 +14901,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
                 nowTick.value = Date.now();
                 const freshWakeOpen=captureWakeOpen();
                 const rolled=rollLiveCalendarDate();
-                const todayStr = getTodayDateStr();
+                const todayStr = getTodayDateStr(); if (freshWakeOpen && doseDate.value === todayStr) tryAutoSetWakeOnFirstOpen(sheetName.value, todayStr);
                 if (rolled) {
                   loadCloudSettings();
                   loadHistoryInBackground();
@@ -14921,7 +14921,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
               checkAppUpdate(false);
               const freshWakeOpen=captureWakeOpen();
               const rolled=rollLiveCalendarDate();
-              if (rolled) return;
+              if (rolled) return; if (freshWakeOpen && doseDate.value === getTodayDateStr()) tryAutoSetWakeOnFirstOpen(sheetName.value, getTodayDateStr());
               if (freshWakeOpen && doseDate.value!==getTodayDateStr()) {
                 doseDate.value=getTodayDateStr();
                 onDateChange();
