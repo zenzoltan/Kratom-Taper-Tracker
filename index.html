@@ -4105,21 +4105,6 @@
             >
           </div>
           <details><summary>Advanced</summary>          <div v-if="useActiveTracking" class="modal-inputs-row">
-            <div class="modal-input-block">
-              <label for="settingsRefillRateInput">Refill R ({{ rateUnitLabel }})</label>
-              <input
-                type="text"
-                id="settingsRefillRateInput"
-                class="modal-num-input"
-                inputmode="decimal"
-                enterkeyhint="done"
-                :value="refillRateSettingDisplay"
-                @focus="beginRefillRateEdit"
-                @input="onRefillRateInput($event.target.value)"
-                @blur="finishRefillRateEdit"
-                @keydown.enter.prevent="$event.target.blur()"
-              >
-            </div>
             <div v-for="kind in ['avg','max']" :key="kind" class="modal-input-block">
               <label :for="'activeTargetInput-'+kind">Active {{ kind }} ({{ unitLabel }} eq.)</label>
               <input :id="'activeTargetInput-'+kind" type="text" class="modal-num-input" inputmode="numeric" enterkeyhint="done"
@@ -14424,11 +14409,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
               source = `${totals.length}d avg`;
             }
 
-            const mappedRate = Math.ceil(rPerHour * 10000) / 10000;
-            settingsForm.rate = mappedRate.toFixed(4).replace(/\.?0+$/, '') || '0';
-            refillRateDraft.value = null;
-            syncQuitDaysFromStep();
-            autoSaveSettings('rate');
+
 
             // Also calibrate Active avg and Active max to today's actual levels (rounded up slightly so today stays green).
             const date = doseDate.value || todayStr;
@@ -14459,8 +14440,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
               queueDoseMeta(activeGoalPrefix('max', profile, dt) + date, { anchor: { date, effectiveDate, amount: peakVal } });
             }
 
-            const finalDaily = mappedRate * dayHours;
-            const parts = [`${formatRate(mappedRate)} (${formatMass(finalDaily)}/d)`];
+            const parts = [];
             if (avgVal !== null) parts.push(`Avg ${formatMass(avgVal)}`);
             if (peakVal !== null) parts.push(`Max ${formatMass(peakVal)}`);
             calibrateFeedback.value = `${parts.join(' · ')} · ${source}`;
@@ -14522,16 +14502,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             const effectiveDate = getEffectiveDateForMode(date, getModeSettings(profile, dt, date));
             const parts = [];
 
-            if (rates.length) {
-              const avgRate = rates.reduce((a, b) => a + b, 0) / rates.length;
-              const mappedRate = Math.ceil(avgRate * 10000) / 10000;
-              settingsForm.rate = mappedRate.toFixed(4).replace(/\.?0+$/, '') || '0';
-              refillRateDraft.value = null;
-              syncQuitDaysFromStep();
-              autoSaveSettings('rate');
-              const finalDaily = mappedRate * dayHours;
-              parts.push(`${formatRate(mappedRate)} (${formatMass(finalDaily)}/d)`);
-            }
+
 
             if (activeAvgs.length) {
               const avgVal = Math.ceil((activeAvgs.reduce((a, b) => a + b, 0) / activeAvgs.length) * 100) / 100;
