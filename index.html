@@ -9418,14 +9418,29 @@ prefs.order=[...order];
               if (!plan.length) return;
               if (typeof pushUndoState === 'function') pushUndoState();
               const empties = (tableDoses.value || []).filter(d => !(getParsedAmount(d.amount) > 0)).sort((a, b) => Number(a.doseNumber) - Number(b.doseNumber));
+              if (!empties.length) return;
+              pushUndoSnapshot();
               plan.forEach((g, idx) => {
                 const row = empties[idx];
                 if (!row) return;
-                row.time = g.time;
-                row.amount = g.amtNum.toFixed(2);
-                row.hasData = true;
-                commitTableRowIfChanged(row);
+                const newTime = g.time;
+                const newAmtNum = g.amtNum;
+                const newAmtStr = newAmtNum.toFixed(2);
+                row.time = newTime;
+                row.amount = newAmtStr;
+                row.savedTime = newTime;
+                row.savedAmount = newAmtStr;
+                row.hasData = newAmtNum > 0;
+                enqueueWrite({
+                  action: 'saveSingleDoseSilent',
+                  sheetName: sheetName.value,
+                  dateStr: doseDate.value,
+                  doseNumber: Number(row.doseNumber),
+                  time: newTime,
+                  amount: newAmtNum
+                });
               });
+              recomputeLocalTableSummary();
               return;
             }
             const defaultRate = getRecommendationRate(doseDate.value, sheetName.value, activeDayType.value);
