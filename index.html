@@ -9089,10 +9089,10 @@ const onStashWheel=()=>{};
             const prevShifted = getPrevDayShiftedDoses(doseDate.value);
             let cursorMin = nowM;
             while (plan.length < slots && cursorMin <= 1439) {
-              if (dailyBudget > 0 && usedTotal + cap > dailyBudget + 0.005) break;
+              if (activeLevelTarget.value === null && dailyBudget > 0 && usedTotal + cap > dailyBudget + 0.005) break;
               let hitMin = findActiveTargetMinute(simDoses, cursorMin, 1439, cap);
               if (hitMin === null) break;
-              if (maxTarget !== null && hl > 0) {
+              if (activeLevelTarget.value === null && maxTarget !== null && hl > 0) {
                 const simHist = [...prevShifted, ...simDoses.map(d => ({ time: d.time, amount: String(d.amount), _mins: parseTimeToMinutes(d.time) }))];
                 while (hitMin <= 1439) {
                   const peak = calcActiveLevelAtMinute([...simHist, { time: '', amount: String(cap), _mins: hitMin }], hitMin + ABSORPTION_MIN, hl);
@@ -9105,7 +9105,7 @@ const onStashWheel=()=>{};
               plan.push({ time, minute: hitMin, pinned: true, amtNum: cap, percent: Math.min(100, Math.max(0, (hitMin / 1440) * 100)), size: 12 });
               simDoses.push({ time, amount: String(cap), hasData: true });
               usedTotal += cap;
-              cursorMin = hitMin + 1;
+              cursorMin = hitMin + (activeLevelTarget.value !== null ? 120 : 1);
             }
             return plan;
           };
