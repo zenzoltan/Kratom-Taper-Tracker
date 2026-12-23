@@ -14552,33 +14552,25 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
           function tokenBalanceAt(start, prior, capOverride = null) {
             const ctx = tokenContext.value;
             const cap = capOverride !== null ? capOverride : currentCap.value;
-            const nowAbs = ctx.base * 1440 + start;
-            const events = ctx.prevDoses.slice();
+            const todayEvents = [];
             for (const d of (prior || [])) {
               const m = parseTimeToMinutes(d.time), a = getParsedAmount(d.amount);
-              if (d.hasData !== false && m !== null && a > 0 && m <= start) events.push({ abs: ctx.base * 1440 + m, amount: a });
+              if (d.hasData !== false && m !== null && a > 0 && m <= start) todayEvents.push({ min: m, amount: a });
             }
-            events.sort((x, y) => x.abs - y.abs);
-            const first = ctx.days[0].start;
-            let E = 0, t = first;
-            const accrue = (t2) => {
-              while (t < t2) {
-                const idx = Math.max(0, Math.min(ctx.days.length - 1, Math.floor((t - first) / 1440)));
-                const day = ctx.days[idx];
-                let segEnd = Math.min(t2, day.start + 1440);
-                if (segEnd <= t) segEnd = t2;
-                const storage = cap > 0 ? cap : 0;
-                E = Math.min(storage, E + day.perMin * (segEnd - t));
-                t = segEnd;
-              }
-            };
-            for (const ev of events) {
-              if (ev.abs > nowAbs) break;
-              accrue(ev.abs);
+            todayEvents.sort((x, y) => x.min - y.min);
+            // First dose of the day is always a full cap (sleep never stacks extra doses).
+            if (!todayEvents.length) return { balance: cap, cap, perHour: ctx.today.perMin * 60 };
+            // After today's first dose, budget accumulates continuously without a cap ceiling,
+            // while the displayed suggestion is still capped at `cap`.
+            const perMin = ctx.today.perMin;
+            let E = cap, t = todayEvents[0].min;
+            for (const ev of todayEvents) {
+              if (ev.min > start) break;
+              if (ev.min > t) { E += perMin * (ev.min - t); t = ev.min; }
               E -= ev.amount;
             }
-            accrue(nowAbs);
-            return { balance: E, cap, perHour: ctx.today.perMin * 60 };
+            if (start > t) E += perMin * (start - t);
+            return { balance: E, cap, perHour: perMin * 60 };
           }
           // Suggestion = min(cap, token balance).
           // The old hidden bucketAnchor peak ceiling is no longer applied here
