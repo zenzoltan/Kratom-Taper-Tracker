@@ -14552,10 +14552,13 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
           function tokenBalanceAt(start, prior, capOverride = null) {
             const ctx = tokenContext.value;
             const cap = capOverride !== null ? capOverride : currentCap.value;
+            const wakeM = parseTimeToMinutes((wakeTime.value || stats.value?.wakeTime || '').trim());
             const todayEvents = [];
             for (const d of (prior || [])) {
               const m = parseTimeToMinutes(d.time), a = getParsedAmount(d.amount);
-              if (d.hasData !== false && m !== null && a > 0 && m <= start) todayEvents.push({ min: m, amount: a });
+              if (d.hasData !== false && m !== null && a > 0 && m <= start && !isBedDose(d) && (wakeM === null || m >= wakeM)) {
+                todayEvents.push({ min: m, amount: a });
+              }
             }
             todayEvents.sort((x, y) => x.min - y.min);
             // First dose of the day is always a full cap (sleep never stacks extra doses).
