@@ -14562,7 +14562,7 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
               ];
               const diff = maxT - calcActiveLevelAtMinute(allRowsForMax, minute + ABSORPTION_MIN, hl);
               if (diff < -0.005) return { value: diff.toFixed(diff > -0.01 ? 3 : 2), reason: 'Max EQ' };
-              const shownMax = replay ? activeSuggestionFor(minute, prior) : activeSuggestion.value;
+              const shownMax = (replay || activeSuggestion.value === null) ? activeSuggestionFor(minute, prior) : activeSuggestion.value;
               if (shownMax === null) return { value: '—', reason: '' };
               return { value: Math.max(0, shownMax).toFixed(2), reason: shownMax > 0 ? '' : 'Max EQ' };
             }
