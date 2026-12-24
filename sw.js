@@ -1,10 +1,10 @@
 
-const CACHE = 'taper-shell-v31';
+const CACHE = 'taper-shell-v32';
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE).then(async cache => {
-      for (const url of ['./', './index.html', './manifest.json', './manifest.json?v=14', './icon6-192.png', './icon6-512.png']) {
+      for (const url of ['./', './index.html', './manifest.json', './manifest.json?v=15', './icon6-192.png', './icon6-512.png', './splash-icon.svg']) {
         try {
           const response = await fetch(url, { cache: 'no-store' });
           if (response.ok) await cache.put(url, response);
