@@ -5509,7 +5509,7 @@ window.dispatchEvent(new Event('ui-sync'));
             safeStorageSet(THEME_CACHE_KEY, next);
             document.documentElement.classList.toggle('light-mode', next === 'light');
             const metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#e8e9ed' : '#181818');
+            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#e8e9ed' : '#141414');
           };
           const greenMain = computed(() => themeMode.value === 'light' ? '#16a34a' : '#81c784');
           const greenSoft = computed(() => themeMode.value === 'light' ? '#15803d' : '#a5d6a7');
