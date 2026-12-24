@@ -3,19 +3,13 @@
   "short_name": "Taper",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#141414",
+  "background_color": "#dcdde2",
   "theme_color": "#141414",
   "icons": [
     {
-      "src": "./icon6-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "./icon6-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "./splash-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
