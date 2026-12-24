@@ -23,7 +23,7 @@
           if (localStorage.getItem('taper_theme_v1') === 'light') {
             document.documentElement.classList.add('light-mode');
             var m = document.querySelector('meta[name="theme-color"]');
-            if (m) m.setAttribute('content', '#e8e9ed');
+            if (m) m.setAttribute('content', '#ffffff');
           }
         } catch (_) {}
       })();
@@ -2783,7 +2783,7 @@
       .bottom-nav-btn.active { color: #ffffff; }
       .bottom-nav-btn.active svg { stroke-width: 2.6; }
       .bottom-nav-btn.active .nav-home { fill: currentColor; stroke-width: 1.8; }
-      html.light-mode .bottom-nav { background: #e8e9ed; border-top: 0; }
+      html.light-mode .bottom-nav { background: #ffffff; border-top: 0; }
       html.light-mode .bottom-nav-btn { color: #6e6e73; }
       html.light-mode .bottom-nav-btn.active { color: #141416; }
       body { padding-bottom: var(--bottom-nav-height); }
@@ -5509,7 +5509,7 @@ window.dispatchEvent(new Event('ui-sync'));
             safeStorageSet(THEME_CACHE_KEY, next);
             document.documentElement.classList.toggle('light-mode', next === 'light');
             const metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#e8e9ed' : '#141414');
+            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#ffffff' : '#141414');
           };
           const greenMain = computed(() => themeMode.value === 'light' ? '#16a34a' : '#81c784');
           const greenSoft = computed(() => themeMode.value === 'light' ? '#15803d' : '#a5d6a7');
