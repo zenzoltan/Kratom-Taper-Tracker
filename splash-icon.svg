@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#dcdde2"/>
-  <path d="M256 92 C176 156 144 248 164 332 C178 384 216 408 256 414 C296 408 334 384 348 332 C368 248 336 156 256 92 Z" fill="none" stroke="#81c784" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M256 132 L256 436" fill="none" stroke="#81c784" stroke-width="18" stroke-linecap="round"/>
-  <path d="M256 205 L208 175 M256 205 L304 175 M256 270 L194 234 M256 270 L318 234 M256 335 L204 302 M256 335 L308 302" fill="none" stroke="#81c784" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="256" cy="256" r="256" fill="#000000"/>
+  <defs><clipPath id="disc"><circle cx="256" cy="256" r="232"/></clipPath></defs>
+  <g clip-path="url(#disc)" fill="#81c784">
+    <path d="M236 112 C158 130 106 190 106 256 C106 322 158 382 236 400 C196 354 174 307 174 256 C174 205 196 158 236 112Z"/>
+    <path d="M270 112 C230 158 210 205 210 256 C210 307 230 354 270 400 C260 352 256 304 256 256 C256 208 260 160 270 112Z"/>
+    <path d="M300 120 C284 164 278 210 278 256 C278 302 284 348 300 392 C310 346 316 301 316 256 C316 211 310 166 300 120Z"/>
+    <path d="M334 144 C352 182 362 220 362 256 C362 292 352 330 334 368 C360 334 380 296 380 256 C380 216 360 178 334 144Z"/>
+    <path d="M386 178 C404 204 414 230 414 256 C414 282 404 308 386 334 C410 314 426 286 426 256 C426 226 410 198 386 178Z"/>
+  </g>
 </svg>
