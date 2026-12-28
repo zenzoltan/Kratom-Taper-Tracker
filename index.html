@@ -10652,10 +10652,18 @@ tickUI();flash('✓ Saved locally');
             if (e.key === 'Enter') {
               e.preventDefault();
               if (!item.time || !item.time.trim()) {
-                const sug = getTableSuggestedTime(item);
-                if (sug) {
-                  item.time = sug;
-                  e.target.value = sug;
+                const sugTime = getTableSuggestedTime(item);
+                if (sugTime) {
+                  item.time = sugTime;
+                  e.target.value = sugTime;
+                }
+              }
+              if (item.time && item.time.trim() && getParsedAmount(item.amount) <= 0) {
+                const sugAmount = getTableSuggestedAmount(item);
+                if (sugAmount && parseFloat(sugAmount) > 0) {
+                  item.amount = sugAmount;
+                  const amountEl = document.getElementById('t_amount_' + item.doseNumber);
+                  if (amountEl) amountEl.value = formatDisplayAmountStr(sugAmount);
                 }
               }
               e.target.blur();
