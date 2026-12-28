@@ -14464,9 +14464,13 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
             const activeAvgs = [];
             const activePeaks = [];
 
-            for (let k = 1; k <= 7; k++) {
+            // Rolling 7-calendar-day window: today plus the previous 6 days.
+            // Use live stats for today so the window advances automatically at midnight.
+            for (let k = 0; k <= 6; k++) {
               const ds = getDateStrOffset(k, todayStr);
-              let pd = safeStorageGet(`taper_fast_cache_v24_${profile}_${ds}`, true);
+              let pd = k === 0
+                ? stats.value
+                : safeStorageGet(`taper_fast_cache_v24_${profile}_${ds}`, true);
               if (k === 1 && (!pd || !pd.found) && prevDayStats.value && prevDayStats.value.dateStr === ds) pd = prevDayStats.value;
               if (pd && Array.isArray(pd.allDoses)) {
                 const valid = pd.allDoses
