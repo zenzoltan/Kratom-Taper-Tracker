@@ -2784,6 +2784,8 @@
       .bottom-nav-btn.active svg { stroke-width: 2.6; }
       .bottom-nav-btn.active .nav-home { fill: currentColor; stroke-width: 1.8; }
       html.light-mode .bottom-nav { background: #e8e9ed; border-top: 0; }
+      html.settings-modal-open .bottom-nav { background: #040404; }
+      html.light-mode.settings-modal-open .bottom-nav { background: #949598; }
       html.light-mode .bottom-nav-btn { color: #6e6e73; }
       html.light-mode .bottom-nav-btn.active { color: #141416; }
       body { padding-bottom: var(--bottom-nav-height); }
@@ -5509,7 +5511,7 @@ window.dispatchEvent(new Event('ui-sync'));
             safeStorageSet(THEME_CACHE_KEY, next);
             document.documentElement.classList.toggle('light-mode', next === 'light');
             const metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#e8e9ed' : '#141414');
+            if (metaTheme) metaTheme.setAttribute('content', showSettingsModal.value ? (next === 'light' ? '#949598' : '#040404') : (next === 'light' ? '#e8e9ed' : '#141414'));
           };
           const greenMain = computed(() => themeMode.value === 'light' ? '#16a34a' : '#81c784');
           const greenSoft = computed(() => themeMode.value === 'light' ? '#15803d' : '#a5d6a7');
@@ -15138,7 +15140,12 @@ for(const [k,v] of Object.entries(j.extras||{}))if(typeof v==='string' && (k==='
           Vue.watch(sheetName,()=>{Object.assign(prefs,{...defaults(),...readUI(prefKey())});restoreLayout();ui.notes=readUI('notes:'+prefKey());backNow();ui.edit=false;ui.section='';ui.actions='';ui.note=null;ui.selected='';ui.toast='';ui.undo=false});
           Vue.watch(doseDate,()=>{backNow();ui.selected=ui.actions=ui.toast='';ui.note=null;ui.undo=false});
           Vue.watch(homeReordering,on=>{ui.edit=on;if(on)tickUI()});
-          Vue.watch(showSettingsModal,on=>{if(!on)ui.section=''});
+          Vue.watch(showSettingsModal,on=>{
+            if(!on)ui.section='';
+            document.documentElement.classList.toggle('settings-modal-open',!!on);
+            const metaTheme=document.querySelector('meta[name="theme-color"]');
+            if(metaTheme)metaTheme.setAttribute('content',on?(themeMode.value==='light'?'#949598':'#040404'):(themeMode.value==='light'?'#e8e9ed':'#141414'));
+          });
           Vue.watch(puffPeriod,n=>{if(n){ui.history=n;ui.shift=0;ui.idx=null;ui.compare=false}});
           Vue.watch(showStashView,()=>{ui.q='';ui.measure=''});
           Vue.watch(showStatsModal,on=>{if(on){activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffset.value=prefs.offset;setPatternsPage(prefs.page);Object.assign(chartLines,prefs.lines);Object.assign(activeStatsMetrics,prefs.metrics)}else{ui.compare=false}});
