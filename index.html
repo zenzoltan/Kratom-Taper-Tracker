@@ -12064,14 +12064,33 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
 
           const buildVisualDaysWindow=(n,offset,metric,filter)=> {
             const rows=buildDaysWindow(n,offset,metric,filter);
-            if(!useActiveTracking)return rows;
-            if(metric==='total')return rows.map(d=>{
+            if(metric==='total'&&useActiveTracking)return rows.map(d=>{
               if(d.date!==getTodayDateStr())return d;
               const a=activeDayData(d.date);
-              if(!a?.found||!Array.isArray(a.allDoses))return d;
-              const now=new Date(),limit=now.getHours()*60+now.getMinutes(),total=a.allDoses.filter(x=>x.hasData&&parseTimeToMinutes(x.time)!==null&&parseTimeToMinutes(x.time)<=limit).reduce((s,x)=>s+getParsedAmount(x.amount),0);
-              return {...d,val:total,hasData:total>0&&(filter==='all'||normalizeDayType(sheetName.value,d.date,a.dayType)===filter)};
+              if(!a?.found||!Array.isArray(a.allDoses)||!hasTwoAwakeDosesToday(a,d.date))return d;
+              const awakeMin=getCurrentAwakeMinutes(a,d.date);
+              if(awakeMin===null||awakeMin<=0)return d;
+              const wakeM=parseTimeToMinutes(
+                d.date===getTodayDateStr()&&doseDate.value===d.date&&parseTimeToMinutes(wakeTime.value)!==null
+                  ?wakeTime.value:getBaseWakeForStats(a)
+              );
+              if(wakeM===null)return d;
+              const now=new Date(),limit=now.getHours()*60+now.getMinutes();
+              const elapsed=Math.min(960,awakeMin);
+              const consumed=a.allDoses.reduce((sum,x)=>{
+                if(!x.hasData||parseTimeToMinutes(x.time)===null)return sum;
+                const amount=getParsedAmount(x.amount);
+                if(amount<=0)return sum;
+                let sinceWake=parseTimeToMinutes(x.time)-wakeM;
+                if(sinceWake<0)sinceWake+=1440;
+                return sinceWake<=awakeMin&&sinceWake<=960&&sinceWake>=0&&sinceWake<=((limit-wakeM+1440)%1440)
+                  ?sum+amount:sum;
+              },0);
+              if(consumed<=0||elapsed<=0)return d;
+              const projected=Math.round((consumed/(elapsed/60))*16*100)/100;
+              return {...d,val:projected,hasData:true};
             });
+            if(!useActiveTracking)return rows;
             if(metric!=='rate')return rows;
             return rows.map(d=>{const a=activeDaySummary(d.date),value=rollingForDate(d.date),match=a&&value!==null&&(filter==='all'||a.dt===filter);return {...d,val:match?value:null,hasData:!!match,targetVal:activeTargetForDate(d.date,d.dayType)};});
           };
