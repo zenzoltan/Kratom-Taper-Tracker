@@ -6920,6 +6920,12 @@ const onStashWheel=()=>{};
                 }
               }
               if (_lc > 0 && cap < _lc) cap = _lc;
+              // Never let single-dose cap exceed that day's planned daily total
+              const _dayRate = getRecommendationRate(dateStr, profile, dayType);
+              const _dayTotal = _dayRate * (16 + getBufferHoursForDay(profile, dayType));
+              if (Number.isFinite(_dayTotal) && _dayTotal >= 0 && cap > _dayTotal) {
+                cap = Math.max(0, parseFloat(_dayTotal.toFixed(2)));
+              }
               return cap;
             }
             return baseCap;
@@ -11111,12 +11117,17 @@ if(cleanAmt>0){tickUI();flash('✓ Saved locally')}
             const rate = Math.max(0, getParsedAmount(settingsForm.rate));
             const start = Math.max(cap, rate);
             if (start > 0) {
-              const steps = Math.max(1, settingsForm.quitDays / Math.max(1, Number(settingsForm.days) || 2));
               const floor = isCustomSubstance ? 0.0005 : 0.05;
+              const ratio = Math.min(0.999999, floor / start);
+              let chosenDays = 1;
+              let pct = (1 - Math.pow(ratio, 1 / Math.max(1, settingsForm.quitDays))) * 100;
+              while (pct < 0.1 && chosenDays < 7) {
+                chosenDays++;
+                pct = (1 - Math.pow(ratio, 1 / Math.max(1, settingsForm.quitDays / chosenDays))) * 100;
+              }
+              settingsForm.days = chosenDays;
               settingsForm.dropMode = 'pct';
-              settingsForm.stepDropPct = Math.min(50, Math.max(0.1,
-                (1 - Math.pow(Math.min(0.999999, floor / start), 1 / steps)) * 100
-              )).toFixed(2);
+              settingsForm.stepDropPct = Math.min(50, Math.max(0.1, pct)).toFixed(2);
             }
           };
 
