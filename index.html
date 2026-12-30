@@ -3740,10 +3740,10 @@
                     <span class="peak-title">{{ useActiveTracking ? 'Daily active avg. & peak · '+unitLabel : 'Monthly rate · '+rateUnitLabel }}</span>
                     <span class="peak-title">{{ progressChartSelection ? progressChartSelection.date : '' }}</span>
                   </div>
-                  <div v-if="progressChartSelection && useActiveTracking" style="display:flex;justify-content:space-between;gap:6px;font-size:10px;color:#999;margin-bottom:4px;white-space:nowrap;">
-                    <span>Max: <strong style="color:var(--primary)">{{ progressChartSelection.capText }}</strong></span>
-                    <span>Total: <strong style="color:var(--primary)">{{ progressChartSelection.totalText }}</strong></span>
-                    <span>Refill: <strong style="color:#5EA8F0">{{ progressChartSelection.refillText }}</strong></span>
+                  <div v-if="useActiveTracking && progressHistoryChart.hasData" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11.5px;color:#999;margin:10px 0 8px;white-space:nowrap;">
+                    <span>Max: <strong :style="{ color: greenMain }">{{ (progressChartSelection || progressHistoryChart.defaultPoint)?.capText || '—' }}</strong></span>
+                    <span>Total: <strong style="color:#ffb74d">{{ (progressChartSelection || progressHistoryChart.defaultPoint)?.totalText || '—' }}</strong></span>
+                    <span>Refill: <strong :style="{ color: estBlue }">{{ (progressChartSelection || progressHistoryChart.defaultPoint)?.refillText || '—' }}</strong></span>
                   </div>
                   <svg v-if="progressHistoryChart.hasData" class="progress-interactive-chart" viewBox="0 0 340 142" width="100%" height="142" style="display: block; touch-action: none; cursor: crosshair; user-select: none;"
                     @pointerdown.stop.prevent="onProgressChartDown"
@@ -3756,22 +3756,32 @@
                       <line x1="37" :y1="tick.y" x2="328" :y2="tick.y" :stroke="themeMode === 'light' ? '#e2e4e8' : '#292929'" stroke-width="1"/>
                       <text x="32" :y="tick.y + 3" text-anchor="end" fill="#777" font-size="8.5">{{ tick.label }}</text>
                     </g>
-                    <path v-show="!ui.series.target" v-if="progressHistoryChart.targetPath" :d="progressHistoryChart.targetPath" fill="none" :stroke="greenMain" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4,2"/>
-                    <path v-show="!ui.series.max" v-if="useActiveTracking && progressHistoryChart.maxTargetPath" :d="progressHistoryChart.maxTargetPath" fill="none" stroke="#ffb74d" stroke-width="1.5" stroke-dasharray="4,2"/>
-                    <path v-show="!ui.series.peak" v-if="useActiveTracking && progressHistoryChart.peakPath" :d="progressHistoryChart.peakPath" fill="none" stroke="#ffb74d" stroke-width="1.2" stroke-linejoin="round"/>
-                    <path v-show="!ui.series.actual" v-if="progressHistoryChart.actualPath" :d="progressHistoryChart.actualPath" fill="none" :stroke="estBlue" stroke-width="2" stroke-linejoin="round"/>
-                    <circle v-show="!ui.series.actual" v-for="p in progressHistoryChart.actualPoints" :key="p.date" :cx="p.x" :cy="p.actualY" r="2" :fill="estBlue"/>
-                    <circle v-show="!ui.series.target" v-for="p in progressHistoryChart.isolatedTargets" :key="p.date" :cx="p.x" :cy="p.targetY" r="2" :fill="greenMain"/>
+                    <path v-if="!useActiveTracking && progressHistoryChart.targetPath" v-show="!ui.series.target" :d="progressHistoryChart.targetPath" fill="none" :stroke="greenMain" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4,2"/>
+                    <path v-if="useActiveTracking && progressHistoryChart.capPath" :d="progressHistoryChart.capPath" fill="none" :stroke="greenMain" stroke-width="2" stroke-linejoin="round"/>
+                    <path v-if="useActiveTracking && progressHistoryChart.totalPath" :d="progressHistoryChart.totalPath" fill="none" stroke="#ffb74d" stroke-width="2" stroke-linejoin="round"/>
+                    <path v-if="!useActiveTracking && progressHistoryChart.actualPath" v-show="!ui.series.actual" :d="progressHistoryChart.actualPath" fill="none" :stroke="estBlue" stroke-width="2" stroke-linejoin="round"/>
+                    <circle v-if="!useActiveTracking" v-show="!ui.series.actual" v-for="p in progressHistoryChart.actualPoints" :key="p.date" :cx="p.x" :cy="p.actualY" r="2" :fill="estBlue"/>
+                    <circle v-if="!useActiveTracking" v-show="!ui.series.target" v-for="p in progressHistoryChart.isolatedTargets" :key="p.date" :cx="p.x" :cy="p.targetY" r="2" :fill="greenMain"/>
                     <g v-if="progressChartSelection" pointer-events="none">
                       <line :x1="progressChartSelection.x" y1="10" :x2="progressChartSelection.x" y2="120" :stroke="themeMode === 'light' ? '#777' : '#aaa'" stroke-width="1" stroke-dasharray="2,2"/>
-                      <circle v-if="progressChartSelection.targetY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.targetY" r="3.5" :fill="greenMain" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
-                      <circle v-if="progressChartSelection.actualY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.actualY" r="3.5" :fill="estBlue" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
+                      <circle v-if="useActiveTracking && progressChartSelection.capY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.capY" r="3.5" :fill="greenMain" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
+                      <circle v-if="useActiveTracking && progressChartSelection.totalY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.totalY" r="3.5" fill="#ffb74d" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
+                      <circle v-if="!useActiveTracking && progressChartSelection.targetY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.targetY" r="3.5" :fill="greenMain" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
+                      <circle v-if="!useActiveTracking && progressChartSelection.actualY !== null" :cx="progressChartSelection.x" :cy="progressChartSelection.actualY" r="3.5" :fill="estBlue" :stroke="themeMode === 'light' ? '#fff' : '#151515'" stroke-width="1"/>
                     </g>
                     <text v-for="tick in progressHistoryChart.xTicks" :key="tick.label" :x="tick.x" y="136" fill="#777" font-size="8.5" :text-anchor="tick.anchor">{{ tick.label }}</text>
                   </svg>
                   <div v-else class="chart-empty" style="padding: 10px 0;">{{ useActiveTracking ? 'No logged dose history for this month.' : 'No recorded rate or plan for this month.' }}</div>
                   <div class="mini-svg-meta" v-if="progressHistoryChart.hasData">
-                    <button class="seriesBtn" :aria-pressed="!ui.series.target" @click="ui.series.target=!ui.series.target" :style="{ color: greenMain }">— {{ useActiveTracking ? 'Avg goal' : 'Plan' }}<span v-if="progressChartSelection">: <strong :style="{ color: greenMain }">{{ progressChartSelection.targetText }}</strong></span></button>                    <button class="seriesBtn" :aria-pressed="!ui.series.actual" @click="ui.series.actual=!ui.series.actual" :style="{ color: estBlue }">— {{ useActiveTracking ? 'Avg.' : 'Actual' }}<span v-if="progressChartSelection">: <strong :style="{ color: estBlue }">{{ progressChartSelection.actualText }}</strong></span></button>                    <button class="seriesBtn" :aria-pressed="!ui.series.peak" @click="ui.series.peak=!ui.series.peak" v-if="useActiveTracking" style="color:#ffb74d">— Peak<span v-if="progressChartSelection">: {{ progressChartSelection.peakText }}</span></button>                    <button class="seriesBtn" :aria-pressed="!ui.series.max" @click="ui.series.max=!ui.series.max" v-if="useActiveTracking && progressHistoryChart.maxTargetPath" style="color:#ffb74d">╌ Max goal<span v-if="progressChartSelection">: {{ progressChartSelection.maxTargetText }}</span></button>                  </div>
+                    <template v-if="useActiveTracking">
+                      <span :style="{ color: greenMain }">— Max</span>
+                      <span style="color:#ffb74d">— Total</span>
+                    </template>
+                    <template v-else>
+                      <button class="seriesBtn" :aria-pressed="!ui.series.target" @click="ui.series.target=!ui.series.target" :style="{ color: greenMain }">— Plan<span v-if="progressChartSelection">: <strong :style="{ color: greenMain }">{{ progressChartSelection.targetText }}</strong></span></button>
+                      <button class="seriesBtn" :aria-pressed="!ui.series.actual" @click="ui.series.actual=!ui.series.actual" :style="{ color: estBlue }">— Actual<span v-if="progressChartSelection">: <strong :style="{ color: estBlue }">{{ progressChartSelection.actualText }}</strong></span></button>
+                    </template>
+                  </div>
                 </div>
                 <div class="progress-saved-footer">
                   <span class="progress-saved-lbl">{{ taperSavings.isEst ? 'Est Saved' : 'Saved' }} · 30d: <strong :style="{ color: useActiveTracking ? estBlue : progressConsistency30d.color }">{{ useActiveTracking ? activeProgress30d.text : progressConsistency30d.shortText }}</strong></span>
@@ -14005,6 +14015,7 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
                   }
                 }
                 return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:rollingForDate(date),peak:summary?.peak??null,
+                  capVal:Number.isFinite(capP)&&capP>=0?capP:null, totalVal:Number.isFinite(totalP)&&totalP>=0?totalP:null,
                   capText:Number.isFinite(capP)&&capP>=0?formatMass(capP):'—',
                   totalText:Number.isFinite(totalP)&&totalP>=0?formatMass(totalP):'—',
                   refillText:refillTextP};
@@ -14038,7 +14049,7 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
               }
               return { date, target, actual };
             });
-            const values = days.flatMap(d => [d.target, d.actual, d.peak,d.maxTarget]).filter(v => Number.isFinite(v));
+            const values = (useActiveTracking ? days.flatMap(d => [d.capVal, d.totalVal]) : days.flatMap(d => [d.target, d.actual])).filter(v => Number.isFinite(v));
             const highest = Math.max(0.1, ...values);
             // Zero baseline and readable tick marks, shared by both series.
             const rawStep = highest * 1.08 / 4;
@@ -14053,6 +14064,7 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
               targetText:d.target===null ? '—' : useActiveTracking?activeLevelText(d.target):formatRate(d.target, 3),
               actualText:d.actual===null ? '—' : useActiveTracking?activeLevelText(d.actual):formatRate(d.actual, 3),
               maxTargetY:Number.isFinite(d.maxTarget)?yFor(d.maxTarget):null,maxTargetText:activeLevelText(d.maxTarget),
+              capY:Number.isFinite(d.capVal)?yFor(d.capVal):null, totalY:Number.isFinite(d.totalVal)?yFor(d.totalVal):null,
               peakY:Number.isFinite(d.peak)?yFor(d.peak):null,peakText:activeLevelText(d.peak) }));
             const buildPath = (key, stepped) => {
               let path = '', prev = null;
@@ -14072,7 +14084,8 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
             const referenceHasPlan = points.some(p=>p.date===ref && p.target!==null);
             const isolatedTargets = points.filter((p,i)=>p.targetY!==null &&
               (i===0 || points[i-1].targetY===null) && (i===points.length-1 || points[i+1].targetY===null));
-            return { hasData:values.length>0, referenceHasPlan, first, last:dates[dayCount-1], points, yTicks, xTicks,
+            const defaultPoint = points.find(p => p.date === ref) || points.find(p => p.date === today) || points[0] || null;
+            return { hasData:values.length>0, referenceHasPlan, defaultPoint, first, last:dates[dayCount-1], points, yTicks, xTicks, capPath:useActiveTracking?buildPath('capY',false):'', totalPath:useActiveTracking?buildPath('totalY',false):'',
               targetPath:buildPath('targetY', true), actualPath:buildPath('actualY', false), peakPath:useActiveTracking?buildPath('peakY',false):'', maxTargetPath:useActiveTracking?buildPath('maxTargetY',true):'',
               actualPoints:points.filter(p=>p.actualY!==null), isolatedTargets };
           });
