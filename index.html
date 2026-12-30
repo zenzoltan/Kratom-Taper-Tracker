@@ -3740,6 +3740,11 @@
                     <span class="peak-title">{{ useActiveTracking ? 'Daily active avg. & peak · '+unitLabel : 'Monthly rate · '+rateUnitLabel }}</span>
                     <span class="peak-title">{{ progressChartSelection ? progressChartSelection.date : '' }}</span>
                   </div>
+                  <div v-if="progressChartSelection && useActiveTracking" style="display:flex;justify-content:space-between;gap:6px;font-size:10px;color:#999;margin-bottom:4px;white-space:nowrap;">
+                    <span>Max: <strong style="color:var(--primary)">{{ progressChartSelection.capText }}</strong></span>
+                    <span>Total: <strong style="color:var(--primary)">{{ progressChartSelection.totalText }}</strong></span>
+                    <span>Refill: <strong style="color:#5EA8F0">{{ progressChartSelection.refillText }}</strong></span>
+                  </div>
                   <svg v-if="progressHistoryChart.hasData" class="progress-interactive-chart" viewBox="0 0 340 142" width="100%" height="142" style="display: block; touch-action: none; cursor: crosshair; user-select: none;"
                     @pointerdown.stop.prevent="onProgressChartDown"
                     @pointermove.stop="onProgressChartMove"
@@ -13976,7 +13981,33 @@ activeStatsMetric.value=prefs.metric;setStatsRange(prefs.range);statsPeriodOffse
             const days = dates.map(date => {
               if(useActiveTracking){
                 const summary=activeDaySummary(date);
-                return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:rollingForDate(date),peak:summary?.peak??null};
+                const dtP = normalizeDayType(profile, date, (date <= today ? (safeStorageGet(`taper_fast_cache_v24_${profile}_${date}`, true)?.dayType || records.get(date)?.dayType) : null));
+                const capP = getDoseCap(date, profile, dtP);
+                const rateP = getDailyTargetRate(date, profile, dtP);
+                const bufP = getBufferHoursForDay(profile, dtP);
+                let totalP = null;
+                if (date <= today) {
+                  const cachedP = doseDate.value === date && stats.value?.found ? stats.value : safeStorageGet(`taper_fast_cache_v24_${profile}_${date}`, true);
+                  if (cachedP && Array.isArray(cachedP.allDoses)) {
+                    const sumP = cachedP.allDoses.reduce((sum, d) => d.hasData && getParsedAmount(d.amount) > 0 ? sum + getParsedAmount(d.amount) : sum, 0);
+                    if (sumP > 0) totalP = sumP;
+                  }
+                  if (totalP === null && Number.isFinite(records.get(date)?.total) && records.get(date).total > 0) totalP = records.get(date).total;
+                }
+                if (totalP === null && Number.isFinite(rateP) && rateP >= 0) totalP = rateP * (16 + bufP);
+                let refillTextP = '—';
+                if (Number.isFinite(rateP) && rateP > 0) {
+                  if (Number.isFinite(capP) && capP > 0) {
+                    const rMins = Math.round((capP / rateP) * 60);
+                    refillTextP = Math.floor(rMins / 60) + ':' + String(rMins % 60).padStart(2, '0') + ' / ' + formatRate(rateP);
+                  } else {
+                    refillTextP = formatRate(rateP);
+                  }
+                }
+                return {date,target:activeTargetForDate(date),maxTarget:activeTargetForDate(date,null,'max'),actual:rollingForDate(date),peak:summary?.peak??null,
+                  capText:Number.isFinite(capP)&&capP>=0?formatMass(capP):'—',
+                  totalText:Number.isFinite(totalP)&&totalP>=0?formatMass(totalP):'—',
+                  refillText:refillTextP};
               }
               const rec = records.get(date);
               const cached = date <= today
