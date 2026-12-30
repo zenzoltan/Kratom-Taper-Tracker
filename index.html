@@ -11084,10 +11084,11 @@ if(cleanAmt>0){tickUI();flash('✓ Saved locally')}
 
           const setQuitDate = (dateStr) => {
             const baseStr = doseDate.value || getTodayDateStr();
-            const base = parseDateObj(baseStr);
-            const target = parseDateObj(dateStr);
-            if (!base || !target || target <= base) return;
-            const days = Math.round((target.getTime() - base.getTime()) / 86400000);
+            const isValidDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T12:00:00').getTime()) && new Date(value + 'T12:00:00').toISOString().slice(0, 10) === value;
+            if (!isValidDate(baseStr) || !isValidDate(dateStr) || dateStr <= baseStr) return;
+            const [by, bm, bd] = baseStr.split('-').map(Number);
+            const [ty, tm, td] = dateStr.split('-').map(Number);
+            const days = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(by, bm - 1, bd)) / 86400000);
             settingsForm.quitDays = Math.max(7, Math.min(maxQuitDays.value, days));
             // Use one shared percentage taper for both the per-dose cap and
             // refill rate, so both descend on the same schedule and finish together.
