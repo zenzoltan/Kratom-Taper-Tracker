@@ -11117,17 +11117,37 @@ if(cleanAmt>0){tickUI();flash('✓ Saved locally')}
             const rate = Math.max(0, getParsedAmount(settingsForm.rate));
             const start = Math.max(cap, rate);
             if (start > 0) {
-              const floor = isCustomSubstance ? 0.0005 : 0.05;
-              const ratio = Math.min(0.999999, floor / start);
-              let chosenDays = 1;
-              let pct = (1 - Math.pow(ratio, 1 / Math.max(1, settingsForm.quitDays))) * 100;
-              while (pct < 0.1 && chosenDays < 7) {
-                chosenDays++;
-                pct = (1 - Math.pow(ratio, 1 / Math.max(1, settingsForm.quitDays / chosenDays))) * 100;
+              if (settingsForm.dropMode === 'pct') {
+                const floor = isCustomSubstance ? 0.0005 : 0.05;
+                const ratio = Math.min(0.999999, floor / start);
+                let chosenDays = 1;
+                let pct = (1 - Math.pow(ratio, 1 / Math.max(1, settingsForm.quitDays))) * 100;
+                while (pct < 0.1 && chosenDays < 7) {
+                  chosenDays++;
+                  pct = (1 - Math.pow(ratio, 1 / Math.max(1, settingsForm.quitDays / chosenDays))) * 100;
+                }
+                settingsForm.days = chosenDays;
+                settingsForm.stepDropPct = Math.min(50, Math.max(0.1, pct)).toFixed(2);
+              } else {
+                const minDrop = isCustomSubstance ? 0.001 : 0.01;
+                const scale = isCustomSubstance ? 1000 : 100;
+                let bestDays = 1;
+                let bestDrop = minDrop;
+                let bestDiff = Infinity;
+                for (let d = 1; d <= 7; d++) {
+                  const raw = (start * d) / Math.max(1, settingsForm.quitDays);
+                  const rounded = Math.max(minDrop, Math.round(raw * scale) / scale);
+                  const estQuit = (start / rounded) * d;
+                  const diff = Math.abs(estQuit - settingsForm.quitDays);
+                  if (diff < bestDiff) {
+                    bestDiff = diff;
+                    bestDays = d;
+                    bestDrop = rounded;
+                  }
+                }
+                settingsForm.days = bestDays;
+                settingsForm.stepDrop = bestDrop.toFixed(isCustomSubstance ? 3 : 2);
               }
-              settingsForm.days = chosenDays;
-              settingsForm.dropMode = 'pct';
-              settingsForm.stepDropPct = Math.min(50, Math.max(0.1, pct)).toFixed(2);
             }
           };
 
