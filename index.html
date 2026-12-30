@@ -11067,7 +11067,7 @@ if(cleanAmt>0){tickUI();flash('✓ Saved locally')}
           const maxQuitDays = computed(() => {
             const rate = Math.max(0.1, getParsedAmount(settingsForm.rate) || 1.19);
             const days = Math.max(1, Number(settingsForm.days) || 2);
-            return Math.max(365, Math.ceil(rate / 0.01) * days);
+            return Math.max(3650, Math.ceil(rate / 0.01) * days);
           });
 
           const settingsQuitDateText = computed(() => {
