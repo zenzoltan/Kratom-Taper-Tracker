@@ -10661,6 +10661,7 @@ tickUI();flash('✓ Saved locally');
             const digits = buildSmartTimeDigits(e.target.value);
             item.time = digits.length >= 3 ? `${digits.substring(0, 2)}:${digits.substring(2, 4)}` : digits;
             e.target.value = item.time;
+            recomputeLocalTableSummary();
             if (digits.length >= 4 && !isNativeDelete(e)) {
               focusDoseLogField('t_amount_'+item.doseNumber,true);
             }
@@ -10729,17 +10730,20 @@ tickUI();flash('✓ Saved locally');
           const onTableAmountInput = (e, item) => {
             if(!String(e.target.value||'').trim()){
               item.amount='';
+              recomputeLocalTableSummary();
               return;
             }
             if (isMg.value) {
               const digits = String(e.target.value || '').replace(/[^0-9]/g, '');
               e.target.value = digits;
               item.amount = parseUserMassInputToGramStr(digits, false);
+              recomputeLocalTableSummary();
               return;
             }
             const formatted = formatAmountStr(e.target.value);
             item.amount = formatted;
             e.target.value = formatted;
+            recomputeLocalTableSummary();
 
             const currentNum = Number(item.doseNumber);
             if (!isNativeDelete(e) && /^\d+\.\d{2}$/.test(formatted) && item.time && item.time.trim() !== '' && currentNum < 8) {
